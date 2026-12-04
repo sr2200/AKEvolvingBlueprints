@@ -1,0 +1,11 @@
+# GitHub Actions の版が古くなったら、月に1回 PR を作る。
+# Gradle の依存（Minecraft・Fabric API・YACL など）は見ない：Minecraft の版に縛られていて、
+# 勝手に上げると別の Minecraft の版向けになって壊れるため。上げる時は手で（../_ModTemplate の README）。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "Actions の版を上げる"

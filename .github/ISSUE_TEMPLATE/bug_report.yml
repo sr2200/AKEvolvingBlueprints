@@ -1,0 +1,65 @@
+name: 不具合の報告 / Bug report
+description: AK Evolving Blueprints がうまく動かない時 / Something does not work in AK Evolving Blueprints
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        報告ありがとうございます。日本語でも英語でも書けます。
+        Thank you for the report. You can write in Japanese or English.
+  - type: input
+    id: mod_version
+    attributes:
+      label: Mod の版 / Mod version
+      description: Mod Menu の一覧、または jar の名前（ak_blueprints-<版>.jar） / From Mod Menu or the jar name
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: minecraft_version
+    attributes:
+      label: Minecraft の版 / Minecraft version
+      placeholder: 26.3
+    validations:
+      required: true
+  - type: input
+    id: loader_version
+    attributes:
+      label: Fabric Loader・Fabric API の版 / Fabric Loader and Fabric API versions
+      placeholder: Loader 0.20.1 / API 0.167.0+26.3
+  - type: dropdown
+    id: environment
+    attributes:
+      label: 遊び方 / Where
+      options:
+        - シングルプレイ / Single player
+        - マルチプレイ（サーバー） / Multiplayer (server)
+        - 両方 / Both
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: 起きたこと / What happened
+      description: 何が起きて、本当はどうなってほしかったか / What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 起こし方 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: textarea
+    id: other_mods
+    attributes:
+      label: 一緒に入れている Mod / Other mods
+      description: 他の Mod を外しても起きるかも書いてもらえると助かります / Does it also happen without other mods?
+  - type: textarea
+    id: log
+    attributes:
+      label: ログ / Log
+      description: logs/latest.log、落ちた時は crash-reports の中のファイル / logs/latest.log, or the file in crash-reports
+      render: text

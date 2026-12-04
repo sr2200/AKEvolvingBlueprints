@@ -1,0 +1,208 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+// ---- Version (CLAUDE.md "版の付け方") ----
+// gradle.properties "version" is the last published version. A release build (-Prelease: release.bat, the GitHub
+// release workflow) uses it as is; any other build is a development build of the next patch version, numbered by the
+// commits since the tag v<version> (0.2.0 -> 0.2.1-dev.3). The Minecraft version goes after "+" (build metadata:
+// Fabric Loader ignores it when comparing versions).
+def runGit = { List<String> args ->
+	try {
+		def r = providers.exec {
+			commandLine(["git"] + args)
+			workingDir = rootDir
+			ignoreExitValue = true
+		}
+		return r.result.get().exitValue == 0 ? r.standardOutput.asText.get().trim() : null
+	} catch (Exception ignored) {
+		return null // no git
+	}
+}
+def publishedVersion = project.version.toString()
+def versionMatch = publishedVersion =~ /^(\d+)\.(\d+)\.(\d+)$/
+if (!versionMatch.matches()) {
+	throw new GradleException("gradle.properties: version must be like 1.2.3, not ${publishedVersion}")
+}
+def modVersion = publishedVersion
+if (!providers.gradleProperty("release").isPresent()) {
+	def nextPatch = "${versionMatch.group(1)}.${versionMatch.group(2)}.${(versionMatch.group(3) as int) + 1}"
+	def commits = runGit(["rev-list", "--count", "v${publishedVersion}..HEAD"]) ?: runGit(["rev-list", "--count", "HEAD"]) ?: "0"
+	modVersion = "${nextPatch}-dev.${commits}"
+}
+version = "${modVersion}+${project.minecraft_version}"
+
+repositories {
+	maven { url = "https://maven.isxander.dev/releases" } // YetAnotherConfigLib (config screen, Docs/design.md)
+	maven { url = "https://maven.terraformersmc.com/releases" } // Mod Menu
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"ak_blueprints" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+// Automated in-game tests: the "gametest" source set is a separate test mod (ak_blueprints_test), not part of the mod jar.
+// runGameTest starts a headless server and runs the server game tests; runClientGameTest starts a real client window
+// and runs the client game tests.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "ak_blueprints_test"
+		enableGameTests = true
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+// Loom makes "check" (and so "build") run the server game tests; here they run only when asked for
+// (build.bat gametest or gradlew runGameTest).
+tasks.named("check") {
+	setDependsOn(dependsOn.findAll { !(it instanceof org.gradle.api.tasks.TaskProvider && it.name == "runGameTest") && it != "runGameTest" })
+}
+
+loom {
+	runs {
+		// The client with Fabric API only: Mod Menu and YACL stay on the classpath (localRuntime) but Fabric Loader
+		// leaves them out, as when they are not installed.
+		register("clientGameTestMinimal") {
+			inherit(getByName("clientGameTest"))
+			configName = "Client Game Test (Fabric API only)"
+			getRunDirectory().set(file("build/run/clientGameTestMinimal"))
+			vmArg "-Dak.autotest.variant=minimal"
+			vmArg "-Dfabric.debug.disableModIds=modmenu,yet_another_config_lib_v3"
+		}
+		// Screenshots for the download page (shots.bat, called by release.bat): PostScreenshots in the test mod writes
+		// ../../Docs/release/Screenshot/auto/*.png. A run directory of its own, emptied first (a new world every time).
+		register("clientGameTestShots") {
+			inherit(getByName("clientGameTest"))
+			configName = "Client Game Test (download page screenshots)"
+			getRunDirectory().set(file("build/run/clientGameTestShots"))
+			vmArg "-Dak.autotest.shots=true"
+			vmArg "-Dak.shots.dir=${file("../../Docs/release/Screenshot/auto").absolutePath}"
+		}
+	}
+}
+
+// These runs start from an empty run directory (a new world every time).
+["Minimal", "Shots"].each { variant ->
+	def deleteRunDir = tasks.register("deleteClientGameTest${variant}RunDir", Delete) {
+		group = "fabric"
+		delete file("build/run/clientGameTest${variant}")
+	}
+	tasks.matching { it.name == "runClientGameTest${variant}" }.configureEach {
+		dependsOn deleteRunDir
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Optional: Mod Menu's config button opens a YACL screen. Not required at runtime, not in the jar.
+	compileOnly "dev.isxander:yet-another-config-lib:${project.yacl_version}"
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	// Only the client source set uses them; declaring them there too lets the IDE resolve them in src/client.
+	clientCompileOnly "dev.isxander:yet-another-config-lib:${project.yacl_version}"
+	clientCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	gametestCompileOnly "dev.isxander:yet-another-config-lib:${project.yacl_version}"
+	localRuntime "dev.isxander:yet-another-config-lib:${project.yacl_version}"
+	localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
+
+	// Unit tests for the Minecraft-independent code (core/, config, language files).
+	testImplementation platform("org.junit:junit-bom:5.12.2")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+	useJUnitPlatform()
+}
+
+// The test mod's fabric.mod.json carries the version too.
+tasks.named("processGametestResources") {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+	// No annotation processors: Minecraft 26.x is not obfuscated, so Mixin needs no refmap. Without this the IDE finds
+	// Mixin's processor on the classpath and reports "Unable to locate obfuscation mapping".
+	it.options.compilerArgs.add("-proc:none")
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+// The jar is ak_blueprints-<version>.jar, the same as the mod ID.
+base {
+	archivesName = "ak_blueprints"
+}
+
+// The license text lives at the repository root (../../LICENSE).
+def licenseFile = rootProject.file("../../LICENSE")
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from(licenseFile) {
+		rename { "${it}_$projectName"}
+	}
+}
+
+// Distribution zip for mod sites: the mod jar, the install guide (src/dist/README.txt with @VERSION@ replaced) and the
+// license: build/distributions/AKEvolvingBlueprints-<version>.zip. Not part of "build"; made by release.bat (or "gradlew releaseZip").
+def releaseZip = tasks.register("releaseZip", Zip) {
+	group = "distribution"
+	description = "Packs the mod jar, install guide and license for distribution."
+	def version = project.version
+	inputs.property "version", version
+	archiveFileName = "AKEvolvingBlueprints-${version}.zip"
+	destinationDirectory = layout.buildDirectory.dir("distributions")
+	from(tasks.named("jar"))
+	from(licenseFile)
+	from("src/dist") {
+		filteringCharset = "UTF-8"
+		// Plain token replacement (a Groovy template would treat the backslashes in Windows paths as escapes).
+		filesMatching("README.txt") {
+			filter { String line -> line.replace("@VERSION@", version.toString()) }
+		}
+	}
+}
+
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			from components.java
+		}
+	}
+}

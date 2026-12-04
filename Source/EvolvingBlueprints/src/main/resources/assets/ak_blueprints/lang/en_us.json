@@ -1,0 +1,8 @@
+{
+	"config.ak_blueprints.title": "AK Evolving Blueprints Settings",
+	"config.ak_blueprints.category.general": "General",
+	"config.ak_blueprints.example_enabled": "Use the example feature",
+	"config.ak_blueprints.example_enabled.description": "TODO: an example option. Replace it with a real one.",
+	"config.ak_blueprints.example_value": "Example value",
+	"config.ak_blueprints.example_value.description": "TODO: an example option (0-100). Replace it with a real one."
+}

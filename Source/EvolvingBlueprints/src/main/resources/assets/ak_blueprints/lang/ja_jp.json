@@ -1,0 +1,8 @@
+{
+	"config.ak_blueprints.title": "AK Evolving Blueprints の設定",
+	"config.ak_blueprints.category.general": "全般",
+	"config.ak_blueprints.example_enabled": "見本の機能を使う",
+	"config.ak_blueprints.example_enabled.description": "TODO：見本の項目。本物に置きかえる。",
+	"config.ak_blueprints.example_value": "見本の数",
+	"config.ak_blueprints.example_value.description": "TODO：見本の項目（0〜100）。本物に置きかえる。"
+}

@@ -1,0 +1,45 @@
+{
+	"schemaVersion": 1,
+	"id": "ak_blueprints",
+	"version": "${version}",
+	"name": "AK Evolving Blueprints",
+	"description": "Evolve building blueprints by picking the designs you like.",
+	"authors": [
+		"akf"
+	],
+	"contact": {
+		"sources": "https://github.com/sr2200/AKEvolvingBlueprints",
+		"issues": "https://github.com/sr2200/AKEvolvingBlueprints/issues"
+	},
+	"license": "LGPL-2.1-only",
+	"icon": "assets/ak_blueprints/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.akf.blueprints.AkBlueprints"
+		],
+		"client": [
+			"com.akf.blueprints.client.AkBlueprintsClient"
+		],
+		"modmenu": [
+			"com.akf.blueprints.client.config.ModMenuIntegration"
+		]
+	},
+	"mixins": [
+		"ak_blueprints.mixins.json",
+		{
+			"config": "ak_blueprints.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*",
+		"yet_another_config_lib_v3": "*"
+	}
+}

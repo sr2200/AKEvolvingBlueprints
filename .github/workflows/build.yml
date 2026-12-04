@@ -1,0 +1,60 @@
+# ビルドの自動確認：main への push と PR ごとに、単体テストとサーバーのゲーム内テストを動かし、jar を残す。
+# クライアントのゲーム内テスト（窓が開く）とスクリーンショットは手元で動かす（CLAUDE.md の「GitHub」）。
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', '**.todo', 'Docs/**', '.vscode/**']
+  pull_request:
+    paths-ignore: ['**.md', '**.todo', 'Docs/**', '.vscode/**']
+  workflow_dispatch:
+
+# 同じブランチで新しく動いたら、古い方は止める
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: Source/EvolvingBlueprints
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # all commits and tags: build.gradle numbers development builds (0.2.1-dev.3+26.3)
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build, unit tests and server game tests
+        run: ./gradlew build runGameTest --continue --stacktrace
+      - name: upload mod jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: ak_blueprints-jar
+          path: Source/EvolvingBlueprints/build/libs/
+          retention-days: 14
+      - name: upload test reports (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            Source/EvolvingBlueprints/build/reports/
+            Source/EvolvingBlueprints/build/test-results/
+          retention-days: 14

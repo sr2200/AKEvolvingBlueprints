@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "ak_blueprints_test",
+	"version": "${version}",
+	"name": "AK Evolving Blueprints automated tests",
+	"description": "Automated in-game checks (development only, not distributed).",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"com.akf.blueprints.test.ExampleServerGameTests"
+		],
+		"fabric-client-gametest": [
+			"com.akf.blueprints.test.ExampleClientGameTest",
+			"com.akf.blueprints.test.PostScreenshots",
+			"com.akf.blueprints.test.probe.RenderProbeTest"
+		]
+	},
+	"depends": {
+		"ak_blueprints": "*",
+		"fabric-gametest-api-v1": "*",
+		"fabric-client-gametest-api-v1": "*"
+	}
+}

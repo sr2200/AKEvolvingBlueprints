@@ -1,0 +1,65 @@
+# リリースの自動化：タグ v<版>（例 v0.2.0）を push すると、ビルドとテストをして GitHub Releases を作り、
+# 配布用の zip（AKEvolvingBlueprints-<版>+<Minecraft の版>.zip）と jar を付ける。説明は Docs/release/CHANGES.md のその版の所。
+# タグの版と gradle.properties の version が違う時は止まる（release.bat patch / minor / major で版を上げ、コミットしてからタグを付ける）。
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: Source/EvolvingBlueprints
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: check the tag and the version
+        id: version
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties | tr -d '\r')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match version=$version in gradle.properties"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build, tests and distribution zip
+        run: ./gradlew build runGameTest releaseZip -Prelease --stacktrace
+      - name: release notes from CHANGES.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # The lines under "## <version>（" up to the next "## " heading
+          awk -v v="## $VERSION（" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on { print }' \
+            ../../Docs/release/CHANGES.md > "$RUNNER_TEMP/notes.md" || true
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::warning::No section for $VERSION in Docs/release/CHANGES.md"
+            echo "Docs/release/CHANGES.md に $VERSION の説明がありません。" > "$RUNNER_TEMP/notes.md"
+          fi
+      - name: create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          zip=$(ls build/distributions/AKEvolvingBlueprints-"$VERSION"+*.zip)
+          jar=$(ls build/libs/ak_blueprints-"$VERSION"+*.jar | grep -v -- '-sources\.jar$')
+          gh release create "$GITHUB_REF_NAME" "$zip" "$jar" \
+            --title "AK Evolving Blueprints $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"

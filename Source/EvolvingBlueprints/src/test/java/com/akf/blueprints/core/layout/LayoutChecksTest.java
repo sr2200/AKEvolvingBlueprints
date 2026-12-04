@@ -1,0 +1,61 @@
+package com.akf.blueprints.core.layout;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.akf.blueprints.core.shared.fix.Problem;
+import com.akf.blueprints.core.shared.gene.GeneSpec;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.core.shared.gene.KindSpec;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.TreeMap;
+import org.junit.jupiter.api.Test;
+
+/** T4：乱数の遺伝子をたくさん組み立てて、確かめ（敷地・浮き・歩ける・屋根）がすべて通る（R11）。 */
+class LayoutChecksTest {
+	static final int COUNT = 10_000;
+
+	/** 範囲の中から選ぶ。8回に1回は、範囲の外（見本の設計図のような珍しい値）も混ぜる。 */
+	static Genome randomGenome(KindSpec spec, SplittableRandom r) {
+		TreeMap<String, Integer> m = new TreeMap<>();
+		boolean wild = r.nextInt(8) == 0;
+		for (GeneSpec g : spec.genes()) {
+			int lo = wild ? g.min() - 2 : g.min(), hi = wild ? g.max() + 3 : g.max();
+			m.put(g.name(), r.nextInt(lo, hi + 1));
+		}
+		return Genome.of(m);
+	}
+
+	static Site randomSite(SplittableRandom r) {
+		return new Site(r.nextInt(Site.MIN_SIDE, 16), r.nextInt(Site.MIN_SIDE, 16), r.nextInt(Site.MIN_HEIGHT, 31));
+	}
+
+	static void checkMany(LayoutBuilder builder, long seed) {
+		SplittableRandom r = new SplittableRandom(seed);
+		for (int i = 0; i < COUNT; i++) {
+			Genome genome = randomGenome(builder.defaultSpec(), r);
+			Site site = randomSite(r);
+			Layout layout = builder.build(genome, site);
+			List<Problem> problems = BuildingChecks.of(layout).check(layout.grid());
+			if (!problems.isEmpty()) fail("#" + i + " " + site + " " + genome + " fixes=" + layout.fixes() + "\n" + problems + "\n" + GridDump.dump(layout.grid()));
+		}
+	}
+
+	@Test
+	void everyCottagePassesTheChecks() {
+		checkMany(Layouts.COTTAGE, 15);
+	}
+
+	@Test
+	void everyTowerPassesTheChecks() {
+		checkMany(Layouts.TOWER, 19);
+	}
+
+	@Test
+	void defaultsBuildWithoutFixes() {
+		for (LayoutBuilder b : Layouts.all()) {
+			Layout l = b.build(b.defaultSpec().defaults(), new Site(15, 15, 30));
+			assertTrue(BuildingChecks.of(l).passes(l.grid()), b.id());
+		}
+	}
+}

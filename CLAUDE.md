@@ -1,0 +1,143 @@
+# CLAUDE.md
+
+AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様の正本は `Docs/` の設計書3つ（[要件](Docs/requirements.md)・[設計](Docs/design.md)・[作業](Docs/tasks.md)）。仕様を変えるときは、先に設計書を更新する。
+
+## 基本ルール
+
+- **ユーザーへの返答は必ず日本語で書く**（ユーザーは英語が読めない）。
+- 設計書も日本語で書く。文体は常体（「〜する」「〜にする」）、短い文、表を多用。むずかしい漢語やカタカナ語より、やさしい言い方を選ぶ。
+- 未決定事項・作業は `TODO.todo`（VS Code 拡張 Todo+ の形式）に残す。終わったものは `✔` にし、`@done(YY-MM-DD HH:mm)` を付ける。
+- 仕様で迷ったら [Docs/requirements.md](Docs/requirements.md) の「未決事項・確かめること」を見る。そこに無ければユーザーに確認する。
+- **コミットメッセージは日本語で書く**（1行目は短い要約、必要なら1行空けて箇条書き）。コミットはユーザーに言われた時だけ。push もユーザーに確かめてからにする。
+
+## プロジェクト概要
+
+選んで育てる、建物の設計図の Mod
+
+- Minecraft Java Edition 26.3 / Fabric Loader 0.20.1 以上 / Fabric API 0.167.0+26.3 / Java 25
+- Mod ID：`ak_blueprints`、パッケージ：`com.akf.blueprints`、Maven グループ：`com.akf`
+- 作成日：2026-12-04（テンプレート `../_ModTemplate` の 26.3 版から作成）
+
+## 現在の状態
+
+- **作っている途中**。2026-12-04 に設計書3つの最初の版を書いた（`../NextMod案/案１５.md` から）。同日に段階1（表示の確かめ、design.md 1.5）と段階2（組み立て、`core/`。design.md 2.3・2.4）を終えた。次は tasks.md の段階0の残りと段階3（進化）
+
+## ディレクトリ構成
+
+| パス | 内容 |
+| --- | --- |
+| [Docs/requirements.md](Docs/requirements.md) | 要件（目的、遊びの流れ、要件 R1〜、用語、未決事項・確かめること） |
+| [Docs/design.md](Docs/design.md) | 設計（仕組み、追加するもの、画面、設定、データ、連携、テスト T1〜） |
+| [Docs/tasks.md](Docs/tasks.md) | 作業（実装の進め方：段階ごとの作業と、終わった版） |
+| `Docs/release/` | 変更履歴（`CHANGES.md`・短い版 `CHANGES-short.md`）、投稿ページの下書き（`post-draft.md`）とスクリーンショット |
+| `Source/EvolvingBlueprints/` | Gradle プロジェクト（Fabric Loom。`src/main`・`src/client`・`src/test`（単体テスト）・`src/gametest`（ゲーム内の自動テスト、テスト用 Mod `ak_blueprints_test`）・`src/dist`（配布用 zip に入れる説明書）） |
+| `TODO.todo` | 決めること・作業（Todo+ の形式） |
+| `.github/` | GitHub の設定（CI・リリース・Issue と PR の書式。下の「GitHub」） |
+
+## コマンド（`Source/EvolvingBlueprints/` で実行）
+
+| コマンド | 内容 |
+| --- | --- |
+| `build.bat` | 普段のビルド。`gradlew build`（単体テスト＋jar）を実行する。版は上げない（開発中の版が自動で付く。下の「版の付け方」）。`build.bat gametest` ならサーバーのゲーム内自動テストも動かす |
+| `release.bat patch` / `minor` / `major` | 公開用。版を上げ（下の「版の付け方」）、`CHANGES.md` の「未リリース」を版と日付にし、jar と配布用の zip（`build/distributions/AKEvolvingBlueprints-<版>+26.3.zip`：jar・`src/dist/README.txt`（`@VERSION@` を版に置きかえる）・LICENSE）を作り、最後に `shots.bat` を動かす。`release.bat nobump` は版を上げずに作り直す。**ユーザーに確認してから実行する** |
+| `shots.bat` | 投稿ページのスクリーンショットを撮る（ゲームの窓が数分開く。操作しない）。`src/gametest` の `PostScreenshots` が撮り、`Docs/release/Screenshot/auto/` に置く |
+| `gradlew releaseZip` | 配布用の zip だけ作る（開発中の版。公開する時は `release.bat`） |
+| `gradlew test` | 単体テストだけ |
+| `gradlew runClient` / `runServer` | 開発用のクライアント／サーバー |
+| `gradlew runGameTest` | サーバーのゲーム内自動テスト（画面なし） |
+| `gradlew runClientGameTest` | クライアントのゲーム内自動テスト（ゲームの窓が開く。操作しない）。スクリーンショットは `build/run/clientGameTest/screenshots` |
+| `gradlew runClientGameTestMinimal` | Mod Menu・YACL を外したクライアントで同じテスト（無くても起動するかの確認） |
+| `gradlew compileJava compileClientJava compileGametestJava` | コンパイルだけ確かめる |
+
+- Git Bash から .bat を実行するときは、フルパスで `cmd` に渡す。例：`cmd //c "$(cygpath -w "$PWD/build.bat") --offline -q"`。
+- .bat ファイルは CRLF で保存する（`.gitattributes` で指定済み）。
+- OneDrive の同期フォルダで `Failed to clean up stale outputs` が出たら `build` フォルダを消して再実行する。
+
+## 版の付け方
+
+版は `大.中.小+Minecraft の版`（例 `1.3.0+26.3`）。`+` から後ろは版の比べ方に使われない（Fabric の決まり）。
+
+| 上げる所 | 上げる時 | 例 | コマンド |
+| --- | --- | --- | --- |
+| 小 | 不具合を直しただけ | 1.2.0 → 1.2.1 | `release.bat patch` |
+| 中 | 機能を足した・変えた。今のワールドと設定はそのまま使える | 1.2.1 → 1.3.0 | `release.bat minor` |
+| 大 | ワールドのアイテム・ブロック・保存データが壊れる。設定やデータパックの形が変わる。連携先から見える API が変わる | 1.3.0 → 2.0.0 | `release.bat major` |
+
+- `0.x` はベータ版。`1.0.0` にするかはユーザーが決める。めやすは次の4つがそろった時（案。2026-12-04 に書いた）：
+  1. requirements.md の要件（R1〜）がすべて作り終わり、「未決事項」に遊び方を変えるものが残っていない
+  2. 設定の項目名・保存データ（SavedData）・データパックの形を、もう変えないと決めた（変えると 2.0.0 になる）
+  3. 最後の公開から 2週間以上、遊ぶ人から大きな不具合（落ちる・ワールドが壊れる）の報告がない
+  4. ゲーム内テスト（`runGameTest`・`runClientGameTest`・`runClientGameTestMinimal`）が全部通る
+- `gradle.properties` の `version` は **最後に公開した版**（まだなら `0.0.0`）。変えるのは `release.bat`（`tools/version/bump.ps1`）だけ。手で書きかえない
+- 開発中のビルドは、`build.gradle` が自動で `<次の小の版>-dev.<最後の公開からのコミット数>+26.3` にする（例：0.2.0 の後に 3回コミット → `0.2.1-dev.3+26.3`）。ファイルは変わらない。`-dev` の付いた版は、付かない版より古いと比べられる
+- コミット数はタグ `v<版>` から数える。タグが無い時は、全部のコミット数になる（git が無い時は `dev.0`）。そのため：
+  - GitHub を使わない Mod でも、公開したら `git tag v<版>` を付ける（push しなくてよい）
+  - `release.bat` で版を上げてからタグを付けるまでの間のビルドは、全部のコミット数になる（例 `0.2.1-dev.57`）。動きに害はない。タグを付ければ元に戻る
+- 公開用のビルドは `-Prelease` を付ける（`release.bat` と GitHub の `release` が付ける）。付けると `version` のまま（`0.3.0+26.3`）
+- 遊ぶ人に見える変更は、その時に `Docs/release/CHANGES.md` と `CHANGES-short.md` の「未リリース」に書きためる。公開の時、`release.bat` がこの見出しを版と日付にする。GitHub Releases の説明にはその版の所が使われる
+
+## GitHub
+
+- リポジトリ：<https://github.com/sr2200/AKEvolvingBlueprints>（2026-12-04 の時点では GitHub にまだ作っていない。`git init` だけ）。**最初のリリースまでは非公開（private）にする**（2026-12-04 に決めた）。作る時は `gh repo create sr2200/AKEvolvingBlueprints --private --source . --remote origin`。既定のブランチは `main`。GitHub の操作は `gh`（GitHub CLI）で行う
+- `.github/` に置いてあるもの：
+
+  | ファイル | 内容 |
+  | --- | --- |
+  | `workflows/build.yml` | CI。`main` への push と PR ごとに `gradlew build runGameTest`（単体テスト・jar・サーバーのゲーム内テスト）を動かし、jar を 14日残す。`*.md`・`*.todo`・`Docs/` だけの変更では動かない |
+  | `workflows/release.yml` | タグ `v<版>` を push すると、ビルドとテストをして GitHub Releases を作り、配布用の zip と jar を付ける。タグと `gradle.properties` の版が違うと止まる |
+  | `ISSUE_TEMPLATE/` | 不具合の報告・要望の書式（日本語と英語） |
+  | `pull_request_template.md` | PR の書式（確かめたことの表） |
+  | `dependabot.yml` | GitHub Actions の版を月に1回見て PR を作る。Gradle の依存は見ない（Minecraft の版に縛られるため。手で上げる） |
+
+- CI で動かないもの：クライアントのゲーム内テスト（窓が開く）と `shots.bat`。画面・設定画面・連携を変えた時は、手元で `gradlew runClientGameTest runClientGameTestMinimal` を動かす
+
+### 作業の流れ
+
+| 場面 | すること |
+| --- | --- |
+| 小さな直し（文書・1か所の直し） | `main` に直接コミットして push してよい（ユーザーに確かめてから） |
+| 機能の追加・大きな直し | ブランチ（例：`feature/r3-config`・`fix/crash-on-join`）を作り、PR にする。CI が ✔ になってからマージする。PR の本文は日本語で、`pull_request_template.md` の表を埋める |
+| Issue を直す | コミットか PR の本文に `Closes #<番号>` と書く（マージした時に Issue が閉じる） |
+| CI が ✖ | `gh run view --log-failed` で失敗したところを見る。テストの結果は Actions の `test-reports` に残る |
+
+- PR のマージ・ブランチの削除・Issue を閉じることは、ユーザーに言われた時だけ行う
+- Claude Code の `/ship`（コミット・push・PR 作り・CI の見張り）を使ってもよい。ユーザーが打った時だけ動く
+
+### リリース（公開）
+
+0. **最初のリリースの時だけ**：リポジトリを公開にする（`gh repo edit sr2200/AKEvolvingBlueprints --visibility public --accept-visibility-change-consequences`。ユーザーに確かめてから）。非公開のままだと、GitHub Releases の zip と jar をほかの人が落とせない。公開すると、それまでのコミットの履歴もすべて見える
+1. `CHANGES.md`・`CHANGES-short.md` の「未リリース」に、今回の変更がそろっているか確かめる
+2. `release.bat patch` / `minor` / `major` で版を上げ、zip とスクリーンショットを作る（どれにするかと、実行してよいかをユーザーに確かめてから）
+3. 変更（`gradle.properties`・`CHANGES*.md`・スクリーンショット）をコミットして `main` に push する
+4. タグを付けて push する：`git tag v<版>` → `git push origin v<版>`（例 `v0.2.0`。タグに Minecraft の版は付けない）。**ユーザーに確認してから**
+5. Actions の `release` が GitHub Releases を作り、zip と jar を付ける。説明は `CHANGES.md` のその版の所。`gh release view v<版>` で確かめる（付いたファイルの名前に `+` が残っているかも見る）
+6. 投稿ページ（`Docs/release/post-draft.md` の版も直す）には手で出す
+
+## 環境
+
+- Loom は難読化なし版向け（プラグイン ID `net.fabricmc.fabric-loom`、1.19-SNAPSHOT）。依存は `implementation` / `compileOnly` / `localRuntime` で書き、`modImplementation` などの `mod*` 系は使わない
+- 識別子は `Identifier`（`ResourceLocation` ではない）。作るときは `AkBlueprints.id("名前")`
+- Minecraft 26.x は難読化されていない。**名前は Mojang 公式名を使う**（Yarn の名前は使わない）。Mixin の refmap は無い（`-proc:none`）
+- 任意の依存：Mod Menu・YACL v3（`compileOnly` と `localRuntime`。jar に同梱しない。`fabric.mod.json` の `suggests`）
+
+## 実装ルール（詳細は [Docs/design.md](Docs/design.md)）
+
+- **ソースセットの分割**：`src/main` はサーバーとクライアントの共通コード、`src/client` はクライアント専用コード（画面・描画・連携）。`src/main` からクライアントのクラスを参照しない
+- **サーバーが正**：遊びの結果はサーバーで決め、クライアントは表示だけにする
+- **`core/` は純粋な計算**：Minecraft のクラスを使わない。乱数は外から渡す。単体テストはここに書く
+- **`core/shared/` はほかの Mod（案19 育つ迷宮）でも使い回す**：`core/shared/` の外のクラスを使わない。`ak_blueprints` の名前や、建物だけの決まりを入れない（[design.md](Docs/design.md) 1.4、T20）
+- YACL のクラスを参照してよいのは `client/config` の中だけ。Mod Menu のクラスも同じ。どちらも無い環境で Mod が起動することを `runClientGameTestMinimal` で確かめる
+- 設定（`config/ak_blueprints.json`）は `config/ModConfig`（Gson だけで読み書き。YACL に依存させない）。項目名は snake_case。設定を足す時は：`ModConfig` の項目と `clamp`、`ConfigScreen`、言語ファイル 2つ、README の「設定」、`src/dist/README.txt`、設計書（design.md の「設定」）。見本の項目 `example_enabled`・`example_value` は本物に置きかえる
+- SavedData の項目名は snake_case
+- Mixin は最小限にする。Fabric API にあるイベントで済むならそちらを使う。足したら `ak_blueprints.mixins.json`（クライアント用は `ak_blueprints.client.mixins.json`）に書く
+- 表示する文字列はすべて翻訳キーにし、`en_us.json` と `ja_jp.json` の両方に追加する（`LanguageFilesTest` が両方のキーがそろっているか確かめる）。キーはバニラと同じ形 `<種類>.ak_blueprints.<名前>`（例：`message.ak_blueprints.done`）
+- 同梱の説明書 `src/dist/README.txt` は、配布ページの説明・README と食い違わないようにする（遊び方・設定・動作環境を変えたら直す）
+- データパックで中身を決められるものは、データパック（`data/ak_blueprints/`）にする
+- 既存の作品の再現（名前・キャラクター・絵・見た目をまねたもの）にはしない
+
+## 設計書を編集するとき
+
+- 仕様を変えるときは、関係する箇所（requirements.md の要件一覧・用語、design.md の設定項目・コマンド・テスト項目、tasks.md の作業）もそろえる
+- 要件番号（R1〜）は requirements.md で付け、design.md・tasks.md からはその番号で指す
+- テスト番号は既存の続き番号にする（T1〜）
+- 決めた日・出した版を見出しに残す（例：「（2026-12-01 に決めた。0.2.0 で出した）」）

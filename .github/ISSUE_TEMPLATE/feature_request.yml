@@ -1,0 +1,20 @@
+name: 要望 / Feature request
+description: AK Evolving Blueprints に足してほしいこと・変えてほしいこと / An idea for AK Evolving Blueprints
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        日本語でも英語でも書けます。 / You can write in Japanese or English.
+  - type: textarea
+    id: idea
+    attributes:
+      label: 要望 / Idea
+      description: 何ができるとよいか / What you would like
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 理由 / Why
+      description: どんな時に困っているか・うれしいか / When it would help

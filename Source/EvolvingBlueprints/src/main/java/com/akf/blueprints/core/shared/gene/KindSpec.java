@@ -1,0 +1,78 @@
+package com.akf.blueprints.core.shared.gene;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.random.RandomGenerator;
+
+/** 種類ごとの遺伝子の一覧（使う遺伝子・まとまり・範囲）。 */
+public final class KindSpec {
+	private final String id;
+	private final List<GeneSpec> genes;
+	private final Map<String, GeneSpec> byName = new LinkedHashMap<>();
+	private final List<String> groups;
+
+	public KindSpec(String id, List<GeneSpec> genes) {
+		if (id == null || id.isBlank()) throw new IllegalArgumentException("kind id is blank");
+		this.id = id;
+		this.genes = List.copyOf(genes);
+		List<String> gs = new ArrayList<>();
+		for (GeneSpec g : this.genes) {
+			if (byName.put(g.name(), g) != null) throw new IllegalArgumentException("duplicate gene: " + g.name());
+			if (!gs.contains(g.group())) gs.add(g.group());
+		}
+		this.groups = Collections.unmodifiableList(gs);
+	}
+
+	public String id() {
+		return id;
+	}
+
+	public List<GeneSpec> genes() {
+		return genes;
+	}
+
+	public Optional<GeneSpec> gene(String name) {
+		return Optional.ofNullable(byName.get(name));
+	}
+
+	/** まとまりの ID（遺伝子の一覧に出た順）。 */
+	public List<String> groups() {
+		return groups;
+	}
+
+	public List<GeneSpec> genesIn(String group) {
+		return genes.stream().filter(g -> g.group().equals(group)).toList();
+	}
+
+	/** 全部の遺伝子が既定の値の遺伝子。 */
+	public Genome defaults() {
+		Map<String, Integer> m = new TreeMap<>();
+		for (GeneSpec g : genes) m.put(g.name(), g.defaultValue());
+		return Genome.of(m);
+	}
+
+	/** 全部の遺伝子を範囲の中から新しく選んだ遺伝子（野生の案）。 */
+	public Genome random(RandomGenerator random) {
+		Map<String, Integer> m = new TreeMap<>();
+		for (GeneSpec g : genes) m.put(g.name(), random.nextInt(g.min(), g.max() + 1));
+		return Genome.of(m);
+	}
+
+	/**
+	 * 読み込んだ遺伝子を、この種類に合わせる：知らない遺伝子は捨て、足りない遺伝子は既定の値にする。
+	 * {@code keepOutOfRange} が false なら、範囲の外の値を範囲に収める（見本の設計図は true で、珍しい値を残す）。
+	 */
+	public Genome normalize(Genome genome, boolean keepOutOfRange) {
+		Map<String, Integer> m = new TreeMap<>();
+		for (GeneSpec g : genes) {
+			int v = genome.get(g.name(), g.defaultValue());
+			m.put(g.name(), keepOutOfRange ? v : g.clamp(v));
+		}
+		return Genome.of(m);
+	}
+}

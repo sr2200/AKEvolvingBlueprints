@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0 # all commits and tags: build.gradle numbers development builds (0.2.1-dev.3+26.3)
       - name: validate gradle wrapper

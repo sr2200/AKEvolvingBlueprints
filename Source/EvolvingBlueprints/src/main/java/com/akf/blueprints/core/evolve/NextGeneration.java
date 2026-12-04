@@ -1,0 +1,179 @@
+package com.akf.blueprints.core.evolve;
+
+import com.akf.blueprints.core.shared.evolve.Crossover;
+import com.akf.blueprints.core.shared.evolve.Mutation;
+import com.akf.blueprints.core.shared.evolve.Similarity;
+import com.akf.blueprints.core.shared.gene.GeneSpec;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.core.shared.gene.KindSpec;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.IntFunction;
+import java.util.random.RandomGenerator;
+
+/**
+ * 次の4案の作り方（design.md 2.2、R3〜R10）。机の遊び方に合わせた所。乱数は外から渡す。
+ *
+ * <ul>
+ * <li>1つ選ぶ：選んだ案そのもの（1枠目）＋ 変えた案</li>
+ * <li>2つ選ぶ：2つを掛け合わせた子 ＋ 1つ目の案を変えた案（最後の枠）</li>
+ * <li>どれもいや：前の世代の親を「大きく」で変えた案（親が無ければ野生の案）</li>
+ * </ul>
+ * 作り直した案のうち1つを、確率 {@link Settings#wildChance()} で野生の案にする。4案のどの2つも、違いが
+ * {@link Settings#minDifference()} 以上になるよう、足りない案を作り直す（最大 {@link Settings#maxRetries()} 回）。
+ */
+public final class NextGeneration {
+	/** 材料のまとまり。番号の近い材料は見た目が近い。 */
+	public static final String MATERIALS = "materials";
+	/** 材料は「少し」「ふつう」でも ±1〜2 だけ動かす。 */
+	static final Mutation MUTATION = new Mutation(Set.of(MATERIALS), 1, 2);
+	/** 材料は番号の差が 2 以上の時だけ違うと数える。 */
+	public static final Similarity SIMILARITY = new Similarity(Set.of(MATERIALS), 2);
+
+	/**
+	 * @param count         1つの世代の案の数（今は4。Q2）
+	 * @param wildChance    野生の案が出る確率（設定 {@code wild_candidate_chance}）。0 で切る
+	 * @param minDifference 案どうしの違いの最小（設定 {@code min_difference}）
+	 * @param maxRetries    違いが足りない案を作り直す回数の上
+	 */
+	public record Settings(int count, double wildChance, int minDifference, int maxRetries) {
+		public static final Settings DEFAULT = new Settings(4, 0.10, 2, 20);
+
+		public Settings {
+			if (count < 2) throw new IllegalArgumentException("count < 2");
+			if (!(wildChance >= 0 && wildChance <= 1)) throw new IllegalArgumentException("wildChance out of range");
+			if (minDifference < 0) throw new IllegalArgumentException("minDifference < 0");
+			if (maxRetries < 0) throw new IllegalArgumentException("maxRetries < 0");
+		}
+	}
+
+	/** 次の世代へ進めない訳（画面に出す）。 */
+	public enum Refusal {
+		/** 案を選んでいない */
+		NO_SELECTION,
+		/** 3つ以上選んでいる */
+		TOO_MANY,
+		/** 全部のまとまりを止めている（「全部止めています」） */
+		ALL_LOCKED,
+		/** 2つの親の種類が違う（「種類が違います」） */
+		KIND_MISMATCH
+	}
+
+	/** 作った世代か、進めない訳。 */
+	public sealed interface Result {
+		record Made(Generation generation) implements Result {
+		}
+
+		record Refused(Refusal reason) implements Result {
+		}
+	}
+
+	private final Settings settings;
+
+	public NextGeneration(Settings settings) {
+		this.settings = settings;
+	}
+
+	public Settings settings() {
+		return settings;
+	}
+
+	/** 最初の世代（机を置いた時・種類を変えた時）：全部が野生の案。 */
+	public Generation first(KindSpec kind, RandomGenerator random) {
+		List<Genome> genomes = fill(kind, List.of(), i -> kind.random(random), -1, null, Set.of(), random);
+		return new Generation(wrap(kind, genomes), null, -1);
+	}
+
+	/**
+	 * 選んだ案（1つか2つ。机の枠に入れた設計図も、選んだ案として渡す）から、次の世代を作る。
+	 * 2つの時は、1つ目の親の種類の案になる。
+	 */
+	public Result select(List<Candidate> selected, Change change, Set<String> locked, RandomGenerator random) {
+		if (selected.isEmpty()) return new Result.Refused(Refusal.NO_SELECTION);
+		if (selected.size() > 2) return new Result.Refused(Refusal.TOO_MANY);
+		Candidate a = selected.get(0);
+		KindSpec kind = a.kind();
+		if (Mutation.selectable(kind, locked).isEmpty()) return new Result.Refused(Refusal.ALL_LOCKED);
+		int count = settings.count();
+		if (selected.size() == 1) {
+			// 選んだ案を 1枠目に残し、残りを変えた案にする
+			int wild = wildSlot(1, random);
+			List<Genome> genomes = fill(kind, List.of(a.genome()), i -> MUTATION.mutate(kind, a.genome(), change.strength(), locked, random), wild, i -> a.genome(), locked, random);
+			return new Result.Made(new Generation(wrap(kind, genomes), a, wild));
+		}
+		Candidate b = selected.get(1);
+		if (!Crossover.canCross(a.kind(), b.kind())) return new Result.Refused(Refusal.KIND_MISMATCH);
+		// 掛け合わせた子を前の枠に、1つ目の案を変えた案を最後の枠に
+		int wild = wildSlot(0, random);
+		List<Genome> genomes = fill(kind, List.of(), i -> i < count - 1
+				? Crossover.cross(kind, a.genome(), b.genome(), locked, random)
+				: MUTATION.mutate(kind, a.genome(), change.strength(), locked, random), wild, i -> a.genome(), locked, random);
+		return new Result.Made(new Generation(wrap(kind, genomes), a, wild));
+	}
+
+	/**
+	 * 「どれもいや」（R8）：今の世代の親を「大きく」で変えた案に作り直す。前の親は残さない。
+	 * 親が無い（最初の世代）時は、全部を野生の案にする（止めたまとまりは、同じ枠の今の案のまま）。
+	 */
+	public Result reject(Generation current, Set<String> locked, RandomGenerator random) {
+		Candidate parent = current.parent();
+		KindSpec kind = parent != null ? parent.kind() : current.get(0).kind();
+		if (Mutation.selectable(kind, locked).isEmpty()) return new Result.Refused(Refusal.ALL_LOCKED);
+		if (parent == null) {
+			IntFunction<Genome> base = i -> current.get(Math.min(i, current.size() - 1)).genome();
+			List<Genome> genomes = fill(kind, List.of(), i -> wild(kind, base.apply(i), locked, random), -1, null, Set.of(), random);
+			return new Result.Made(new Generation(wrap(kind, genomes), null, -1));
+		}
+		int wild = wildSlot(0, random);
+		List<Genome> genomes = fill(kind, List.of(), i -> MUTATION.mutate(kind, parent.genome(), Change.LARGE.strength(), locked, random), wild, i -> parent.genome(), locked, random);
+		return new Result.Made(new Generation(wrap(kind, genomes), parent, wild));
+	}
+
+	/** 野生の案：全部の遺伝子を範囲の中から新しく選ぶ。止めたまとまりは {@code base} のまま。 */
+	public static Genome wild(KindSpec kind, Genome base, Set<String> locked, RandomGenerator random) {
+		Genome g = kind.random(random);
+		for (GeneSpec s : kind.genes()) {
+			if (locked.contains(s.group())) g = g.with(s.name(), base.get(s.name(), s.defaultValue()));
+		}
+		return g;
+	}
+
+	/** 野生の案にする枠（{@code kept} 番から後のどれか）。出なければ -1。 */
+	private int wildSlot(int kept, RandomGenerator random) {
+		if (settings.wildChance() <= 0 || random.nextDouble() >= settings.wildChance()) return -1;
+		return random.nextInt(kept, settings.count());
+	}
+
+	/**
+	 * 残す案の後ろに、作った案を足していく。前の案との違いが足りなければ作り直し、一番違う案を使う。
+	 *
+	 * @param wildSlot 野生の案にする枠（-1 なら無し）
+	 * @param wildBase 野生の案の止めたまとまりの元（{@code wildSlot} が -1 なら使わない）
+	 * @param locked   止めたまとまり（野生の案で {@code wildBase} のままにする）
+	 */
+	private List<Genome> fill(KindSpec kind, List<Genome> kept, IntFunction<Genome> maker, int wildSlot, IntFunction<Genome> wildBase, Set<String> locked, RandomGenerator random) {
+		List<Genome> out = new ArrayList<>(kept);
+		for (int i = kept.size(); i < settings.count(); i++) {
+			final int slot = i;
+			IntFunction<Genome> make = slot == wildSlot ? s -> wild(kind, wildBase.apply(s), locked, random) : maker;
+			Genome best = null;
+			int bestDiff = -1;
+			for (int t = 0; t <= settings.maxRetries(); t++) {
+				Genome g = make.apply(slot);
+				int d = SIMILARITY.minDifference(kind, g, out);
+				if (d > bestDiff) {
+					best = g;
+					bestDiff = d;
+				}
+				if (d >= settings.minDifference()) break;
+			}
+			out.add(best);
+		}
+		return out;
+	}
+
+	private static List<Candidate> wrap(KindSpec kind, List<Genome> genomes) {
+		return genomes.stream().map(g -> new Candidate(kind, g)).toList();
+	}
+}

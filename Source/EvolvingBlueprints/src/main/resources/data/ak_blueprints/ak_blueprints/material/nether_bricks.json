@@ -1,0 +1,5 @@
+{
+	"block": "minecraft:nether_bricks",
+	"stairs": "minecraft:nether_brick_stairs",
+	"slab": "minecraft:nether_brick_slab"
+}

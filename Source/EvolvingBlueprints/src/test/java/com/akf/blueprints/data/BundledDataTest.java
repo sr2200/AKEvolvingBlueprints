@@ -1,0 +1,107 @@
+package com.akf.blueprints.data;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.akf.blueprints.core.layout.BuildingPlan;
+import com.akf.blueprints.core.layout.BuildingRole;
+import com.akf.blueprints.core.layout.MaterialGenes;
+import com.akf.blueprints.core.shared.gene.GeneSpec;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.core.shared.gene.KindSpec;
+import com.akf.blueprints.world.BuiltBlueprint;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+/**
+ * T10：同梱のデータパックがすべて読み込め、おかしな所が1つも無い。ブロックが全部ある。
+ * 種類の遺伝子が手順の既定の一覧と同じ。どの種類 × 材料の組でも、全部のマスがブロックになる。
+ */
+class BundledDataTest {
+	private static final Set<String> PALETTES = Set.of("plains", "desert", "savanna", "snowy", "taiga", "jungle", "swamp", "cherry", "nether");
+
+	@Test
+	void bundledDataHasNoWarnings() {
+		Definitions.Loaded loaded = TestDefinitions.bundled();
+		assertEquals(List.of(), loaded.warnings());
+		Definitions defs = loaded.definitions();
+		assertEquals(Set.of("cottage", "tower"), defs.kinds().stream().map(k -> k.id().getPath()).collect(Collectors.toSet()));
+		assertEquals(PALETTES, defs.palettes().stream().map(p -> p.id().getPath()).collect(Collectors.toSet()));
+		// 使われていない材料・飾りが無い（書き間違いの見落としを防ぐ）
+		Set<String> used = defs.palettes().stream().flatMap(p -> p.roles().values().stream()).flatMap(List::stream)
+				.map(m -> m.id().toString()).collect(Collectors.toSet());
+		assertEquals(defs.materials().keySet().stream().map(Object::toString).collect(Collectors.toSet()), used);
+		assertEquals(PALETTES, defs.decorations().keySet().stream().map(id -> id.getPath()).collect(Collectors.toSet()));
+		for (PaletteDef p : defs.palettes()) {
+			assertNotSame(DecorationDef.NONE, p.decoration(), p.id().toString());
+			for (String role : BuildingPlan.MATERIAL_GENES) assertTrue(p.count(role) >= 3, p.id() + " " + role + " has few candidates");
+		}
+	}
+
+	@Test
+	void kindGenesMatchLayoutDefaults() {
+		for (KindDef kind : TestDefinitions.bundled().definitions().kinds()) {
+			KindSpec data = kind.spec();
+			KindSpec code = kind.builder().defaultSpec();
+			assertEquals(names(code), names(data), kind.id() + ": gene order");
+			for (GeneSpec c : code.genes()) {
+				GeneSpec d = data.gene(c.name()).orElseThrow();
+				assertEquals(c.group(), d.group(), c.name());
+				assertEquals(c.swap(), d.swap(), c.name());
+				if (c.group().equals(MaterialGenes.GROUP)) continue; // 範囲は材料の組で決まる
+				assertEquals(c, d, kind.id() + " " + c.name());
+			}
+			assertTrue(kind.defaultSite().width() <= kind.maxSite().width());
+		}
+	}
+
+	private static List<String> names(KindSpec spec) {
+		return spec.genes().stream().map(GeneSpec::name).toList();
+	}
+
+	/** どの種類 × 材料の組でも、乱数の案の全部のマスがブロックになり、要るアイテムが分かる。 */
+	@Test
+	void everyKindAndPaletteResolves() {
+		Definitions defs = TestDefinitions.bundled().definitions();
+		SplittableRandom random = new SplittableRandom(10);
+		for (KindDef kind : defs.kinds()) {
+			for (PaletteDef palette : defs.palettes()) {
+				KindSpec spec = palette.specFor(kind.spec());
+				for (int i = 0; i < 20; i++) {
+					Genome g = spec.random(random);
+					BuiltBlueprint b = BuiltBlueprint.build(kind, palette, g, kind.defaultSite().width(), kind.defaultSite().depth(), kind.defaultSite().height(), false);
+					b.layout().grid().forEach((x, y, z, cell) -> {
+						boolean keep = cell.role() == BuildingRole.KEEP;
+						assertEquals(keep, b.resolver().state(cell) == null, kind.id() + "/" + palette.id() + " " + cell);
+						if (!((BuildingRole) cell.role()).open() && cell.role() != BuildingRole.DOOR_UPPER) {
+							assertNotNull(b.resolver().itemId(cell), kind.id() + "/" + palette.id() + " " + cell);
+						}
+					});
+					assertFalse(b.requiredMaterials().isEmpty());
+				}
+			}
+		}
+	}
+
+	/** 種類・材料の組の名前の翻訳キーが、言語ファイルにある。 */
+	@Test
+	void namesAreTranslated() throws IOException {
+		JsonObject en;
+		try (InputStream in = BundledDataTest.class.getResourceAsStream("/assets/ak_blueprints/lang/en_us.json")) {
+			en = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+		}
+		Definitions defs = TestDefinitions.bundled().definitions();
+		for (KindDef k : defs.kinds()) assertTrue(en.has(k.translationKey()), k.translationKey());
+		for (PaletteDef p : defs.palettes()) {
+			String key = "palette." + p.id().getNamespace() + "." + p.id().getPath();
+			assertTrue(en.has(key), key);
+		}
+	}
+}

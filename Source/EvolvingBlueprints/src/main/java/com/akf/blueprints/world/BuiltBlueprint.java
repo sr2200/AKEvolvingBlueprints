@@ -1,0 +1,53 @@
+package com.akf.blueprints.world;
+
+import com.akf.blueprints.core.build.MaterialCount;
+import com.akf.blueprints.core.layout.Layout;
+import com.akf.blueprints.core.layout.Site;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.core.shared.gene.KindSpec;
+import com.akf.blueprints.core.shared.grid.Rotation;
+import com.akf.blueprints.data.Definitions;
+import com.akf.blueprints.data.KindDef;
+import com.akf.blueprints.data.PaletteDef;
+import com.akf.blueprints.item.BlueprintComponent;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * 設計図を組み立てた結果：種類・材料の組・直した遺伝子・組み立ての結果（向きを変える前）・ブロックへの置き換え。
+ *
+ * @param kind     種類
+ * @param palette  材料の組（設計図の組が無ければ平原の組）
+ * @param genome   種類と材料の組に合わせた遺伝子（design.md 6.1）
+ * @param site     収めた敷地
+ * @param layout   組み立ての結果（正面が南）
+ * @param resolver ブロックへの置き換え（直した後の材料の遺伝子で作る）
+ */
+public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Site site, Layout layout, PaletteResolver resolver) {
+	/** 組み立てる。種類か材料の組が1つも無ければ空。 */
+	public static Optional<BuiltBlueprint> build(BlueprintComponent bp, Definitions defs) {
+		Optional<KindDef> kind = defs.kind(bp.kind());
+		Optional<PaletteDef> palette = defs.paletteOrFallback(bp.palette());
+		if (kind.isEmpty() || palette.isEmpty()) return Optional.empty();
+		return Optional.of(build(kind.get(), palette.get(), bp.genes(), bp.site().width(), bp.site().depth(), bp.site().height(), bp.sample()));
+	}
+
+	/** 組み立てる。遺伝子は種類と材料の組に合わせ（見本なら範囲の外を残す）、敷地は種類の範囲に収める。 */
+	public static BuiltBlueprint build(KindDef kind, PaletteDef palette, Genome genes, int width, int depth, int height, boolean sample) {
+		KindSpec spec = palette.specFor(kind.spec());
+		Genome genome = spec.normalize(genes, sample);
+		Site site = kind.clampSite(width, depth, height);
+		Layout layout = kind.builder().build(genome, site, palette.lookup());
+		return new BuiltBlueprint(kind, palette, genome, site, layout, new PaletteResolver(palette, layout.materials()));
+	}
+
+	/** 置く向きに回した組み立ての結果。 */
+	public Layout rotated(Rotation rotation) {
+		return layout.rotate(rotation);
+	}
+
+	/** 要る材料（多い順）。 */
+	public Map<String, Integer> requiredMaterials() {
+		return MaterialCount.required(layout.grid(), resolver::itemId);
+	}
+}

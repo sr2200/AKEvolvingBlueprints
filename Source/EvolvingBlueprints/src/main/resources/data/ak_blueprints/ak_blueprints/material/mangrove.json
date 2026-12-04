@@ -1,0 +1,8 @@
+{
+	"block": "minecraft:mangrove_planks",
+	"stairs": "minecraft:mangrove_stairs",
+	"slab": "minecraft:mangrove_slab",
+	"pillar": "minecraft:mangrove_log",
+	"door": "minecraft:mangrove_door",
+	"trapdoor": "minecraft:mangrove_trapdoor"
+}

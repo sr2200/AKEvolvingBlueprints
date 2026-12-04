@@ -1,0 +1,8 @@
+{
+	"block": "minecraft:birch_planks",
+	"stairs": "minecraft:birch_stairs",
+	"slab": "minecraft:birch_slab",
+	"pillar": "minecraft:birch_log",
+	"door": "minecraft:birch_door",
+	"trapdoor": "minecraft:birch_trapdoor"
+}

@@ -1,0 +1,5 @@
+{
+	"block": "minecraft:deepslate_tiles",
+	"stairs": "minecraft:deepslate_tile_stairs",
+	"slab": "minecraft:deepslate_tile_slab"
+}

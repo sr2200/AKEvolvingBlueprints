@@ -1,0 +1,45 @@
+{
+	"biomes": [
+		"#minecraft:is_jungle"
+	],
+	"decoration": "ak_blueprints:jungle",
+	"roles": {
+		"wall": [
+			"ak_blueprints:jungle",
+			"ak_blueprints:bamboo",
+			"ak_blueprints:oak",
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:mossy_stone_bricks"
+		],
+		"frame": [
+			"ak_blueprints:jungle",
+			"ak_blueprints:bamboo",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:oak"
+		],
+		"roof_mat": [
+			"ak_blueprints:bamboo",
+			"ak_blueprints:jungle",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:mossy_cobblestone"
+		],
+		"floor": [
+			"ak_blueprints:jungle",
+			"ak_blueprints:bamboo",
+			"ak_blueprints:oak",
+			"ak_blueprints:mossy_stone_bricks"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:green_glass",
+			"ak_blueprints:lime_glass",
+			"ak_blueprints:light_blue_glass"
+		],
+		"accent": [
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:mossy_stone_bricks",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone_bricks"
+		]
+	}
+}

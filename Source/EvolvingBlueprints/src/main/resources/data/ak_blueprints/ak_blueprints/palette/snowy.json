@@ -1,0 +1,55 @@
+{
+	"biomes": [
+		"minecraft:snowy_plains",
+		"minecraft:ice_spikes",
+		"minecraft:snowy_taiga",
+		"minecraft:snowy_slopes",
+		"minecraft:grove",
+		"minecraft:frozen_peaks",
+		"minecraft:jagged_peaks",
+		"minecraft:snowy_beach",
+		"minecraft:frozen_river"
+	],
+	"priority": 10,
+	"decoration": "ak_blueprints:snowy",
+	"roles": {
+		"wall": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:deepslate_bricks"
+		],
+		"frame": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:oak"
+		],
+		"roof_mat": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:deepslate_tiles",
+			"ak_blueprints:cobbled_deepslate",
+			"ak_blueprints:stone_bricks"
+		],
+		"floor": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone_bricks"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:white_glass",
+			"ak_blueprints:light_blue_glass",
+			"ak_blueprints:light_gray_glass",
+			"ak_blueprints:cyan_glass"
+		],
+		"accent": [
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:deepslate_bricks",
+			"ak_blueprints:cobbled_deepslate"
+		]
+	}
+}

@@ -1,0 +1,8 @@
+{
+	"block": "minecraft:cherry_planks",
+	"stairs": "minecraft:cherry_stairs",
+	"slab": "minecraft:cherry_slab",
+	"pillar": "minecraft:cherry_log",
+	"door": "minecraft:cherry_door",
+	"trapdoor": "minecraft:cherry_trapdoor"
+}

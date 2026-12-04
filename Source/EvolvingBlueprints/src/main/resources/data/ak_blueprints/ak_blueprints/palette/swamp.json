@@ -1,0 +1,47 @@
+{
+	"biomes": [
+		"minecraft:swamp",
+		"minecraft:mangrove_swamp"
+	],
+	"decoration": "ak_blueprints:swamp",
+	"roles": {
+		"wall": [
+			"ak_blueprints:mangrove",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:oak",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:mossy_cobblestone"
+		],
+		"frame": [
+			"ak_blueprints:mangrove",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:oak",
+			"ak_blueprints:spruce"
+		],
+		"roof_mat": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:mangrove",
+			"ak_blueprints:spruce",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:mossy_cobblestone"
+		],
+		"floor": [
+			"ak_blueprints:mangrove",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:oak",
+			"ak_blueprints:mossy_cobblestone"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:green_glass",
+			"ak_blueprints:brown_glass",
+			"ak_blueprints:gray_glass"
+		],
+		"accent": [
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:mossy_stone_bricks",
+			"ak_blueprints:cobblestone"
+		]
+	}
+}

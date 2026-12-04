@@ -1,0 +1,8 @@
+{
+	"block": "minecraft:warped_planks",
+	"stairs": "minecraft:warped_stairs",
+	"slab": "minecraft:warped_slab",
+	"pillar": "minecraft:warped_stem",
+	"door": "minecraft:warped_door",
+	"trapdoor": "minecraft:warped_trapdoor"
+}

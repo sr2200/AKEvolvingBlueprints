@@ -1,0 +1,44 @@
+{
+	"biomes": [
+		"#minecraft:is_savanna"
+	],
+	"decoration": "ak_blueprints:savanna",
+	"roles": {
+		"wall": [
+			"ak_blueprints:acacia",
+			"ak_blueprints:terracotta",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:smooth_red_sandstone",
+			"ak_blueprints:oak"
+		],
+		"frame": [
+			"ak_blueprints:acacia",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:oak"
+		],
+		"roof_mat": [
+			"ak_blueprints:acacia",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:red_sandstone"
+		],
+		"floor": [
+			"ak_blueprints:acacia",
+			"ak_blueprints:oak",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:cobblestone"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:orange_glass",
+			"ak_blueprints:yellow_glass",
+			"ak_blueprints:brown_glass"
+		],
+		"accent": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:terracotta",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:red_sandstone"
+		]
+	}
+}

@@ -1,0 +1,186 @@
+package com.akf.blueprints.test;
+
+import com.akf.blueprints.core.build.Progress;
+import com.akf.blueprints.core.layout.BuildingRole;
+import com.akf.blueprints.core.layout.Layout;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.core.shared.gene.KindSpec;
+import com.akf.blueprints.core.shared.grid.Rotation;
+import com.akf.blueprints.data.Definitions;
+import com.akf.blueprints.data.KindDef;
+import com.akf.blueprints.data.PaletteDef;
+import com.akf.blueprints.item.BlueprintComponent;
+import com.akf.blueprints.item.BlueprintItem;
+import com.akf.blueprints.registry.ModDataComponents;
+import com.akf.blueprints.world.BlueprintPlacer;
+import com.akf.blueprints.world.BuiltBlueprint;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.UUID;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+
+/**
+ * 段階4（データとブロックへの置き換え）のサーバーのゲーム内テスト。
+ * 場所は {@code ak_blueprints_test:site}（12 × 22 × 12 の空気）。設計図は場所の角（相対座標 0, 0, 0）に建てる。
+ */
+public class BlueprintServerTests {
+	private static final String SITE = "ak_blueprints_test:site";
+	private static final Identifier COTTAGE = Identifier.fromNamespaceAndPath("ak_blueprints", "cottage");
+	private static final Identifier TOWER = Identifier.fromNamespaceAndPath("ak_blueprints", "tower");
+	private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+	private static KindDef kind(Identifier id) {
+		return Definitions.current().kind(id).orElseThrow(() -> new IllegalStateException("kind not loaded: " + id));
+	}
+
+	private static PaletteDef palette(String path) {
+		return Definitions.current().palette(Identifier.fromNamespaceAndPath("ak_blueprints", path)).orElseThrow();
+	}
+
+	/** T10：同梱のデータが読み込まれている。 */
+	@GameTest
+	public void definitionsAreLoaded(GameTestHelper helper) {
+		Definitions defs = Definitions.current();
+		helper.assertTrue(defs.kind(COTTAGE).isPresent(), "cottage is not loaded");
+		helper.assertTrue(defs.kind(TOWER).isPresent(), "tower is not loaded");
+		helper.assertValueEqual(defs.palettes().size(), 9, "palettes");
+		helper.assertTrue(defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).isPresent(), "plains is not loaded");
+		helper.succeed();
+	}
+
+	/** T14：コマンドと同じ置き方で建てると完成になる。1つ壊すと完成でなくなる。小屋・塔、4つの向き。 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void builtBlueprintIsComplete(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+		SplittableRandom random = new SplittableRandom(14);
+		List<String> palettes = List.of("plains", "desert", "snowy", "nether");
+		for (KindDef kind : List.of(kind(COTTAGE), kind(TOWER))) {
+			for (Direction front : List.of(Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST)) {
+				for (int i = 0; i < 3; i++) {
+					PaletteDef palette = palette(palettes.get(random.nextInt(palettes.size())));
+					KindSpec spec = palette.specFor(kind.spec());
+					BuiltBlueprint b = BuiltBlueprint.build(kind, palette, spec.random(random), 11, 11, kind.id().equals(TOWER) ? 22 : 14, false);
+					Rotation rotation = BlueprintPlacer.rotationFor(front);
+					clear(level, origin);
+					BlueprintPlacer.Placed placed = BlueprintPlacer.place(level, origin, b, rotation);
+					String what = kind.id().getPath() + " " + palette.id().getPath() + " facing " + front + " " + b.genome();
+					Progress.Result r = BlueprintPlacer.progress(level, origin, b, rotation);
+					helper.assertTrue(placed.blocks() > 0, "nothing placed: " + what);
+					helper.assertValueEqual(r.matched(), r.total(), "matched blocks after building " + what);
+
+					BlockPos broken = firstSolid(b.rotated(rotation), origin);
+					level.setBlock(broken, Blocks.AIR.defaultBlockState(), FLAGS);
+					Progress.Result after = BlueprintPlacer.progress(level, origin, b, rotation);
+					helper.assertValueEqual(after.matched(), r.total() - 1, "matched blocks after breaking one, " + what);
+					helper.assertTrue(!after.complete(1.0), "still complete after breaking one: " + what);
+				}
+			}
+		}
+		helper.succeed();
+	}
+
+	/** T15：設計図の付加情報が、アイテムごと保存して読み直しても同じ。 */
+	@GameTest
+	public void blueprintSurvivesSaving(GameTestHelper helper) {
+		KindDef kind = kind(COTTAGE);
+		PaletteDef palette = palette("taiga");
+		Genome genome = palette.specFor(kind.spec()).random(new SplittableRandom(15));
+		BlueprintComponent bp = new BlueprintComponent(1, kind.id(), palette.id(), genome, BlueprintComponent.SiteSize.of(kind.defaultSite()), "Test house",
+				java.util.Optional.of(new BlueprintComponent.Author(UUID.fromString("00000000-0000-0000-0000-000000000015"), "Tester")), 7,
+				List.of(new BlueprintComponent.Parent("Parent", "Someone")), false);
+		ItemStack stack = BlueprintItem.create(bp);
+		var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+		Tag saved = ItemStack.CODEC.encodeStart(ops, stack).getOrThrow();
+		ItemStack loaded = ItemStack.CODEC.parse(ops, saved).getOrThrow();
+		helper.assertValueEqual(loaded.get(ModDataComponents.BLUEPRINT), bp, "blueprint component");
+		helper.assertTrue(ItemStack.matches(stack, loaded), "item stacks differ after saving");
+		helper.assertValueEqual(loaded.getHoverName().getString(), "Test house", "name");
+		helper.succeed();
+	}
+
+	/**
+	 * T22（Q13）：屋根の階段の形（向き・角）が、置いた後にバニラがまわりから決める形と同じ。
+	 * 屋根の形（切妻・寄棟・片流れ・平ら・腰折れ）× 棟の向き × 傾き、塔の屋根（とんがり・切妻）を建てて比べる。
+	 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void roofStairsMatchVanilla(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+		PaletteDef palette = palette("plains");
+		List<String> mismatches = new ArrayList<>();
+		int checked = 0;
+		KindDef cottage = kind(COTTAGE);
+		KindSpec cottageSpec = palette.specFor(cottage.spec());
+		for (int shape = 0; shape <= 4; shape++) {
+			for (int ridge = 0; ridge <= 1; ridge++) {
+				for (int pitch = 1; pitch <= 3; pitch++) {
+					Genome g = cottageSpec.defaults().with("width", 7).with("depth", 9).with("roof_shape", shape).with("ridge_dir", ridge)
+							.with("roof_pitch", pitch).with("wing_count", 1).with("wing1_side", shape % 3).with("dormers", 2);
+					checked += compareRoof(level, origin, BuiltBlueprint.build(cottage, palette, g, 11, 11, 14, false), mismatches);
+				}
+			}
+		}
+		KindDef tower = kind(TOWER);
+		KindSpec towerSpec = palette.specFor(tower.spec());
+		for (int plan = 0; plan <= 2; plan++) {
+			for (int shape : new int[]{0, 2}) {
+				Genome g = towerSpec.defaults().with("plan", plan).with("girth", 7).with("height", 14).with("roof_shape", shape);
+				checked += compareRoof(level, origin, BuiltBlueprint.build(tower, palette, g, 11, 11, 22, false), mismatches);
+			}
+		}
+		helper.assertTrue(checked > 100, "too few roof stairs were checked: " + checked);
+		helper.assertTrue(mismatches.isEmpty(), mismatches.size() + " of " + checked + " roof stairs differ from vanilla: "
+				+ String.join("; ", mismatches.subList(0, Math.min(8, mismatches.size()))));
+		helper.succeed();
+	}
+
+	/** 建てて、屋根の階段をバニラの形と比べる。比べた数を返す。 */
+	private static int compareRoof(ServerLevel level, BlockPos origin, BuiltBlueprint b, List<String> mismatches) {
+		clear(level, origin);
+		BlueprintPlacer.place(level, origin, b, Rotation.NONE);
+		int[] n = {0};
+		b.layout().grid().forEach((x, y, z, cell) -> {
+			if (cell.role() != BuildingRole.ROOF) return;
+			BlockPos pos = origin.offset(x, y, z);
+			BlockState placed = level.getBlockState(pos);
+			if (!placed.hasProperty(BlockStateProperties.STAIRS_SHAPE)) return;
+			n[0]++;
+			BlockState vanilla = Block.updateFromNeighbourShapes(placed, level, pos);
+			if (vanilla.getValue(BlockStateProperties.STAIRS_SHAPE) != placed.getValue(BlockStateProperties.STAIRS_SHAPE)) {
+				mismatches.add(b.genome().get("roof_shape", -1) + "/" + b.kind().id().getPath() + " at " + x + "," + y + "," + z + " "
+						+ placed.getValue(BlockStateProperties.HORIZONTAL_FACING) + " ours " + placed.getValue(BlockStateProperties.STAIRS_SHAPE)
+						+ " vanilla " + vanilla.getValue(BlockStateProperties.STAIRS_SHAPE));
+			}
+		});
+		return n[0];
+	}
+
+	/** 場所を空気にする（前に建てたものの残りを消す）。 */
+	private static void clear(ServerLevel level, BlockPos origin) {
+		for (BlockPos p : BlockPos.betweenClosed(origin, origin.offset(11, 21, 11))) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
+	}
+
+	/** いちばん下の、ブロックを置く（空気でも残す所でもない）マスの世界の位置。 */
+	private static BlockPos firstSolid(Layout layout, BlockPos origin) {
+		BlockPos[] found = {null};
+		layout.grid().forEach((x, y, z, cell) -> {
+			if (found[0] == null && !((BuildingRole) cell.role()).open() && cell.role() != BuildingRole.DOOR_UPPER) found[0] = origin.offset(x, y, z);
+		});
+		if (found[0] == null) throw new IllegalStateException("no solid cell");
+		return found[0];
+	}
+}

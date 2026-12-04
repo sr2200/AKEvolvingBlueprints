@@ -1,0 +1,8 @@
+{
+	"block": "minecraft:bamboo_planks",
+	"stairs": "minecraft:bamboo_stairs",
+	"slab": "minecraft:bamboo_slab",
+	"pillar": "minecraft:bamboo_block",
+	"door": "minecraft:bamboo_door",
+	"trapdoor": "minecraft:bamboo_trapdoor"
+}

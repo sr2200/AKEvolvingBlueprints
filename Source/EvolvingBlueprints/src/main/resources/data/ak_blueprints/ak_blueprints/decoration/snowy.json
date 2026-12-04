@@ -1,0 +1,26 @@
+{
+	"planter": [
+		"minecraft:spruce_leaves"
+	],
+	"window_box": [
+		"minecraft:spruce_leaves"
+	],
+	"light": [
+		"minecraft:wall_torch",
+		"minecraft:soul_wall_torch"
+	],
+	"banner": [
+		"minecraft:white_wall_banner",
+		"minecraft:light_blue_wall_banner",
+		"minecraft:blue_wall_banner",
+		"minecraft:cyan_wall_banner"
+	],
+	"chimney": [
+		"minecraft:stone_bricks",
+		"minecraft:cobblestone",
+		"minecraft:bricks"
+	],
+	"ladder": [
+		"minecraft:ladder"
+	]
+}

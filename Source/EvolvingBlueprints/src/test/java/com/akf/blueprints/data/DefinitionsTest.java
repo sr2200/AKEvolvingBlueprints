@@ -1,0 +1,119 @@
+package com.akf.blueprints.data;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.akf.blueprints.data.DecorationDef.Slot;
+import com.akf.blueprints.data.MaterialDef.Shape;
+import com.google.gson.JsonElement;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** T10：読み込みでおかしな所を見つけ、その所だけ使わない（design.md 7章の表）。 */
+class DefinitionsTest {
+	private static final String ROLES_OK = """
+			"wall": ["test:oak"], "frame": ["test:oak"], "roof_mat": ["test:oak"],
+			"floor": ["test:oak"], "glass": ["test:oak"], "accent": ["test:oak"]""";
+
+	@BeforeAll
+	static void boot() {
+		TestDefinitions.boot();
+	}
+
+	private static Map<Identifier, JsonElement> oak() {
+		return TestDefinitions.one("oak", """
+				{"block": "minecraft:oak_planks", "stairs": "minecraft:oak_stairs"}""");
+	}
+
+	private static Identifier id(String path) {
+		return Identifier.fromNamespaceAndPath("test", path);
+	}
+
+	private static Definitions.Loaded build(Map<Identifier, JsonElement> kinds, Map<Identifier, JsonElement> palettes,
+			Map<Identifier, JsonElement> materials, Map<Identifier, JsonElement> decorations) {
+		return TestDefinitions.build(kinds, palettes, materials, decorations);
+	}
+
+	@Test
+	void materialShapes() {
+		Map<Identifier, JsonElement> m = new LinkedHashMap<>(oak());
+		m.putAll(TestDefinitions.one("odd", """
+				{"block": "minecraft:stone", "stairs": "minecraft:no_such_block", "roof": "minecraft:stone"}"""));
+		m.putAll(TestDefinitions.one("noblock", """
+				{"stairs": "minecraft:stone_stairs"}"""));
+		Definitions.Loaded r = build(Map.of(), Map.of(), m, Map.of());
+		MaterialDef odd = r.definitions().materials().get(id("odd"));
+		assertEquals(Blocks.STONE, odd.getOrBlock(Shape.STAIRS), "unknown block → that shape is dropped and falls back to block");
+		assertTrue(odd.get(Shape.STAIRS).isEmpty());
+		assertFalse(r.definitions().materials().containsKey(id("noblock")));
+		assertEquals(Blocks.OAK_STAIRS, r.definitions().materials().get(id("oak")).getOrBlock(Shape.STAIRS));
+		assertEquals(3, r.warnings().size(), r.warnings().toString()); // 知らないブロック・知らない形・block が無い
+	}
+
+	@Test
+	void paletteDropsUnknownMaterialsAndNeedsAllRoles() {
+		Map<Identifier, JsonElement> p = new LinkedHashMap<>();
+		p.putAll(TestDefinitions.one("good", "{\"roles\": {" + ROLES_OK.replace("\"wall\": [\"test:oak\"]", "\"wall\": [\"test:oak\", \"test:missing\"]") + "}}"));
+		p.putAll(TestDefinitions.one("short", "{\"roles\": {\"wall\": [\"test:oak\"]}}"));
+		p.putAll(TestDefinitions.one("empty_role", "{\"roles\": {" + ROLES_OK.replace("\"glass\": [\"test:oak\"]", "\"glass\": [\"test:missing\"]") + "}}"));
+		p.putAll(TestDefinitions.one("bad_deco", "{\"decoration\": \"test:nothing\", \"roles\": {" + ROLES_OK + "}}"));
+		Definitions.Loaded r = build(Map.of(), p, oak(), Map.of());
+		Definitions d = r.definitions();
+		assertEquals(1, d.palette(id("good")).orElseThrow().count("wall"), "unknown material is dropped");
+		assertTrue(d.palette(id("short")).isEmpty(), "palette without all roles is skipped");
+		assertTrue(d.palette(id("empty_role")).isEmpty(), "palette with an empty role is skipped");
+		assertSame(DecorationDef.NONE, d.palette(id("bad_deco")).orElseThrow().decoration());
+		assertEquals(5, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
+	void kindsNeedKnownLayoutAndValidGenes() {
+		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
+		String site = "\"default_site\": {\"width\": 30, \"depth\": 2, \"height\": 12}, \"max_site\": {\"width\": 11, \"depth\": 11, \"height\": 16}";
+		k.putAll(TestDefinitions.one("good", "{\"layout\": \"cottage\", \"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 9},"
+				+ " \"wall\": {\"group\": \"materials\", \"min\": 3, \"max\": 99}}, " + site + "}"));
+		k.putAll(TestDefinitions.one("unknown_layout", "{\"layout\": \"castle\", \"genes\": {}, " + site + "}"));
+		k.putAll(TestDefinitions.one("bad_range", "{\"layout\": \"tower\", \"genes\": {\"girth\": {\"group\": \"shape\", \"min\": 9, \"max\": 3}}, " + site + "}"));
+		k.putAll(TestDefinitions.one("no_range", "{\"layout\": \"tower\", \"genes\": {\"girth\": {\"group\": \"shape\"}}, " + site + "}"));
+		Definitions.Loaded r = build(k, Map.of(), Map.of(), Map.of());
+		KindDef good = r.definitions().kind(id("good")).orElseThrow();
+		assertEquals("test:good", good.spec().id());
+		assertEquals(5, good.spec().gene("width").orElseThrow().defaultValue(), "default is min when omitted");
+		assertEquals(0, good.spec().gene("wall").orElseThrow().max(), "material ranges come from the palette");
+		assertEquals(11, good.defaultSite().width(), "default site is clamped to max_site");
+		assertEquals(5, good.defaultSite().depth(), "default site is at least the minimum");
+		assertEquals(List.of("test:good"), r.definitions().kinds().stream().map(x -> x.id().toString()).toList());
+		assertEquals(3, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
+	void decorationsDropUnknownBlocksAndFallBack() {
+		Definitions.Loaded r = build(Map.of(), Map.of(), Map.of(), TestDefinitions.one("d", """
+				{"planter": ["minecraft:no_such_leaves", "minecraft:birch_leaves"], "light": ["minecraft:no_such_torch"], "lamp": []}"""));
+		DecorationDef d = r.definitions().decorations().get(id("d"));
+		assertEquals(Blocks.BIRCH_LEAVES, d.pick(Slot.PLANTER, 7));
+		assertEquals(Slot.LIGHT.fallback(), d.pick(Slot.LIGHT, 0), "an empty list falls back");
+		assertEquals(Slot.BANNER.fallback(), d.pick(Slot.BANNER, 3));
+		assertEquals(3, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
+	void brokenJsonIsSkipped() {
+		Definitions.Loaded r = build(TestDefinitions.one("k", "[1, 2]"), TestDefinitions.one("p", "{\"roles\": 5}"), oak(), Map.of());
+		assertTrue(r.definitions().kinds().isEmpty());
+		assertTrue(r.definitions().palettes().isEmpty());
+		assertEquals(2, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
+	void paletteFallback() {
+		Definitions d = TestDefinitions.bundled().definitions();
+		assertEquals(Definitions.FALLBACK_PALETTE, d.paletteOrFallback(id("gone")).orElseThrow().id());
+		assertEquals("ak_blueprints:desert", d.paletteOrFallback(Identifier.fromNamespaceAndPath("ak_blueprints", "desert")).orElseThrow().id().toString());
+		assertTrue(Definitions.EMPTY.paletteOrFallback(id("gone")).isEmpty());
+	}
+}

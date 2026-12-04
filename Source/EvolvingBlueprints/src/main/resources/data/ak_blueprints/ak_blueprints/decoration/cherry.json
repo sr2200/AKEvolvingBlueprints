@@ -1,0 +1,26 @@
+{
+	"planter": [
+		"minecraft:cherry_leaves"
+	],
+	"window_box": [
+		"minecraft:flowering_azalea_leaves",
+		"minecraft:cherry_leaves"
+	],
+	"light": [
+		"minecraft:wall_torch"
+	],
+	"banner": [
+		"minecraft:pink_wall_banner",
+		"minecraft:white_wall_banner",
+		"minecraft:magenta_wall_banner",
+		"minecraft:purple_wall_banner"
+	],
+	"chimney": [
+		"minecraft:stone_bricks",
+		"minecraft:bricks",
+		"minecraft:tuff_bricks"
+	],
+	"ladder": [
+		"minecraft:ladder"
+	]
+}

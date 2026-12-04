@@ -1,7 +1,12 @@
 package com.akf.blueprints;
 
+import com.akf.blueprints.command.BlueprintsCommand;
 import com.akf.blueprints.config.ModConfig;
+import com.akf.blueprints.data.BlueprintData;
+import com.akf.blueprints.registry.ModDataComponents;
+import com.akf.blueprints.registry.ModItems;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +19,10 @@ public class AkBlueprints implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModConfig.load();
+		ModDataComponents.init();
+		ModItems.init();
+		BlueprintData.init();
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> BlueprintsCommand.register(dispatcher));
 		LOGGER.info("AK Evolving Blueprints loaded");
 	}
 

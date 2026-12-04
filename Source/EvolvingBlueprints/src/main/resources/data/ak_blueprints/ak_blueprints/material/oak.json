@@ -1,0 +1,8 @@
+{
+	"block": "minecraft:oak_planks",
+	"stairs": "minecraft:oak_stairs",
+	"slab": "minecraft:oak_slab",
+	"pillar": "minecraft:oak_log",
+	"door": "minecraft:oak_door",
+	"trapdoor": "minecraft:oak_trapdoor"
+}

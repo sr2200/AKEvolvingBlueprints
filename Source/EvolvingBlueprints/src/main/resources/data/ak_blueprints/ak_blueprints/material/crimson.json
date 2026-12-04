@@ -1,0 +1,8 @@
+{
+	"block": "minecraft:crimson_planks",
+	"stairs": "minecraft:crimson_stairs",
+	"slab": "minecraft:crimson_slab",
+	"pillar": "minecraft:crimson_stem",
+	"door": "minecraft:crimson_door",
+	"trapdoor": "minecraft:crimson_trapdoor"
+}

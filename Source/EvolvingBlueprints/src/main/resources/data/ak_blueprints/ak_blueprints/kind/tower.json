@@ -1,0 +1,114 @@
+{
+	"layout": "tower",
+	"genes": {
+		"plan": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true
+		},
+		"girth": {
+			"group": "shape",
+			"min": 3,
+			"max": 9,
+			"default": 5
+		},
+		"height": {
+			"group": "shape",
+			"min": 8,
+			"max": 30,
+			"default": 14
+		},
+		"taper": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"balcony": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"foundation": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"roof_shape": {
+			"group": "roof",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true
+		},
+		"roof_pitch": {
+			"group": "roof",
+			"min": 1,
+			"max": 3,
+			"default": 1
+		},
+		"door_pos": {
+			"group": "openings",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true
+		},
+		"slit_gap": {
+			"group": "openings",
+			"min": 2,
+			"max": 5,
+			"default": 3
+		},
+		"wall": {
+			"group": "materials"
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"roof_mat": {
+			"group": "materials"
+		},
+		"floor": {
+			"group": "materials"
+		},
+		"glass": {
+			"group": "materials"
+		},
+		"accent": {
+			"group": "materials"
+		},
+		"planters": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"lights": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"banner": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		}
+	},
+	"default_site": {
+		"width": 9,
+		"depth": 9,
+		"height": 20
+	},
+	"max_site": {
+		"width": 15,
+		"depth": 15,
+		"height": 30
+	}
+}

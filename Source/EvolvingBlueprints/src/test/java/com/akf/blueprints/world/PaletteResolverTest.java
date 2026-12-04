@@ -1,0 +1,146 @@
+package com.akf.blueprints.world;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.akf.blueprints.core.layout.BuildingPlan;
+import com.akf.blueprints.core.layout.BuildingRole;
+import com.akf.blueprints.core.shared.grid.Cell;
+import com.akf.blueprints.core.shared.grid.Corner;
+import com.akf.blueprints.core.shared.grid.Dir;
+import com.akf.blueprints.data.DecorationDef.Slot;
+import com.akf.blueprints.data.Definitions;
+import com.akf.blueprints.data.PaletteDef;
+import com.akf.blueprints.data.TestDefinitions;
+import com.google.gson.JsonElement;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.StairsShape;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** T22：役割 → ブロックの状態（design.md 2.5 の表）。 */
+class PaletteResolverTest {
+	private static PaletteDef plains;
+
+	@BeforeAll
+	static void load() {
+		plains = TestDefinitions.bundled().definitions().palette(Definitions.FALLBACK_PALETTE).orElseThrow();
+	}
+
+	private static Map<String, Integer> zeros() {
+		Map<String, Integer> m = new HashMap<>();
+		for (String g : BuildingPlan.MATERIAL_GENES) m.put(g, 0);
+		return m;
+	}
+
+	private static PaletteResolver resolver() {
+		return new PaletteResolver(plains, zeros());
+	}
+
+	@Test
+	void roofStairsKeepFacingAndCorner() {
+		PaletteResolver r = resolver();
+		for (Dir dir : Dir.values()) {
+			for (Corner corner : Corner.values()) {
+				BlockState s = r.state(new Cell(BuildingRole.ROOF, dir, corner));
+				assertEquals(plains.material("roof_mat", 0).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.STAIRS), s.getBlock());
+				assertEquals(PaletteResolver.direction(dir), s.getValue(BlockStateProperties.HORIZONTAL_FACING));
+				assertEquals(PaletteResolver.shape(corner), s.getValue(BlockStateProperties.STAIRS_SHAPE));
+				assertEquals(Half.BOTTOM, s.getValue(BlockStateProperties.HALF));
+			}
+		}
+		assertEquals(StairsShape.OUTER_LEFT, PaletteResolver.shape(Corner.OUTER_LEFT));
+		assertEquals(Direction.WEST, PaletteResolver.direction(Dir.WEST));
+	}
+
+	@Test
+	void directionalBlocks() {
+		PaletteResolver r = resolver();
+		BlockState lower = r.state(Cell.of(BuildingRole.DOOR_LOWER, Dir.SOUTH));
+		BlockState upper = r.state(Cell.of(BuildingRole.DOOR_UPPER, Dir.SOUTH));
+		assertEquals(lower.getBlock(), upper.getBlock());
+		assertEquals(Direction.NORTH, lower.getValue(BlockStateProperties.HORIZONTAL_FACING), "the door faces in, as if placed from outside");
+		assertEquals(DoubleBlockHalf.LOWER, lower.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF));
+		assertEquals(DoubleBlockHalf.UPPER, upper.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF));
+		assertEquals(DoorHingeSide.LEFT, upper.getValue(BlockStateProperties.DOOR_HINGE));
+
+		BlockState ladder = r.state(Cell.of(BuildingRole.LADDER, Dir.EAST));
+		assertEquals(Blocks.LADDER, ladder.getBlock());
+		assertEquals(Direction.EAST, ladder.getValue(BlockStateProperties.HORIZONTAL_FACING));
+
+		BlockState shutter = r.state(Cell.of(BuildingRole.DECOR_SHUTTER, Dir.SOUTH));
+		assertTrue(shutter.getValue(BlockStateProperties.OPEN));
+		assertEquals(Direction.SOUTH, shutter.getValue(BlockStateProperties.HORIZONTAL_FACING));
+
+		BlockState stair = r.state(Cell.of(BuildingRole.STAIR, Dir.WEST));
+		assertEquals(Direction.WEST, stair.getValue(BlockStateProperties.HORIZONTAL_FACING));
+		assertEquals(StairsShape.STRAIGHT, stair.getValue(BlockStateProperties.STAIRS_SHAPE));
+
+		BlockState light = r.state(Cell.of(BuildingRole.DECOR_LIGHT, Dir.SOUTH));
+		assertEquals(Direction.SOUTH, light.getValue(BlockStateProperties.HORIZONTAL_FACING));
+	}
+
+	@Test
+	void openRolesAndItems() {
+		PaletteResolver r = resolver();
+		assertNull(r.state(Cell.of(BuildingRole.KEEP)));
+		assertTrue(r.state(Cell.of(BuildingRole.AIR)).isAir());
+		assertNull(r.itemId(Cell.of(BuildingRole.AIR)));
+		assertNull(r.itemId(Cell.of(BuildingRole.DOOR_UPPER, Dir.SOUTH)), "the upper half of a door needs no item");
+		assertEquals("minecraft:torch", r.itemId(Cell.of(BuildingRole.DECOR_LIGHT, Dir.SOUTH)));
+		assertEquals("minecraft:birch_planks", r.blockId(Cell.of(BuildingRole.WALL)));
+		assertTrue(r.state(Cell.of(BuildingRole.DECOR_PLANTER)).getValue(BlockStateProperties.PERSISTENT), "leaves must not decay");
+		assertTrue(r.state(Cell.of(BuildingRole.FRAME)).getBlock() == Blocks.OAK_LOG);
+		assertEquals(Blocks.GLASS_PANE, r.state(Cell.of(BuildingRole.WINDOW, Dir.SOUTH)).getBlock());
+	}
+
+	@Test
+	void indexOutsideTheListUsesTheNearest() {
+		Map<String, Integer> genes = zeros();
+		genes.put("wall", 99);
+		genes.put("roof_mat", -3);
+		PaletteResolver r = new PaletteResolver(plains, genes);
+		assertEquals(plains.material("wall", plains.count("wall") - 1).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK),
+				r.state(Cell.of(BuildingRole.WALL)).getBlock());
+		assertEquals(plains.material("roof_mat", 0).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK), r.state(Cell.of(BuildingRole.ROOF_TOP)).getBlock());
+	}
+
+	@Test
+	void decorationIsPickedByTheSumOfMaterialGenes() {
+		Map<String, Integer> genes = zeros();
+		genes.put("floor", 1);
+		genes.put("accent", 1);
+		PaletteResolver r = new PaletteResolver(plains, genes);
+		assertEquals(plains.decoration().pick(Slot.PLANTER, 2), r.state(Cell.of(BuildingRole.DECOR_PLANTER)).getBlock());
+		assertEquals(plains.decoration().pick(Slot.BANNER, 2), r.state(Cell.of(BuildingRole.DECOR_BANNER, Dir.SOUTH)).getBlock());
+	}
+
+	/** 階段・ハーフブロック・柱・ガラス板・扉が無い材料の代わり。 */
+	@Test
+	void missingShapesFallBack() {
+		Map<Identifier, JsonElement> materials = new LinkedHashMap<>();
+		materials.putAll(TestDefinitions.one("terracotta", "{\"block\": \"minecraft:terracotta\"}"));
+		materials.putAll(TestDefinitions.one("spruce", "{\"block\": \"minecraft:spruce_planks\", \"door\": \"minecraft:spruce_door\"}"));
+		String roles = "{\"roles\": {\"wall\": [\"test:spruce\"], \"frame\": [\"test:terracotta\"], \"roof_mat\": [\"test:terracotta\"],"
+				+ " \"floor\": [\"test:terracotta\"], \"glass\": [\"test:terracotta\"], \"accent\": [\"test:terracotta\"]}}";
+		Definitions defs = TestDefinitions.build(Map.of(), TestDefinitions.one("p", roles), materials, Map.of()).definitions();
+		PaletteDef p = defs.palettes().iterator().next();
+		PaletteResolver r = new PaletteResolver(p, zeros());
+		assertEquals(Blocks.TERRACOTTA, r.state(new Cell(BuildingRole.ROOF, Dir.NORTH, Corner.INNER_LEFT)).getBlock());
+		assertEquals(Blocks.TERRACOTTA, r.state(Cell.of(BuildingRole.ROOF_EDGE)).getBlock());
+		assertEquals(Blocks.TERRACOTTA, r.state(Cell.of(BuildingRole.FRAME)).getBlock());
+		assertEquals(Blocks.TERRACOTTA, r.state(Cell.of(BuildingRole.WINDOW, Dir.NORTH)).getBlock());
+		assertEquals(Blocks.SPRUCE_DOOR, r.state(Cell.of(BuildingRole.DOOR_LOWER, Dir.SOUTH)).getBlock(), "door: frame → wall");
+		assertEquals(Blocks.OAK_TRAPDOOR, r.state(Cell.of(BuildingRole.DECOR_SHUTTER, Dir.SOUTH)).getBlock(), "trapdoor: frame → wall → oak");
+		assertEquals(Slot.CHIMNEY.fallback(), r.state(Cell.of(BuildingRole.DECOR_CHIMNEY)).getBlock(), "no decoration → fixed blocks");
+	}
+}

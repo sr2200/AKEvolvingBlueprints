@@ -1,0 +1,49 @@
+{
+	"biomes": [
+		"minecraft:desert",
+		"#minecraft:is_badlands"
+	],
+	"decoration": "ak_blueprints:desert",
+	"roles": {
+		"wall": [
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:sandstone",
+			"ak_blueprints:white_terracotta",
+			"ak_blueprints:terracotta",
+			"ak_blueprints:smooth_red_sandstone",
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:mud_bricks"
+		],
+		"frame": [
+			"ak_blueprints:birch",
+			"ak_blueprints:jungle",
+			"ak_blueprints:acacia",
+			"ak_blueprints:sandstone"
+		],
+		"roof_mat": [
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:sandstone",
+			"ak_blueprints:smooth_red_sandstone",
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:mud_bricks"
+		],
+		"floor": [
+			"ak_blueprints:sandstone",
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:birch",
+			"ak_blueprints:jungle"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:yellow_glass",
+			"ak_blueprints:orange_glass",
+			"ak_blueprints:brown_glass"
+		],
+		"accent": [
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:sandstone",
+			"ak_blueprints:terracotta",
+			"ak_blueprints:mud_bricks"
+		]
+	}
+}

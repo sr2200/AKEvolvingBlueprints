@@ -25,7 +25,7 @@
 | `core/shared/fix` | `FixRule`・`Fixer`・`CheckRule`・`Checker`・`Problem` | 直す決まりと確かめを、決まった順に当てる仕組み |
 | `core/shared/fix/check` | `InBounds`・`Supported`・`Reachable`・`Covered` | よく使う確かめ：敷地の中・浮き・歩いて行けるか・屋根の穴 |
 | `core/evolve` | `NextGeneration`・`Change`・`Candidate`・`Generation`・`History` | 次の4案の作り方・変化の大きさ・案・世代・「戻る」の覚え（2.2。机の遊び方に合わせた所） |
-| `core/layout` | `BuildingRole`・`HousePlan`・`HouseLayout`・`TowerPlan`・`TowerLayout`・`Roof`・`LayoutBuilder`・`Layouts`・`Layout`・`Site`・`BuildingChecks` | 建物の役割（`Role` を実装する）と、遺伝子 → 数で表した建物（`*Plan`）→ 直す → 役割の格子（2.3） |
+| `core/layout` | `BuildingRole`・`HousePlan`・`HouseLayout`・`TowerPlan`・`TowerLayout`・`Roof`・`LayoutBuilder`・`Layouts`・`Layout`・`Site`・`BuildingChecks`・`MaterialGenes` | 建物の役割（`Role` を実装する）と、遺伝子 → 数で表した建物（`*Plan`）→ 直す → 役割の格子（2.3）。材料の遺伝子の範囲を材料の組に合わせる（2.5） |
 | `core/layout/fix` | 小屋・塔の直す決まり（2.4） | `FixRule` を実装する。`*Plan` を変える |
 | `core/build` | `MaterialCount`・`Progress`・`BlockLookup` | 要る材料の数え方、完成の判定（ブロックは ID の文字で受け取る） |
 | `core/export` | `PackedIndexArray` | `.litematic` のブロックの並び（番号を決まったビット数で `long` に詰める）（後で、2.10） |
@@ -40,9 +40,11 @@
 | （直下） | `AkBlueprints` | 入口。登録をまとめて呼ぶ |
 | `block` | `DraftingDeskBlock`・`DraftingDeskBlockEntity` | 設計図の机（3.2） |
 | `block` | `BuildMarkerBlock`・`BuildMarkerBlockEntity` | 建築の印（3.2） |
+| `registry` | `ModItems`・`ModDataComponents` | アイテムと付加情報の種類の登録 |
 | `item` | `BlueprintItem`・`BlueprintComponent` | 設計図と、その付加情報（6.1） |
-| `data` | `KindLoader`・`PaletteLoader`・`DecorationLoader` | データパックの読み込み（7章） |
-| `world` | `PaletteResolver` | 役割の格子を、ブロックの状態（階段の向きなど）に置き換える（2.5） |
+| `data` | `BlueprintData`・`Definitions`・`KindDef`・`PaletteDef`・`MaterialDef`・`DecorationDef` | データパックの読み込み（7章）。`BlueprintData` が4つのフォルダを一度に読み、確かめてから `Definitions`（今の定義の一式）を入れかえる |
+| `world` | `PaletteResolver` | 役割のマスを、ブロックの状態（階段の向きなど）に置き換える（2.5） |
+| `world` | `BuiltBlueprint`・`BlueprintPlacer` | 設計図の付加情報 → 種類・材料の組・組み立ての結果・`PaletteResolver` をまとめたもの。世界に置く・合っているかを数える（2.8・3.4） |
 | `world` | `BlueprintBookData` | 設計図帳の SavedData（6.3） |
 | `net` | パケット（4.4） | 机の操作・状態、設計図にする、印を置く、一度に建てる |
 | `command` | `BlueprintsCommand` | `/ak_blueprints`（3.4） |
@@ -172,7 +174,7 @@
 | | `window_gap` | 2〜4 | 窓の間隔 |
 | | `window_size` | 0〜2 | 1×1・1×2・2×2 |
 | | `window_sill` | 1〜2 | 窓の下端の高さ |
-| 材料 | `wall`・`frame`・`roof_mat`・`floor`・`glass`・`accent` | 材料の組の候補の番号 | 2.5 |
+| 材料 | `wall`・`frame`・`roof_mat`・`floor`・`glass`・`accent` | 0〜（材料の組の候補の数−1） | 材料の組の候補の番号（2.5） |
 | 飾り | `porch` | 0〜2 | ポーチなし・奥行き 1・2 |
 | | `chimney` | 0〜3 | なし・左・右・後ろ |
 | | `planters`・`window_boxes`・`shutters`・`lights`・`banner` | 0〜1 | あり／なし |
@@ -356,12 +358,52 @@
 ### 2.5 材料の組とブロックへの置き換え（R14・R15）
 
 - 材料の組（7.2）は、役割ごとに材料の候補を**見た目の近い順に**並べたもの。材料の遺伝子は、この並びの番号
-- 1つの材料は「同じ木・石のブロック一式」（例：オークなら、板材・階段・ハーフブロック・フェンス・トラップドア・扉）。役割に合ったブロックを使う（`ROOF` → 階段、`ROOF_EDGE` → ハーフブロック、`WALL` → 板材 など）
-- **最初の材料の組**：机を置いた場所のバイオームを、材料の組の `biomes`（バイオームのタグ）と比べて選ぶ。合うものが無ければ平原の組
+- 1つの材料は「同じ木・石のブロック一式」（例：オークなら、板材・階段・ハーフブロック・原木・扉・トラップドア）。役割に合ったブロックを使う（`ROOF` → 階段、`ROOF_EDGE` → ハーフブロック、`WALL` → 板材 など）
+- **最初の材料の組**：机を置いた場所のバイオームを、材料の組の `biomes`（バイオームとバイオームのタグ）と比べて選ぶ。合う組が2つ以上なら `priority` の大きい方。合うものが無ければ平原の組（`ak_blueprints:plains`）
 - 机で選べる材料の組は、全部（Q8 で変わるかもしれない）
 - **階段の向き**（Q13）：`ROOF` のマスは、組み立ての時に「どちらへ下がるか」（4方向）と「角か」を役割に一緒に持たせる。ブロックにする時は、それを階段の `facing`・`half`・`shape` に直すだけにする（まわりを見て決めない）
 - 扉・はしご・トラップドアの向きも、役割に向きを持たせて決める
-- `PaletteResolver` の結果（ブロックの状態の一覧）は、遺伝子と材料の組ごとに覚えておく（何度も組み立てない）
+- `PaletteResolver` の結果（ブロックの状態）は、印が何度も数える時（段階6）に、遺伝子と材料の組ごとに覚えておく。今は使うたびに組み立てる（1つ 1〜3 ms）
+
+作ってみて決めたこと（2026-12-04）：
+
+**材料の遺伝子の範囲**：材料の遺伝子（まとまり `materials`）の範囲は、材料の組の候補の数で決める（0〜候補の数−1）。種類のデータ（7.1）には範囲を書かない。
+
+| 所 | 決めたこと |
+| --- | --- |
+| 範囲の決め方 | `MaterialGenes.specFor`（`core/layout`）が、種類の遺伝子の一覧の材料の遺伝子だけを、材料の組の候補の数に合わせた一覧を作る。机はこの一覧で案を作るので、突然変異・野生の案が候補の外に出ない |
+| 材料の組を変えた時 | 材料の遺伝子を新しい範囲に収める（形は変えない、4.1） |
+| 設計図を読んだ時 | 種類の一覧と同じく、範囲に収める（見本の設計図は収めない。範囲の外の番号は、ブロックにする時にいちばん近い候補にする） |
+| 選んだ訳 | 範囲を決まった数（0〜7）にして「番号を候補の数で割った余り」にすると、番号の近さ（見た目の近さ）が崩れる。「候補の数を超えたら最後の候補」にすると、別の番号が同じ見た目になり、似すぎの判定（2.2）がずれる |
+
+**役割 → ブロック**（`PaletteResolver`。向きはマスの向きをそのまま使う）：
+
+| 役割 | 材料の遺伝子 | 使う形 | 状態 |
+| --- | --- | --- | --- |
+| `AIR` | | 空気 | |
+| `KEEP` | | 置かない | |
+| `FOUNDATION` | `accent` | `block` | |
+| `FLOOR` | `floor` | `block` | |
+| `WALL` | `wall` | `block` | |
+| `FRAME` | `frame` | `pillar` | 縦（`axis=y`） |
+| `ROOF` | `roof_mat` | `stairs` | `facing`＝高い方、`shape`＝角の形、`half=bottom` |
+| `ROOF_EDGE` | `roof_mat` | `slab` | `type=bottom` |
+| `ROOF_TOP` | `roof_mat` | `block` | |
+| `WINDOW` | `glass` | `pane` | つながりは置いた後に決める |
+| `DOOR_LOWER`・`DOOR_UPPER` | `frame` | `door` | `facing`＝中の向き（外から置いた時と同じ）、`half`、蝶番は左 |
+| `STAIR` | `floor` | `stairs` | `facing`＝高い方 |
+| `LADDER` | 飾り `ladder` | | `facing`＝壁と反対 |
+| `ACCENT` | `accent` | `block` | |
+| `DECOR_SHUTTER` | `frame` | `trapdoor` | 開いた状態、`facing`＝外 |
+| `DECOR_PLANTER`・`DECOR_WINDOW_BOX`・`DECOR_LIGHT`・`DECOR_BANNER`・`DECOR_CHIMNEY` | 飾り `planter`・`window_box`・`light`・`banner`・`chimney` | | 向きのあるブロックは `facing`＝外。葉は消えないようにする（`persistent=true`） |
+
+| 所 | 決めたこと |
+| --- | --- |
+| 形が無い材料 | `stairs`・`slab`・`pillar`・`pane` が無ければ `block`。`door`・`trapdoor` が無ければ `wall` の材料のもの、それも無ければオーク |
+| 番号が候補の外 | いちばん近い候補（0 か、最後） |
+| 飾りの候補 | 飾り（7.4）のそれぞれの候補から、材料の遺伝子の和で1つ選ぶ（材料が変わった時だけ変わる。同じ遺伝子ならいつも同じ、R12）。材料の組に飾りが無い時・候補が空の時は、決まったブロック（オークの葉・咲いたツツジの葉・壁の松明・白い壁の旗・レンガ・はしご） |
+| 階段の角の形（Q13） | `Corner` の左右は、バニラの `StairsShape` の左右と同じ（その向きから見た左右）。そのまま直す。置いた後にバニラがまわりから決める形と同じになることを、ゲーム内テストで確かめる（T22） |
+| 置き方 | 全部のマスを、まわりに知らせずに置く（扉の半分だけが消えたり、はしご・松明が落ちたりしないように）。その後、ガラス板・フェンス・塀だけ、まわりを見てつながりを決め直す |
 
 ### 2.6 机の使い方（R1・R7・Q14）
 
@@ -461,6 +503,15 @@
 | `/ak_blueprints check` | 2 | 手に持った設計図を組み立てて、確かめ（2.4）の結果を出す |
 | `/ak_blueprints_client export`（後で） | なし（クライアントのコマンド） | 手に持った設計図を `.litematic` に書き出す（2.10、R33） |
 
+作ってみて決めたこと（2026-12-04。`book` は段階7で作る）：
+
+| コマンド | 決めたこと |
+| --- | --- |
+| `give` | 種類は ID（`ak_blueprints:cottage`）。材料の組は、コマンドを使った人のいる所のバイオームで選ぶ（2.5）。敷地は種類の `default_site`。乱数の種を省くと、毎回違う。作った人はコマンドを使った人、世代は 0 |
+| `build` | 座標は、敷地の北西の角（x・z がいちばん小さい所）の、いちばん下の段（地面の高さ）。向きは正面（扉）の向く方角（`north`・`east`・`south`・`west`。省くと `south`、向きを変えない形）。`AIR` の所は空気にし、`KEEP` の所は触らない。置いた数と大きさを出す |
+| `check` | 大きさ、当てた直す決まり、確かめで見つかった所（無ければ「問題なし」）、要る材料の多い順 5つを出す |
+| 種類・材料の組が無い | 「この設計図の種類が見つかりません」と出して何もしない（6.1）。材料の組だけ無い時は平原の組で組み立てる |
+
 ## 4. 画面・表示
 
 表示する文字はすべて翻訳キー（`<種類>.ak_blueprints.<名前>`）にする。
@@ -554,14 +605,18 @@
 | `kind` | 種類の ID（例：`ak_blueprints:cottage`） |
 | `palette` | 材料の組の ID |
 | `genes` | 遺伝子（名前 → 整数） |
-| `name` | 名前（無ければ空） |
-| `author` | 作った人の UUID と名前 |
+| `site` | 敷地の大きさ（`width`・`depth`・`height`）。組み立ては敷地の大きさで変わるので、設計図に持たせる（2026-12-04 に足した） |
+| `name` | 名前（無ければ空。省く） |
+| `author` | 作った人の UUID と名前（無ければ省く） |
 | `generation` | 机で進めた世代の数 |
 | `parents` | 親の記録（2代前まで。親の名前と作った人だけ） |
 | `sample` | 見本の設計図か |
 
 - 古い設計図を読んだ時：知らない遺伝子は捨て、足りない遺伝子は種類の既定の値にする。範囲の外の値は、見本でなければ範囲に収める
 - 種類・材料の組がデータパックから消えていた時：設計図は残るが、使うと「この設計図の種類が見つかりません」と出る
+- 付加情報そのものは、読んだ値をそのまま持つ（遺伝子を直すのは組み立てる時。データパックの範囲が変わっても、元の値は残る）
+- 敷地は、組み立てる時に最小（幅・奥行き 5、高さ 8）より小さければ最小にし、種類の `max_site` より大きければ `max_site` にする
+- 項目の省略：`generation` 0、`parents` 空、`sample` false、`name` 空は書かない。`data_version` はいつも書く
 
 ### 6.2 ブロックエンティティ
 
@@ -583,7 +638,23 @@
 
 ## 7. データパック
 
-`data/ak_blueprints/ak_blueprints/` の下に置く。`/reload` で読み直し、クライアントに送り直す（4.4）。同梱のデータの読み込みは単体テストで確かめる（T10）。
+`data/<名前空間>/ak_blueprints/` の下に置く（同梱のデータは `data/ak_blueprints/ak_blueprints/`）。ファイルの ID は `<名前空間>:<ファイル名>`（例：`data/ak_blueprints/ak_blueprints/kind/cottage.json` → `ak_blueprints:cottage`）。`/reload` で読み直し、クライアントに送り直す（4.4。送るのは段階5）。同梱のデータの読み込みは単体テストで確かめる（T10）。
+
+読み込み（2026-12-04 に作った）：
+
+- `BlueprintData` が `kind`・`palette`・`material`・`decoration` の4つのフォルダを一度に読み、たがいの参照（材料の組 → 材料・飾り）とブロックの ID を確かめてから、今の定義（`Definitions`）をまるごと入れかえる
+- おかしな所は、ファイルごとにログに出して、その所だけ使わない：
+
+| おかしな所 | どうするか |
+| --- | --- |
+| 形が読めない JSON | そのファイルを使わない |
+| 種類の `layout` が知らない値・遺伝子の範囲がおかしい | その種類を使わない |
+| 材料の一式の `block` が無い・知らないブロック | その材料を使わない |
+| 材料の一式の `block` 以外の形が知らないブロック | その形だけ使わない（代わりを使う、2.5） |
+| 材料の組の候補に、無い材料がある | その候補だけ使わない。役割の候補が空になれば、その材料の組を使わない |
+| 材料の組に6つの役割のどれかが無い | その材料の組を使わない |
+| 材料の組の `decoration` が無い飾り | 飾りなし（決まったブロック）にする |
+| 飾りの候補に知らないブロック | その候補だけ使わない |
 
 ### 7.1 種類（`kind/<id>.json`）
 
@@ -602,37 +673,86 @@
 | 項目 | 中身 |
 | --- | --- |
 | `layout` | 組み立ての手順（コードで決まる。`cottage`・`tower`） |
-| `genes` | 使う遺伝子。まとまり・範囲・既定。`swap` は「入れ替え」の遺伝子（大きくで変わりやすい、2.2） |
+| `genes` | 使う遺伝子。まとまり・範囲・既定。`swap` は「入れ替え」の遺伝子（大きくで変わりやすい、2.2）。`swap`・`default` は省ける（`default` を省くと `min`） |
 | `default_site` | この種類の敷地の上限の既定の値（2.6）。`max_site` を超える時は `max_site` に収める |
-| `max_site` | この種類の敷地の上限の最大（設定の `max_*` と小さい方を使う） |
+| `max_site` | この種類の敷地の上限の最大（設定の `max_*` と小さい方を使う。設定は段階0の残りで足す） |
 
 - `layout` が知らない値なら、その種類は読み込まない（ログに出す）
-- 材料の遺伝子（`wall` など）の範囲は、今は仮に 0〜7。材料の組の候補の数に合わせる方法は段階4で決める
+- 材料の遺伝子（まとまり `materials`。`wall` など）は `{"group": "materials"}` とだけ書く。範囲は材料の組で決まる（2.5）。`min`・`max`・`default` を書いても使わない
 - 手順の中で使う遺伝子が `genes` に無い時は、手順の既定の値を使う
+- 同梱の `cottage`・`tower` の遺伝子は、2.1 の表（手順の既定の一覧 `LayoutBuilder.defaultSpec`）と同じにする（単体テスト T10 で確かめる）
 
 ### 7.2 材料の組（`palette/<id>.json`）
 
 ```json
 {
-  "biomes": "#minecraft:is_taiga",
+  "biomes": ["#minecraft:is_taiga"],
+  "priority": 0,
+  "decoration": "ak_blueprints:taiga",
   "roles": {
-    "wall":     ["minecraft:spruce", "minecraft:oak", "minecraft:dark_oak", "minecraft:stone_bricks"],
-    "roof_mat": ["minecraft:dark_oak", "minecraft:spruce", "minecraft:deepslate_tiles"]
+    "wall":     ["ak_blueprints:spruce", "ak_blueprints:oak", "ak_blueprints:dark_oak", "ak_blueprints:stone_bricks"],
+    "frame":    ["..."],
+    "roof_mat": ["ak_blueprints:dark_oak", "ak_blueprints:spruce", "ak_blueprints:deepslate_tiles"],
+    "floor":    ["..."],
+    "glass":    ["..."],
+    "accent":   ["..."]
   }
 }
 ```
 
+| 項目 | 中身 |
+| --- | --- |
+| `biomes` | 最初の材料の組に選ぶバイオーム。バイオームの ID か、`#` を付けたタグ。省くとどこでも選ばれない（机で選ぶだけ） |
+| `priority` | 合う組が2つ以上の時、大きい方を選ぶ（省くと 0）。同じなら ID の順 |
+| `decoration` | 使う飾り（7.4）の ID。省くと決まったブロック |
+| `roles` | 6つの役割（`wall`・`frame`・`roof_mat`・`floor`・`glass`・`accent`）ごとの材料の候補。全部要る |
+
 - `roles` の中は、見た目の近い順に並べる。材料は「材料の一式」（7.3）の ID
-- 同梱する組（案）：平原・砂漠・サバンナ・雪原・タイガ・ジャングル・沼・桜・ネザー
+- 同梱する組：平原（`plains`）・砂漠（`desert`）・サバンナ（`savanna`）・雪原（`snowy`）・タイガ（`taiga`）・ジャングル（`jungle`）・沼（`swamp`）・桜（`cherry`）・ネザー（`nether`）
 
 ### 7.3 材料の一式（`material/<id>.json`）
 
-1つの材料で、役割ごとに使うブロックを決める（例：オーク → 板材・階段・ハーフブロック・フェンス・トラップドア・扉・原木）。足りない役割は、決まった代わり（例：階段が無い材料の屋根 → ハーフブロック）を使う。
+1つの材料で、形ごとに使うブロックを決める。
+
+```json
+{
+  "block": "minecraft:oak_planks",
+  "stairs": "minecraft:oak_stairs",
+  "slab": "minecraft:oak_slab",
+  "pillar": "minecraft:oak_log",
+  "door": "minecraft:oak_door",
+  "trapdoor": "minecraft:oak_trapdoor"
+}
+```
+
+| 形 | 使う所（2.5） | 無い時 |
+| --- | --- | --- |
+| `block` | 壁・床・屋根のてっぺん・差し色・土台 | 要る（無ければその材料を使わない） |
+| `stairs` | 屋根・中の階段 | `block` |
+| `slab` | 屋根のふち | `block` |
+| `pillar` | 柱と梁 | `block` |
+| `pane` | 窓 | `block` |
+| `door` | 扉 | 壁の材料の扉 → オークの扉 |
+| `trapdoor` | よろい戸 | 壁の材料のもの → オークのトラップドア |
 
 ### 7.4 見本の設計図（`sample/<id>.json`）と飾り（`decoration/<id>.json`）
 
-- 見本：種類・材料の組・遺伝子・名前（翻訳キー）。範囲の外の値を書ける（2.9）
-- 飾り：植え込みに使う葉、明かりの種類、旗の色などの候補
+- 見本：種類・材料の組・遺伝子・名前（翻訳キー）。範囲の外の値を書ける（2.9）。段階7で作る
+- 飾り：役割ごとのブロックの候補（2.5）
+
+```json
+{
+  "planter": ["minecraft:oak_leaves", "minecraft:azalea_leaves"],
+  "window_box": ["minecraft:flowering_azalea_leaves"],
+  "light": ["minecraft:wall_torch"],
+  "banner": ["minecraft:white_wall_banner", "minecraft:red_wall_banner"],
+  "chimney": ["minecraft:bricks"],
+  "ladder": ["minecraft:ladder"]
+}
+```
+
+- 省いた項目・空の項目は、決まったブロック（2.5）
+- 明かり・旗は壁に付く形（`wall_torch`・`*_wall_banner`）を書く
 
 ## 8. 連携（任意）
 
@@ -672,15 +792,16 @@ AK Trade Expansion との連携（R26）は、その設計書（`../AkTradeExpan
 | T7 | 突然変異：変化の大きさごとに変わる数と幅が合う、止めたまとまりは変わらない、範囲の外に出ない（はね返す）、入れ替えの遺伝子が選ばれやすい（`MutationTest`） | 単体 | R5・R6 |
 | T8 | 交叉：まとまりの中がばらばらにならない、種類が違うと掛け合わせない、止めたまとまりは1つ目の親。違いの数え方（`CrossoverTest`） | 単体 | R4・R6・R10 |
 | T9 | 次の4案：選んだ案が1枠目に残る、似すぎが無い、野生の案の確率、野生の案でも止めたまとまりは親のまま、「どれもいや」で親が残らない、「戻る」で前の4案になる、進めない訳（`NextGenerationTest`） | 単体 | R3・R6〜R10 |
-| T10 | 同梱のデータパック（種類・材料の組・材料の一式・見本・飾り）がすべて読み込める。材料の一式のブロックが全部ある | 単体 | R15 |
-| T11 | 古い付加情報（遺伝子が足りない・多い・範囲の外）を読める | 単体 | R16 |
+| T10 | 同梱のデータパック（種類・材料の組・材料の一式・飾り。見本は段階7）がすべて読み込め、おかしな所が1つも無い。材料の一式・飾りのブロックが全部ある。種類の遺伝子が手順の既定の一覧と同じ。材料の遺伝子の範囲が材料の組の候補の数になる（`BundledDataTest`・`MaterialGenesTest`）。読み込みでおかしな所を見つけて飛ばすこと（`DefinitionsTest`）。ゲームの中で読まれていること（サーバーのテスト `definitionsAreLoaded`） | 単体・サーバー | R14・R15 |
+| T11 | 古い付加情報（遺伝子が足りない・多い・範囲の外、項目が足りない）を読める。書いて読み直すと同じ（`BlueprintComponentTest`） | 単体 | R16 |
 | T12 | 完成の判定：合っている割合の数え方（向きを数えない、`AIR` の所、`KEEP` の所）と、要る材料・残りの数え方（`ProgressTest`） | 単体 | R20・R21 |
 | T13 | 机の操作の流れ（置く → 次の世代へ → 戻る → 設計図にする）がサーバーで動き、紙が減る | サーバー | R1・R3・R7・R16 |
-| T14 | コマンドで設計図を一度に建てて、印の数え方で完成になる | サーバー | R21・R22 |
-| T15 | 設計図の付加情報が、保存して読み直しても同じ | サーバー | R16 |
+| T14 | コマンドと同じ置き方で設計図（小屋・塔、4つの向き）を一度に建てて、完成の数え方で完成になる。1つ壊すと完成でなくなる（`BlueprintServerTests`） | サーバー | R21・R22 |
+| T15 | 設計図の付加情報が、アイテムごと保存して読み直しても同じ（`BlueprintServerTests`） | サーバー | R16 |
 | T16 | 机の画面が開き、4案が描かれ（落ちない）、スクリーンショットを撮る | クライアント | R2 |
 | T17 | 設計図を持った時の半透明の表示と、印のまわりの表示で落ちない | クライアント | R19・R20 |
 | T18 | `.litematic` の詰め方：一覧の数ごとのビット数（2・3・5…）、`long` にまたがる番号、詰めて読み戻すと元に戻る（後で） | 単体 | R33 |
 | T19 | 設計図を書き出すと、ファイルができ、読み直した NBT の大きさ・ブロックの数・一覧が組み立ての結果と合う。同じ名前で2回書くと上書きしない（後で） | クライアント | R33 |
 | T20 | `core/shared/` のソースが、`core/shared/` の外の `com.akf.blueprints` のクラスと `net.minecraft` を使っていない（ソースの `import` を読んで確かめる。`java.` 以外の外のものも使わない。`SharedIndependenceTest`） | 単体 | （Q17） |
 | T21 | 表示の確かめ（`probe/RenderProbeTest`）：画面に回る建物を 4つ・9つ・高さ 30 で描き、世界に半透明（ふつう・赤）で描く。落ちないこと・面が空でないことを確かめ、時間を `probe-results.txt` に書く。スクリーンショット `probe_*` | クライアント | （Q11・Q12） |
+| T22 | 役割 → ブロック（`PaletteResolverTest`）：階段の向き・角の形（4方向 × 5つの形）、扉・はしご・よろい戸の向き、形が無い材料の代わり、番号が候補の外、飾りの選び方、葉が消えない。世界に建てた屋根の階段の形が、バニラがまわりから決める形と同じ（サーバーのテスト `roofStairsMatchVanilla`、Q13） | 単体・サーバー | R14（Q13） |

@@ -1,0 +1,8 @@
+{
+	"block": "minecraft:acacia_planks",
+	"stairs": "minecraft:acacia_stairs",
+	"slab": "minecraft:acacia_slab",
+	"pillar": "minecraft:acacia_log",
+	"door": "minecraft:acacia_door",
+	"trapdoor": "minecraft:acacia_trapdoor"
+}

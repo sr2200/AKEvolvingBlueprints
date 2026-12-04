@@ -1,0 +1,74 @@
+package com.akf.blueprints.world;
+
+import com.akf.blueprints.core.build.Progress;
+import com.akf.blueprints.core.layout.Layout;
+import com.akf.blueprints.core.shared.grid.RoleGrid;
+import com.akf.blueprints.core.shared.grid.Rotation;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CrossCollisionBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * 設計図を世界に置く・合っているかを数える（design.md 2.5・2.8・3.4）。
+ * 位置 {@code origin} は、敷地の北西の角（x・z がいちばん小さい所）の、いちばん下の段（地面の高さ）。
+ */
+public final class BlueprintPlacer {
+	/** まわりに知らせずに置く（扉の半分だけが消えたり、はしご・松明が落ちたりしないように）。 */
+	private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+	private BlueprintPlacer() {
+	}
+
+	/** 正面（扉）の向く方角 → 回し方（組み立ては正面が南）。 */
+	public static Rotation rotationFor(Direction front) {
+		return switch (front) {
+			case WEST -> Rotation.CLOCKWISE_90;
+			case NORTH -> Rotation.CLOCKWISE_180;
+			case EAST -> Rotation.COUNTERCLOCKWISE_90;
+			default -> Rotation.NONE;
+		};
+	}
+
+	/** 置いた結果：置いた数と、回した後の大きさ。 */
+	public record Placed(int blocks, int width, int height, int depth) {
+	}
+
+	/** 一度に建てる。{@code AIR} の所は空気にし、{@code KEEP} の所は触らない。 */
+	public static Placed place(Level level, BlockPos origin, BuiltBlueprint built, Rotation rotation) {
+		Layout layout = built.rotated(rotation);
+		RoleGrid grid = layout.grid();
+		PaletteResolver resolver = built.resolver();
+		List<BlockPos> connecting = new ArrayList<>();
+		int[] count = {0};
+		grid.forEach((x, y, z, cell) -> {
+			BlockState state = resolver.state(cell);
+			if (state == null) return;
+			BlockPos pos = origin.offset(x, y, z);
+			level.setBlock(pos, state, FLAGS);
+			if (!state.isAir()) count[0]++;
+			if (state.getBlock() instanceof CrossCollisionBlock || state.getBlock() instanceof WallBlock) connecting.add(pos);
+		});
+		// ガラス板・フェンス・塀のつながりは、全部置いた後にまわりを見て決める
+		for (BlockPos pos : connecting) {
+			BlockState state = level.getBlockState(pos);
+			BlockState updated = Block.updateFromNeighbourShapes(state, level, pos);
+			if (updated != state) level.setBlock(pos, updated, FLAGS);
+		}
+		return new Placed(count[0], grid.width(), grid.height(), grid.depth());
+	}
+
+	/** 世界のブロックが設計図と合っているかを数える（design.md 2.8 の数え方）。 */
+	public static Progress.Result progress(Level level, BlockPos origin, BuiltBlueprint built, Rotation rotation) {
+		RoleGrid grid = built.rotated(rotation).grid();
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		return Progress.count(grid, built.resolver()::blockId,
+				(x, y, z) -> BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.setWithOffset(origin, x, y, z)).getBlock()).toString());
+	}
+}

@@ -78,7 +78,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 
 ## GitHub
 
-- リポジトリ：<https://github.com/sr2200/AKEvolvingBlueprints>（2026-12-04 の時点では GitHub にまだ作っていない。`git init` だけ）。**最初のリリースまでは非公開（private）にする**（2026-12-04 に決めた）。作る時は `gh repo create sr2200/AKEvolvingBlueprints --private --source . --remote origin`。既定のブランチは `main`。GitHub の操作は `gh`（GitHub CLI）で行う
+- リポジトリ：<https://github.com/sr2200/AKEvolvingBlueprints>（2026-12-04 に非公開で作った）。**最初のリリースまでは非公開（private）にする**（2026-12-04 に決めた）。既定のブランチは `main`。GitHub の操作は `gh`（GitHub CLI）で行う
 - `.github/` に置いてあるもの：
 
   | ファイル | 内容 |

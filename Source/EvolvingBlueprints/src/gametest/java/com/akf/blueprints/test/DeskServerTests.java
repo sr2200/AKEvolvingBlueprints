@@ -1,0 +1,163 @@
+package com.akf.blueprints.test;
+
+import com.akf.blueprints.block.DraftingDeskBlockEntity;
+import com.akf.blueprints.desk.DeskRules;
+import com.akf.blueprints.desk.DeskState;
+import com.akf.blueprints.item.BlueprintComponent;
+import com.akf.blueprints.item.BlueprintItem;
+import com.akf.blueprints.menu.DeskMenu;
+import com.akf.blueprints.recipe.BlueprintCopyRecipe;
+import com.akf.blueprints.registry.ModBlocks;
+import com.akf.blueprints.registry.ModItems;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.level.GameType;
+
+/**
+ * 段階5（設計図の机）のサーバーのゲーム内テスト。
+ * 場所は {@code ak_blueprints_test:site}。机は場所の角の1つ上（相対座標 1, 1, 1）に置く。
+ */
+public class DeskServerTests {
+	private static final String SITE = "ak_blueprints_test:site";
+	private static final BlockPos DESK = new BlockPos(1, 1, 1);
+
+	private static ServerPlayer player(GameTestHelper helper, GameType mode) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(mode);
+		BlockPos at = helper.absolutePos(DESK.east(2));
+		player.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+		return player;
+	}
+
+	private static int paper(ServerPlayer player) {
+		int n = 0;
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			ItemStack s = player.getInventory().getItem(i);
+			if (s.is(Items.PAPER)) n += s.getCount();
+		}
+		return n;
+	}
+
+	private static BlueprintComponent firstBlueprint(ServerPlayer player) {
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			BlueprintComponent bp = BlueprintItem.blueprint(player.getInventory().getItem(i));
+			if (bp != null) return bp;
+		}
+		return null;
+	}
+
+	/** T13：置く → 開く → 次の世代へ → 戻る → 設計図にする。紙が減り、設計図が手に入る。 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void deskFlow(GameTestHelper helper) {
+		helper.setBlock(DESK, ModBlocks.DRAFTING_DESK);
+		DraftingDeskBlockEntity desk = helper.getBlockEntity(DESK, DraftingDeskBlockEntity.class);
+		ServerPlayer player = player(helper, GameType.SURVIVAL);
+		player.getInventory().add(new ItemStack(Items.PAPER, 3));
+
+		desk.open(player);
+		helper.assertTrue(player.containerMenu instanceof DeskMenu, "desk menu is not open");
+		int id = player.containerMenu.containerId;
+		helper.assertTrue(DeskMenu.openDesk(player, id) == desk, "openDesk does not find the desk");
+		helper.assertTrue(DeskMenu.openDesk(player, id + 1) == null, "a wrong menu number is accepted");
+		DeskState state = desk.state();
+		helper.assertTrue(state.started(), "first generation was not made");
+		helper.assertValueEqual(state.current().candidates().size(), DeskRules.COUNT, "candidates");
+
+		// 次の世代へ・戻る
+		var first = state.current().candidates();
+		desk.act(player, "select", "", 2, 0, 0);
+		desk.act(player, "next", "", 0, 0, 0);
+		helper.assertValueEqual(state.current().generation(), 1, "generation after next");
+		helper.assertValueEqual(state.current().candidates().getFirst(), first.get(2), "the picked design stays first");
+		desk.act(player, "back", "", 0, 0, 0);
+		helper.assertValueEqual(state.current().candidates(), first, "back returns to the previous designs");
+
+		// 設計図にする（紙 1）
+		desk.make(player, "Test house");
+		helper.assertValueEqual(paper(player), 3 - DeskRules.PAPER_COST, "paper after making");
+		BlueprintComponent bp = firstBlueprint(player);
+		helper.assertTrue(bp != null, "no blueprint was given");
+		helper.assertValueEqual(bp.genes(), first.get(2), "blueprint genes");
+		helper.assertValueEqual(bp.name(), "Test house", "blueprint name");
+
+		// 紙が無ければ作れない
+		player.getInventory().clearContent();
+		desk.make(player, "");
+		helper.assertTrue(firstBlueprint(player) == null, "made a blueprint without paper");
+
+		// 保存して読み直しても同じ
+		var saved = state.save().orElseThrow();
+		DeskState copy = new DeskState();
+		copy.load(saved);
+		helper.assertValueEqual(copy.current(), state.current(), "saved desk");
+
+		player.closeContainer();
+		helper.succeed();
+	}
+
+	/** T13：枠に設計図を入れて親にする。机を壊すと枠の設計図が落ちる。 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void deskInput(GameTestHelper helper) {
+		helper.setBlock(DESK, ModBlocks.DRAFTING_DESK);
+		DraftingDeskBlockEntity desk = helper.getBlockEntity(DESK, DraftingDeskBlockEntity.class);
+		ServerPlayer player = player(helper, GameType.CREATIVE);
+		desk.open(player);
+		desk.act(player, "select", "", 0, 0, 0);
+		desk.make(player, "Parent");
+		BlueprintComponent parent = firstBlueprint(player);
+		helper.assertTrue(parent != null, "creative player could not make a blueprint");
+
+		ItemStack old = desk.insert(BlueprintItem.create(parent));
+		helper.assertTrue(old.isEmpty(), "slot was not empty");
+		desk.act(player, "select", "", 0, 0, 0); // 外す
+		desk.act(player, "select", "", DeskRules.INPUT_SLOT, 0, 0);
+		desk.act(player, "next", "", 0, 0, 0);
+		helper.assertValueEqual(desk.state().current().candidates().getFirst(), parent.genes(), "the blueprint in the slot stays first");
+		helper.assertValueEqual(desk.state().lineage().getFirst().name(), "Parent", "lineage");
+
+		player.closeContainer();
+		helper.destroyBlock(DESK);
+		helper.assertItemEntityPresent(ModItems.BLUEPRINT);
+		helper.succeed();
+	}
+
+	/** T24：設計図の写し（R17）。設計図 1 ＋ 紙 1 → 同じ設計図。元は作業台に残る。 */
+	@GameTest
+	public void blueprintCopyRecipe(GameTestHelper helper) {
+		BlueprintComponent bp = BlueprintComponent.of(com.akf.blueprints.AkBlueprints.id("cottage"), com.akf.blueprints.AkBlueprints.id("plains"),
+				com.akf.blueprints.core.shared.gene.Genome.EMPTY.with("width", 7), new com.akf.blueprints.core.layout.Site(9, 9, 12), null, 3).withName("Home");
+		ItemStack blueprint = BlueprintItem.create(bp);
+		BlueprintCopyRecipe r = BlueprintCopyRecipe.INSTANCE;
+		CraftingInput in = input(blueprint.copy(), new ItemStack(Items.PAPER), ItemStack.EMPTY);
+		helper.assertTrue(r.matches(in, helper.getLevel()), "blueprint + paper does not match");
+		ItemStack out = r.assemble(in);
+		helper.assertValueEqual(BlueprintItem.blueprint(out), bp, "copy");
+		int kept = 0;
+		for (ItemStack s : r.getRemainingItems(in)) {
+			if (s.isEmpty()) continue;
+			kept++;
+			helper.assertValueEqual(BlueprintItem.blueprint(s), bp, "original");
+		}
+		helper.assertValueEqual(kept, 1, "originals left");
+		helper.assertFalse(r.matches(input(blueprint.copy(), ItemStack.EMPTY, ItemStack.EMPTY), helper.getLevel()), "no paper");
+		helper.assertFalse(r.matches(input(blueprint.copy(), new ItemStack(Items.PAPER), new ItemStack(Items.PAPER)), helper.getLevel()), "two papers");
+		helper.assertFalse(r.matches(input(blueprint.copy(), blueprint.copy(), new ItemStack(Items.PAPER)), helper.getLevel()), "two blueprints");
+		helper.assertFalse(r.matches(input(new ItemStack(ModItems.BLUEPRINT), new ItemStack(Items.PAPER), ItemStack.EMPTY), helper.getLevel()), "blank");
+		helper.assertFalse(r.matches(input(blueprint.copy(), new ItemStack(Items.PAPER), new ItemStack(Items.STICK)), helper.getLevel()), "stick");
+		helper.succeed();
+	}
+
+	private static CraftingInput input(ItemStack a, ItemStack b, ItemStack c) {
+		NonNullList<ItemStack> list = NonNullList.withSize(9, ItemStack.EMPTY);
+		list.set(0, a);
+		list.set(4, b);
+		list.set(8, c);
+		return CraftingInput.of(3, 3, list);
+	}
+}

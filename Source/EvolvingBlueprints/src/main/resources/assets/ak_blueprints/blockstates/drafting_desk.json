@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "ak_blueprints:block/drafting_desk" },
+    "facing=east": { "model": "ak_blueprints:block/drafting_desk", "y": 90 },
+    "facing=south": { "model": "ak_blueprints:block/drafting_desk", "y": 180 },
+    "facing=west": { "model": "ak_blueprints:block/drafting_desk", "y": 270 }
+  }
+}

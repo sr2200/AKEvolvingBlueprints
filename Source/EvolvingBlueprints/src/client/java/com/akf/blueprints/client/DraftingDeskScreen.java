@@ -1,0 +1,531 @@
+package com.akf.blueprints.client;
+
+import com.akf.blueprints.client.render.PreviewRenderState;
+import com.akf.blueprints.core.evolve.Change;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.data.Definitions;
+import com.akf.blueprints.data.KindDef;
+import com.akf.blueprints.data.PaletteDef;
+import com.akf.blueprints.desk.DeskRules;
+import com.akf.blueprints.desk.DeskView;
+import com.akf.blueprints.item.BlueprintComponent;
+import com.akf.blueprints.item.BlueprintItem;
+import com.akf.blueprints.menu.DeskMenu;
+import com.akf.blueprints.net.DeskActionC2S;
+import com.akf.blueprints.net.MakeBlueprintC2S;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
+import net.minecraft.world.entity.player.Inventory;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 設計図の机の画面（design.md 4.1、R1〜R10・R16・R18）。中身はサーバーが送る（{@link DeskMenu#view()}）。
+ * 操作はすべて {@link DeskActionC2S}・{@link MakeBlueprintC2S} で送り、結果を待って表示を変える。
+ */
+public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
+	/** GLFW の番号（左ボタン・Esc）。 */
+	private static final int MOUSE_LEFT = 0;
+	private static final int KEY_ESCAPE = 256;
+	private static final int M = 4;
+	private static final int ROW_H = 16;
+	private static final int TOP1 = 4;
+	private static final int TOP2 = TOP1 + ROW_H + 3;
+	private static final int CARDS_TOP = TOP2 + ROW_H + 5;
+	private static final int BOTTOM_ROWS = 2 * (ROW_H + 3) + 12;
+	private static final int SELECT_H = 14;
+	/** 案を見下ろす角度（度）。 */
+	private static final float PITCH = 25.0F;
+	private static final List<String> SITE_AXES = List.of("width", "depth", "height");
+
+	private static final int TEXT = 0xFFE0E0E0;
+	private static final int MUTED = 0xFFA0A0A0;
+	private static final int CARD_BG = 0xC0182028;
+	private static final int FIRST = 0xFFFFD040;
+	private static final int SECOND = 0xFF60C0FF;
+
+	private @Nullable DeskView shown;
+	private @Nullable Identifier pendingKind;
+	private int zoomed = -1;
+	private final float[] yawOffset = new float[DeskRules.COUNT];
+	private int dragging = -1;
+
+	private Button kindButton;
+	private Button paletteButton;
+	private final List<Button> siteMinus = new ArrayList<>();
+	private final List<Button> sitePlus = new ArrayList<>();
+	private final List<Button> changeButtons = new ArrayList<>();
+	private final List<Button> lockButtons = new ArrayList<>();
+	private final List<String> lockGroups = new ArrayList<>();
+	private final List<Button> selectButtons = new ArrayList<>();
+	private Button nextButton;
+	private Button rejectButton;
+	private Button backButton;
+	private Button inputSelectButton;
+	private Button inputTakeButton;
+	private Button kindConfirm;
+	private Button kindCancel;
+	private EditBox nameBox;
+	private Button makeButton;
+
+	public DraftingDeskScreen(DeskMenu menu, Inventory inventory, Component title) {
+		super(menu, inventory, title, 0, 0);
+	}
+
+	// ---- 配置 ----
+
+	private int cardWidth() {
+		return (width - M * (DeskRules.COUNT + 1)) / DeskRules.COUNT;
+	}
+
+	private int cardX(int i) {
+		return M + i * (cardWidth() + M);
+	}
+
+	private int cardsBottom() {
+		return height - BOTTOM_ROWS - 4;
+	}
+
+	private int bottom1() {
+		return height - BOTTOM_ROWS;
+	}
+
+	private int bottom2() {
+		return bottom1() + ROW_H + 3;
+	}
+
+	@Override
+	protected void init() {
+		super.init();
+		siteMinus.clear();
+		sitePlus.clear();
+		changeButtons.clear();
+		lockButtons.clear();
+		lockGroups.clear();
+		selectButtons.clear();
+		int avail = width - 2 * M;
+
+		// 1段目：種類・材料の組・敷地
+		int x = M;
+		int kindW = Math.min(90, avail / 5);
+		kindButton = addRenderableWidget(Button.builder(Component.empty(), b -> cycleKind()).bounds(x, TOP1, kindW, ROW_H).build());
+		x += kindW + 2;
+		int palW = Math.min(100, avail / 4);
+		paletteButton = addRenderableWidget(Button.builder(Component.empty(), b -> cyclePalette()).bounds(x, TOP1, palW, ROW_H).build());
+		x += palW + 8;
+		int valueW = 46;
+		for (int i = 0; i < SITE_AXES.size(); i++) {
+			int axis = i;
+			siteMinus.add(addRenderableWidget(Button.builder(Component.literal("-"), b -> changeSite(axis, -1)).bounds(x, TOP1, 12, ROW_H)
+					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.site.tooltip"))).build()));
+			sitePlus.add(addRenderableWidget(Button.builder(Component.literal("+"), b -> changeSite(axis, 1)).bounds(x + 12 + valueW, TOP1, 12, ROW_H)
+					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.site.tooltip"))).build()));
+			x += 24 + valueW + 4;
+		}
+
+		// 2段目：変化の大きさ・止める
+		int groups = 5;
+		int bw = (avail - 8 - (Change.values().length + groups - 2) * 2) / (Change.values().length + groups);
+		x = M;
+		for (Change c : Change.values()) {
+			changeButtons.add(addRenderableWidget(Button.builder(Component.empty(), b -> send("change", c.id(), 0, 0, 0))
+					.bounds(x, TOP2, bw, ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.change.tooltip"))).build()));
+			x += bw + 2;
+		}
+		x += 6;
+		for (int i = 0; i < groups; i++) {
+			int index = i;
+			lockButtons.add(addRenderableWidget(Button.builder(Component.empty(), b -> {
+				if (index < lockGroups.size()) send("lock", lockGroups.get(index), 0, 0, 0);
+			}).bounds(x, TOP2, bw, ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.lock.tooltip"))).build()));
+			x += bw + 2;
+		}
+
+		// 案の「選ぶ」
+		for (int i = 0; i < DeskRules.COUNT; i++) {
+			int slot = i;
+			selectButtons.add(addRenderableWidget(Button.builder(Component.empty(), b -> send("select", "", slot, 0, 0))
+					.bounds(cardX(i), cardsBottom() - SELECT_H, cardWidth(), SELECT_H).build()));
+		}
+
+		// 下の1段目：次の世代へ・どれもいや・戻る・枠
+		int y1 = bottom1();
+		x = M;
+		Component nextText = Component.translatable("screen.ak_blueprints.desk.next");
+		nextButton = addRenderableWidget(Button.builder(nextText, b -> send("next", "", 0, 0, 0)).bounds(x, y1, fit(nextText, 60), ROW_H).build());
+		x += nextButton.getWidth() + 2;
+		Component rejectText = Component.translatable("screen.ak_blueprints.desk.reject");
+		rejectButton = addRenderableWidget(Button.builder(rejectText, b -> send("reject", "", 0, 0, 0))
+				.bounds(x, y1, fit(rejectText, 50), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.reject.tooltip"))).build());
+		x += rejectButton.getWidth() + 2;
+		Component backText = Component.translatable("screen.ak_blueprints.desk.back");
+		backButton = addRenderableWidget(Button.builder(backText, b -> send("back", "", 0, 0, 0))
+				.bounds(x, y1, fit(backText, 36), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.back.tooltip"))).build());
+		int inputRight = width - M;
+		inputTakeButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.input.take"), b -> send("take_input", "", 0, 0, 0))
+				.bounds(inputRight - 50, y1, 50, ROW_H).build());
+		inputSelectButton = addRenderableWidget(Button.builder(Component.empty(), b -> send("select", "", DeskRules.INPUT_SLOT, 0, 0))
+				.bounds(inputRight - 50 - 2 - 50, y1, 50, ROW_H)
+				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.input.select.tooltip"))).build());
+
+		// 下の2段目：名前・設計図にする・種類を変える確かめ
+		int y2 = bottom2();
+		nameBox = new EditBox(font, M + 1, y2 + 1, Math.min(140, avail / 3), ROW_H - 2, Component.translatable("screen.ak_blueprints.desk.name"));
+		nameBox.setMaxLength(DeskRules.NAME_LIMIT);
+		nameBox.setHint(Component.translatable("screen.ak_blueprints.desk.name.hint").withStyle(ChatFormatting.DARK_GRAY));
+		addRenderableWidget(nameBox);
+		int makeX = nameBox.getX() + nameBox.getWidth() + 4;
+		makeButton = addRenderableWidget(Button.builder(Component.empty(), b -> make())
+				.bounds(makeX, y2, fit(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.PAPER_COST), 100), ROW_H).build());
+		kindConfirm = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.kind.confirm"), b -> confirmKind())
+				.bounds(width - M - 44 - 2 - 44, y2, 44, ROW_H).build());
+		kindCancel = addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> pendingKind = null)
+				.bounds(width - M - 44, y2, 44, ROW_H).build());
+
+		shown = null;
+		refresh();
+	}
+
+	/** 文字が入るボタンの幅。 */
+	private int fit(Component text, int min) {
+		return Math.max(min, font.width(text) + 12);
+	}
+
+	// ---- 操作 ----
+
+	private void send(String action, String text, int a, int b, int c) {
+		ClientPlayNetworking.send(new DeskActionC2S(menu.containerId, action, text, a, b, c));
+	}
+
+	private void make() {
+		ClientPlayNetworking.send(new MakeBlueprintC2S(menu.containerId, nameBox.getValue()));
+		nameBox.setValue("");
+	}
+
+	private boolean shift() {
+		return minecraft != null && minecraft.hasShiftDown();
+	}
+
+	private void cycleKind() {
+		DeskView v = menu.view();
+		List<Identifier> kinds = ClientDefinitions.current().kinds().stream().map(KindDef::id).toList();
+		if (v == null || kinds.isEmpty()) return;
+		Identifier from = pendingKind != null ? pendingKind : v.kind();
+		Identifier next = step(kinds, from, shift() ? -1 : 1);
+		pendingKind = next.equals(v.kind()) ? null : next;
+	}
+
+	private void confirmKind() {
+		if (pendingKind != null) send("kind", pendingKind.toString(), 0, 0, 0);
+		pendingKind = null;
+	}
+
+	private void cyclePalette() {
+		DeskView v = menu.view();
+		List<Identifier> palettes = ClientDefinitions.current().palettes().stream().map(PaletteDef::id).toList();
+		if (v == null || palettes.isEmpty()) return;
+		send("palette", step(palettes, v.palette(), shift() ? -1 : 1).toString(), 0, 0, 0);
+	}
+
+	private static Identifier step(List<Identifier> list, Identifier now, int by) {
+		int i = list.indexOf(now);
+		return list.get(Math.floorMod((i < 0 ? 0 : i) + by, list.size()));
+	}
+
+	private void changeSite(int axis, int sign) {
+		DeskView v = menu.view();
+		if (v == null) return;
+		int by = sign * (shift() ? 3 : 1);
+		int w = v.width() + (axis == 0 ? by : 0);
+		int d = v.depth() + (axis == 1 ? by : 0);
+		int h = v.height() + (axis == 2 ? by : 0);
+		send("site", "", w, d, h);
+	}
+
+	// ---- 表示の更新 ----
+
+	@Override
+	protected void containerTick() {
+		super.containerTick();
+		if (menu.view() != shown) {
+			shown = menu.view();
+			refresh();
+		}
+		boolean kindPending = pendingKind != null;
+		kindConfirm.visible = kindPending;
+		kindCancel.visible = kindPending;
+		Identifier kindShown = kindPending ? pendingKind : shown == null ? null : shown.kind();
+		if (kindShown != null) kindButton.setMessage(Component.translatable("screen.ak_blueprints.desk.kind", BlueprintItem.kindName(kindShown)));
+	}
+
+	/** 届いた状態に合わせて、ボタンの文字と使えるかを変える。 */
+	private void refresh() {
+		DeskView v = shown;
+		boolean ready = v != null;
+		for (Button b : allButtons()) b.active = ready;
+		nameBox.setEditable(ready);
+		if (!ready) {
+			kindButton.setMessage(Component.translatable("screen.ak_blueprints.desk.loading"));
+			paletteButton.setMessage(Component.empty());
+			makeButton.setMessage(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.PAPER_COST));
+			inputSelectButton.visible = false;
+			inputTakeButton.visible = false;
+			return;
+		}
+		Definitions defs = ClientDefinitions.current();
+		kindButton.setMessage(Component.translatable("screen.ak_blueprints.desk.kind", BlueprintItem.kindName(v.kind())));
+		paletteButton.setMessage(Component.translatable("screen.ak_blueprints.desk.palette", BlueprintItem.paletteName(v.palette())));
+
+		Optional<KindDef> kind = defs.kind(v.kind());
+		int[] value = {v.width(), v.depth(), v.height()};
+		for (int i = 0; i < SITE_AXES.size(); i++) {
+			int max = kind.map(k -> new int[] {k.maxSite().width(), k.maxSite().depth(), k.maxSite().height()}).orElse(new int[] {99, 99, 99})[i];
+			int min = i == 2 ? com.akf.blueprints.core.layout.Site.MIN_HEIGHT : com.akf.blueprints.core.layout.Site.MIN_SIDE;
+			siteMinus.get(i).active = value[i] > min;
+			sitePlus.get(i).active = value[i] < max;
+		}
+
+		Change[] changes = Change.values();
+		for (int i = 0; i < changes.length; i++) {
+			boolean on = changes[i].id().equals(v.change());
+			Component name = Component.translatable("change.ak_blueprints." + changes[i].id());
+			changeButtons.get(i).setMessage(on ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name);
+		}
+
+		lockGroups.clear();
+		kind.ifPresent(k -> lockGroups.addAll(k.spec().groups()));
+		for (int i = 0; i < lockButtons.size(); i++) {
+			Button b = lockButtons.get(i);
+			b.visible = i < lockGroups.size();
+			if (!b.visible) continue;
+			String g = lockGroups.get(i);
+			boolean locked = v.locks().contains(g);
+			Component name = Component.translatable("group.ak_blueprints." + g);
+			b.setMessage(locked ? Component.literal("■").append(name).withStyle(ChatFormatting.YELLOW) : Component.literal("□").append(name));
+		}
+
+		for (int i = 0; i < selectButtons.size(); i++) {
+			Button b = selectButtons.get(i);
+			b.visible = i < v.candidates().size() && (zoomed < 0 || zoomed == i);
+			int order = v.selected().indexOf(i);
+			b.setMessage(order < 0 ? Component.translatable("screen.ak_blueprints.desk.select")
+					: Component.translatable("screen.ak_blueprints.desk.selected", order + 1).withStyle(order == 0 ? ChatFormatting.YELLOW : ChatFormatting.AQUA));
+			if (zoomed >= 0 && zoomed == i) b.setX(M);
+			else b.setX(cardX(i));
+			b.setWidth(zoomed == i ? width - 2 * M : cardWidth());
+		}
+
+		int count = v.selected().size();
+		nextButton.active = count > 0;
+		nextButton.setTooltip(Tooltip.create(Component.translatable(count == 0 ? "screen.ak_blueprints.desk.next.none"
+				: count == 1 ? "screen.ak_blueprints.desk.next.one" : "screen.ak_blueprints.desk.next.two")));
+		backButton.active = v.canBack();
+
+		boolean hasInput = !v.input().isEmpty();
+		inputSelectButton.visible = hasInput;
+		inputTakeButton.visible = hasInput;
+		int order = v.selected().indexOf(DeskRules.INPUT_SLOT);
+		inputSelectButton.setMessage(order < 0 ? Component.translatable("screen.ak_blueprints.desk.select")
+				: Component.translatable("screen.ak_blueprints.desk.selected", order + 1).withStyle(order == 0 ? ChatFormatting.YELLOW : ChatFormatting.AQUA));
+
+		boolean candidateFirst = !v.selected().isEmpty() && v.selected().getFirst() < v.candidates().size();
+		makeButton.active = candidateFirst;
+		makeButton.setMessage(v.paperCost() > 0 ? Component.translatable("screen.ak_blueprints.desk.make", v.paperCost())
+				: Component.translatable("screen.ak_blueprints.desk.make.free"));
+		makeButton.setTooltip(Tooltip.create(Component.translatable(candidateFirst ? "screen.ak_blueprints.desk.make.tooltip"
+				: "screen.ak_blueprints.desk.make.none")));
+	}
+
+	private List<Button> allButtons() {
+		List<Button> out = new ArrayList<>();
+		out.add(kindButton);
+		out.add(paletteButton);
+		out.addAll(siteMinus);
+		out.addAll(sitePlus);
+		out.addAll(changeButtons);
+		out.addAll(lockButtons);
+		out.addAll(selectButtons);
+		out.add(nextButton);
+		out.add(rejectButton);
+		out.add(backButton);
+		out.add(inputSelectButton);
+		out.add(inputTakeButton);
+		out.add(makeButton);
+		return out;
+	}
+
+	// ---- 描く ----
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		super.extractBackground(g, mouseX, mouseY, partialTick);
+		DeskView v = menu.view();
+		if (v == null) {
+			g.centeredText(font, Component.translatable("screen.ak_blueprints.desk.loading"), width / 2, height / 2, TEXT);
+			return;
+		}
+		// 敷地の数
+		String[] keys = {"screen.ak_blueprints.desk.site.width", "screen.ak_blueprints.desk.site.depth", "screen.ak_blueprints.desk.site.height"};
+		int[] value = {v.width(), v.depth(), v.height()};
+		for (int i = 0; i < 3; i++) {
+			Button minus = siteMinus.get(i);
+			g.centeredText(font, Component.translatable(keys[i], value[i]), minus.getX() + 12 + 23, TOP1 + 4, TEXT);
+		}
+		// 案
+		float spin = (Util.getMillis() % 72000L) / 72000.0F * 360.0F;
+		for (int i = 0; i < v.candidates().size() && i < DeskRules.COUNT; i++) {
+			if (zoomed >= 0 && zoomed != i) continue;
+			int x0 = zoomed == i ? M : cardX(i);
+			int x1 = zoomed == i ? width - M : x0 + cardWidth();
+			int y0 = CARDS_TOP;
+			int y1 = cardsBottom() - SELECT_H - 1;
+			g.fill(x0, y0, x1, y1, CARD_BG);
+			int order = v.selected().indexOf(i);
+			if (order >= 0) g.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, order == 0 ? FIRST : SECOND);
+			Genome genome = v.candidates().get(i);
+			Optional<DeskMeshes.Built> built = DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), genome);
+			if (built.isPresent()) {
+				DeskMeshes.Built b = built.get();
+				float scale = PreviewRenderState.fitScale(b.mesh(), x1 - x0, y1 - y0, PITCH);
+				g.guiRenderState.addPicturesInPictureState(new PreviewRenderState(b.mesh(), spin + i * 25.0F + yawOffset[i], PITCH, x0, y0, x1, y1, scale, null));
+			} else {
+				g.centeredText(font, Component.translatable("screen.ak_blueprints.desk.unknown_kind"), (x0 + x1) / 2, (y0 + y1) / 2, MUTED);
+			}
+			g.text(font, Component.literal(String.valueOf(i + 1)), x0 + 3, y0 + 3, order == 0 ? FIRST : order == 1 ? SECOND : MUTED);
+			if (v.wildSlot() == i) {
+				Component wild = Component.translatable("screen.ak_blueprints.desk.wild");
+				g.text(font, wild, x1 - 3 - font.width(wild), y0 + 3, 0xFF90E090);
+			}
+		}
+		// 下の段の文字：世代と枠
+		Component gen = Component.translatable("screen.ak_blueprints.desk.generation", v.generation());
+		int genX = backButton.getX() + backButton.getWidth() + 6;
+		g.text(font, gen, genX, bottom1() + 4, TEXT);
+		int inputLeft = genX + font.width(gen) + 10;
+		BlueprintComponent input = v.inputBlueprint();
+		if (input != null) {
+			int right = inputSelectButton.getX() - 4;
+			int textLeft = inputLeft + 18;
+			if (right - textLeft > 10) {
+				g.item(v.input(), inputLeft, bottom1());
+				g.text(font, font.plainSubstrByWidth(v.input().getHoverName().getString(), right - textLeft), textLeft, bottom1() + 4, TEXT);
+			}
+		} else {
+			String hint = font.plainSubstrByWidth(Component.translatable("screen.ak_blueprints.desk.input.empty").getString(), width - M - inputLeft);
+			int hintX = width - M - font.width(hint);
+			g.text(font, hint, hintX, bottom1() + 4, MUTED);
+			if (mouseX >= hintX && mouseX < width - M && mouseY >= bottom1() && mouseY < bottom1() + ROW_H) {
+				g.setTooltipForNextFrame(font, Tooltip.splitTooltip(minecraft, Component.translatable("screen.ak_blueprints.desk.input.empty.tooltip")), mouseX, mouseY);
+			}
+		}
+		// 知らせ・種類を変える確かめ
+		int noticeY = bottom2() + ROW_H + 3;
+		if (pendingKind != null) {
+			Component ask = Component.translatable("screen.ak_blueprints.desk.kind.ask", BlueprintItem.kindName(pendingKind));
+			g.text(font, ask, kindConfirm.getX() - 4 - font.width(ask), bottom2() + 4, 0xFFFFC060);
+		}
+		if (!v.notice().isEmpty()) {
+			boolean good = v.notice().endsWith(".made");
+			g.text(font, Component.translatable(v.notice()), M, noticeY, good ? 0xFF80E080 : 0xFFFF7070);
+		} else {
+			g.text(font, Component.translatable("screen.ak_blueprints.desk.break_warning"), M, noticeY, 0xFF707070);
+		}
+	}
+
+	@Override
+	protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		// 題と「持ち物」は出さない
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		super.extractRenderState(g, mouseX, mouseY, partialTick);
+		DeskView v = menu.view();
+		if (v == null) return;
+		int i = cardAt(mouseX, mouseY);
+		if (i >= 0 && dragging < 0) {
+			DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), v.candidates().get(i)).ifPresent(b ->
+					g.setTooltipForNextFrame(font, List.of(
+							Component.translatable("screen.ak_blueprints.desk.card.size", b.width(), b.depth(), b.height()),
+							Component.translatable("screen.ak_blueprints.desk.card.blocks", b.blocks()).withStyle(ChatFormatting.GRAY),
+							Component.translatable("screen.ak_blueprints.desk.card.hint").withStyle(ChatFormatting.DARK_GRAY)),
+							Optional.empty(), mouseX, mouseY));
+		}
+	}
+
+	// ---- マウス・キー ----
+
+	/** マウスの下の案の番号（立体の所だけ）。無ければ -1。 */
+	private int cardAt(double mx, double my) {
+		DeskView v = menu.view();
+		if (v == null || my < CARDS_TOP || my >= cardsBottom() - SELECT_H - 1) return -1;
+		if (zoomed >= 0) return mx >= M && mx < width - M ? zoomed : -1;
+		for (int i = 0; i < Math.min(DeskRules.COUNT, v.candidates().size()); i++) {
+			if (mx >= cardX(i) && mx < cardX(i) + cardWidth()) return i;
+		}
+		return -1;
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		int i = cardAt(event.x(), event.y());
+		if (i >= 0 && event.button() == MOUSE_LEFT) {
+			if (doubleClick) {
+				zoomed = zoomed == i ? -1 : i;
+				refresh();
+			}
+			dragging = i;
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (dragging >= 0) {
+			yawOffset[dragging] += (float) dx * 2.0F;
+			return true;
+		}
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (dragging >= 0) {
+			dragging = -1;
+			return true;
+		}
+		return super.mouseReleased(event);
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (event.key() == KEY_ESCAPE && zoomed >= 0) {
+			zoomed = -1;
+			refresh();
+			return true;
+		}
+		// 名前を入力中は、E などで閉じない
+		if (nameBox.isFocused() && event.key() != KEY_ESCAPE) {
+			return nameBox.keyPressed(event) || nameBox.canConsumeInput() || super.keyPressed(event);
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+}

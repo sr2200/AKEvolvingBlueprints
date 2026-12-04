@@ -26,6 +26,46 @@ public final class BlueprintData extends SimplePreparableReloadListener<Blueprin
 			Map<Identifier, JsonElement> decorations) {
 	}
 
+	/** 読んだ JSON の文字（フォルダごと）。クライアントに送る（{@code net/DefinitionsS2C}）。 */
+	public record Texts(Map<Identifier, String> kinds, Map<Identifier, String> palettes, Map<Identifier, String> materials,
+			Map<Identifier, String> decorations) {
+		public static final Texts EMPTY = new Texts(Map.of(), Map.of(), Map.of(), Map.of());
+
+		static Texts of(Raw raw) {
+			return new Texts(text(raw.kinds()), text(raw.palettes()), text(raw.materials()), text(raw.decorations()));
+		}
+
+		private static Map<Identifier, String> text(Map<Identifier, JsonElement> map) {
+			Map<Identifier, String> out = new LinkedHashMap<>();
+			map.forEach((id, json) -> out.put(id, json.toString()));
+			return Map.copyOf(out);
+		}
+
+		/** 文字から読み直す（クライアント）。読めないファイルは飛ばす。 */
+		public Raw parse() {
+			return new Raw(json(kinds), json(palettes), json(materials), json(decorations));
+		}
+
+		private static Map<Identifier, JsonElement> json(Map<Identifier, String> map) {
+			Map<Identifier, JsonElement> out = new LinkedHashMap<>();
+			map.forEach((id, text) -> {
+				try {
+					out.put(id, JsonParser.parseString(text));
+				} catch (Exception e) {
+					AkBlueprints.LOGGER.warn("Blueprint data {}: cannot read ({}), skipped", id, e.getMessage());
+				}
+			});
+			return out;
+		}
+	}
+
+	private static volatile Texts lastTexts = Texts.EMPTY;
+
+	/** いちばん最近読んだ JSON の文字。 */
+	public static Texts lastTexts() {
+		return lastTexts;
+	}
+
 	public static void init() {
 		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(AkBlueprints.id("definitions"), new BlueprintData());
 	}
@@ -56,6 +96,7 @@ public final class BlueprintData extends SimplePreparableReloadListener<Blueprin
 		loaded.warnings().forEach(w -> AkBlueprints.LOGGER.warn("Blueprint data: {}", w));
 		Definitions defs = loaded.definitions();
 		Definitions.replace(defs);
+		lastTexts = Texts.of(raw);
 		AkBlueprints.LOGGER.info("Loaded {} kinds, {} palettes, {} materials, {} decorations",
 				defs.kinds().size(), defs.palettes().size(), defs.materials().size(), defs.decorations().size());
 	}

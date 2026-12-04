@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:book",
+    "C": "minecraft:cartography_table",
+    "P": "#minecraft:planks"
+  },
+  "pattern": [
+    " B ",
+    " C ",
+    "PPP"
+  ],
+  "result": {
+    "id": "ak_blueprints:drafting_desk"
+  }
+}

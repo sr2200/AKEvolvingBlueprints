@@ -34,4 +34,15 @@ public record PreviewRenderState(
 				(double) mesh.sizeX() * mesh.sizeX() + (double) mesh.sizeY() * mesh.sizeY() + (double) mesh.sizeZ() * mesh.sizeZ());
 		return Math.min(width, height) / Math.max(1.0F, diagonal) * 0.95F;
 	}
+
+	/**
+	 * 枠いっぱいに入る 1ブロックの大きさ（横に回してもはみ出さない。見下ろす角度 {@code pitch} 度で傾けた時の高さで合わせる）。
+	 * {@link #fitScale(BlockMesh, int, int)} より大きく出せる。
+	 */
+	public static float fitScale(BlockMesh mesh, int width, int height, float pitch) {
+		double flat = Math.sqrt((double) mesh.sizeX() * mesh.sizeX() + (double) mesh.sizeZ() * mesh.sizeZ());
+		double rad = Math.toRadians(pitch);
+		double tall = mesh.sizeY() * Math.cos(rad) + flat * Math.sin(rad);
+		return (float) Math.min(width / Math.max(1.0, flat), height / Math.max(1.0, tall)) * 0.95F;
+	}
 }

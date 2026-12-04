@@ -1,0 +1,245 @@
+package com.akf.blueprints.desk;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.akf.blueprints.core.evolve.Change;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.data.Definitions;
+import com.akf.blueprints.data.KindDef;
+import com.akf.blueprints.data.PaletteDef;
+import com.akf.blueprints.data.TestDefinitions;
+import com.akf.blueprints.desk.DeskState.Notice;
+import com.akf.blueprints.item.BlueprintComponent;
+import com.mojang.serialization.JsonOps;
+import java.util.List;
+import java.util.Optional;
+import java.util.SplittableRandom;
+import java.util.UUID;
+import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** T23：机の記録と操作（design.md 2.6）。選ぶ・次の世代へ・どれもいや・戻る・材料の組・種類・枠の設計図・設計図にする・保存。 */
+class DeskStateTest {
+	private static final Identifier COTTAGE = Identifier.fromNamespaceAndPath("ak_blueprints", "cottage");
+	private static final Identifier TOWER = Identifier.fromNamespaceAndPath("ak_blueprints", "tower");
+	private static final Identifier PLAINS = Identifier.fromNamespaceAndPath("ak_blueprints", "plains");
+	private static final Identifier DESERT = Identifier.fromNamespaceAndPath("ak_blueprints", "desert");
+
+	private Definitions defs;
+	private DeskState desk;
+	private SplittableRandom random;
+
+	@BeforeEach
+	void setUp() {
+		defs = TestDefinitions.bundled().definitions();
+		desk = new DeskState();
+		random = new SplittableRandom(5);
+		desk.start(kind(COTTAGE), palette(PLAINS), random);
+	}
+
+	private KindDef kind(Identifier id) {
+		return defs.kind(id).orElseThrow();
+	}
+
+	private PaletteDef palette(Identifier id) {
+		return defs.palette(id).orElseThrow();
+	}
+
+	@Test
+	void startMakesFirstGeneration() {
+		DeskState.Snapshot s = desk.current();
+		assertNotNull(s);
+		assertEquals(DeskRules.COUNT, s.candidates().size());
+		assertEquals(0, s.generation());
+		assertEquals(COTTAGE, s.kind());
+		assertEquals(kind(COTTAGE).defaultSite(), desk.site());
+		assertFalse(desk.canGoBack());
+	}
+
+	@Test
+	void selectKeepsTwoAtMost() {
+		desk.select(0, false);
+		desk.select(2, false);
+		desk.select(3, false);
+		assertEquals(List.of(2, 3), desk.current().selected());
+		desk.select(2, false);
+		assertEquals(List.of(3), desk.current().selected());
+		// 枠に設計図が無ければ、枠は選べない
+		desk.select(DeskRules.INPUT_SLOT, false);
+		assertEquals(List.of(3), desk.current().selected());
+	}
+
+	@Test
+	void nextKeepsSelectedAndBackReturns() {
+		DeskState.Snapshot before = desk.current();
+		assertEquals(Optional.of(Notice.NO_SELECTION), desk.next(defs, null, random));
+		desk.select(1, false);
+		assertEquals(Optional.empty(), desk.next(defs, null, random));
+		DeskState.Snapshot after = desk.current();
+		assertEquals(1, after.generation());
+		assertEquals(before.candidates().get(1), after.candidates().get(0), "the picked design stays in the first slot");
+		assertEquals(List.of(), after.selected());
+		assertTrue(desk.canGoBack());
+		assertEquals(Optional.empty(), desk.back(defs));
+		assertEquals(before.candidates(), desk.current().candidates());
+		assertEquals(List.of(1), desk.current().selected(), "back restores how the designs were picked");
+		assertEquals(Optional.of(Notice.NO_HISTORY), desk.back(defs));
+	}
+
+	@Test
+	void crossTwoAndRejectAndAllLocked() {
+		desk.select(0, false);
+		desk.select(1, false);
+		assertEquals(Optional.empty(), desk.next(defs, null, random));
+		List<Genome> crossed = desk.current().candidates();
+		assertEquals(Optional.empty(), desk.reject(defs, random));
+		assertEquals(1, desk.current().generation(), "none of these does not count a generation");
+		assertNotEquals(crossed, desk.current().candidates());
+		desk.back(defs);
+		assertEquals(crossed, desk.current().candidates());
+
+		for (String g : desk.resolve(defs).orElseThrow().spec().groups()) desk.toggleLock(defs, g);
+		desk.select(0, false);
+		assertEquals(Optional.of(Notice.ALL_LOCKED), desk.next(defs, null, random));
+		desk.toggleLock(defs, "roof");
+		assertFalse(desk.locks().contains("roof"));
+		desk.toggleLock(defs, "no_such_group");
+		assertFalse(desk.locks().contains("no_such_group"));
+	}
+
+	@Test
+	void lockedGroupStaysAndChangeIsKept() {
+		desk.setChange(Change.LARGE);
+		desk.toggleLock(defs, "roof");
+		Genome parent = desk.current().candidates().get(0);
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		for (Genome g : desk.current().candidates()) {
+			for (var gene : desk.resolve(defs).orElseThrow().spec().genesIn("roof")) {
+				assertEquals(parent.get(gene.name(), -1), g.get(gene.name(), -1), gene.name());
+			}
+		}
+		desk.back(defs);
+		assertEquals(Change.LARGE, desk.change(), "back does not change the controls");
+		assertTrue(desk.locks().contains("roof"));
+	}
+
+	@Test
+	void paletteChangeKeepsShape() {
+		Genome before = desk.current().candidates().get(0);
+		assertEquals(Optional.empty(), desk.setPalette(defs, DESERT));
+		Genome after = desk.current().candidates().get(0);
+		assertEquals(DESERT, desk.current().palette());
+		for (var gene : desk.resolve(defs).orElseThrow().spec().genes()) {
+			if (gene.group().equals("materials")) {
+				assertTrue(after.get(gene.name(), -1) <= palette(DESERT).count(gene.name()) - 1, gene.name());
+			} else {
+				assertEquals(before.get(gene.name(), -1), after.get(gene.name(), -1), gene.name());
+			}
+		}
+	}
+
+	@Test
+	void kindChangeStartsOver() {
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		desk.setSite(defs, 13, 13, 14);
+		assertEquals(Optional.empty(), desk.setKind(defs, TOWER, random));
+		assertEquals(TOWER, desk.current().kind());
+		assertEquals(0, desk.current().generation());
+		assertFalse(desk.canGoBack());
+		assertEquals(kind(TOWER).defaultSite(), desk.site());
+		assertEquals(PLAINS, desk.current().palette(), "the palette stays");
+		assertEquals(Optional.of(Notice.NO_KIND), desk.setKind(defs, Identifier.fromNamespaceAndPath("x", "y"), random));
+	}
+
+	@Test
+	void siteIsClampedToKind() {
+		KindDef k = kind(COTTAGE);
+		desk.setSite(defs, 999, 1, 999);
+		assertEquals(k.maxSite().width(), desk.site().width());
+		assertEquals(5, desk.site().depth());
+		assertEquals(k.maxSite().height(), desk.site().height());
+	}
+
+	@Test
+	void makeUsesFirstPickedCandidate() {
+		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, "x", null).notice());
+		desk.select(2, false);
+		BlueprintComponent.Author author = new BlueprintComponent.Author(UUID.randomUUID(), "Alex");
+		DeskState.Result r = desk.make(defs, "  My house  ", author);
+		assertNull(r.notice());
+		BlueprintComponent bp = r.blueprint();
+		assertEquals(COTTAGE, bp.kind());
+		assertEquals(PLAINS, bp.palette());
+		assertEquals(desk.current().candidates().get(2), bp.genes());
+		assertEquals("My house", bp.name());
+		assertEquals(desk.site().width(), bp.site().width());
+		assertEquals(Optional.of(author), bp.author());
+		assertEquals("a".repeat(DeskRules.NAME_LIMIT), desk.make(defs, "a".repeat(80), null).blueprint().name());
+	}
+
+	@Test
+	void inputBlueprintAsFirstParent() {
+		Genome tower = palette(DESERT).specFor(kind(TOWER).spec()).random(new SplittableRandom(9));
+		BlueprintComponent input = new BlueprintComponent(BlueprintComponent.DATA_VERSION, TOWER, DESERT, tower, new BlueprintComponent.SiteSize(11, 11, 24),
+				"Lookout", Optional.of(new BlueprintComponent.Author(UUID.randomUUID(), "Sam")), 7,
+				List.of(new BlueprintComponent.Parent("Old", "Kim"), new BlueprintComponent.Parent("Older", "Lee")), false);
+		desk.select(DeskRules.INPUT_SLOT, true);
+		assertEquals(Optional.empty(), desk.next(defs, input, random));
+		assertEquals(TOWER, desk.current().kind());
+		assertEquals(DESERT, desk.current().palette());
+		assertEquals(8, desk.current().generation(), "the larger generation plus one");
+		assertEquals(tower, desk.current().candidates().get(0));
+		assertEquals(11, desk.site().width());
+		assertEquals(List.of(new BlueprintComponent.Parent("Lookout", "Sam"), new BlueprintComponent.Parent("Old", "Kim")), desk.lineage());
+
+		// 種類の違う案と枠の設計図は掛け合わせられない
+		desk.setKind(defs, COTTAGE, random);
+		desk.select(0, false);
+		desk.select(DeskRules.INPUT_SLOT, true);
+		assertEquals(Optional.of(Notice.KIND_MISMATCH), desk.next(defs, input, random));
+		// 枠が空になったら、その選びは外れる
+		desk.inputRemoved();
+		assertEquals(List.of(0), desk.current().selected());
+	}
+
+	@Test
+	void remapMaterialsById() {
+		PaletteDef from = palette(PLAINS);
+		PaletteDef to = palette(DESERT);
+		for (String gene : List.of("wall", "frame", "roof_mat", "floor", "glass", "accent")) {
+			for (int i = 0; i < from.count(gene); i++) {
+				Genome g = DeskState.remapMaterials(Genome.EMPTY.with(gene, i), from, to);
+				Identifier id = from.material(gene, i).id();
+				int j = g.get(gene, -1);
+				boolean inTarget = to.roles().get(gene).stream().anyMatch(m -> m.id().equals(id));
+				if (inTarget) assertEquals(id, to.material(gene, j).id(), gene + " " + i);
+				else assertEquals(i, j, "kept when the target has no such material");
+			}
+		}
+	}
+
+	@Test
+	void saveAndLoad() {
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		desk.toggleLock(defs, "shape");
+		desk.setChange(Change.SMALL);
+		desk.select(3, false);
+		DeskState.Saved saved = desk.save().orElseThrow();
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, saved).getOrThrow();
+		DeskState.Saved read = DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertEquals(saved, read);
+		DeskState copy = new DeskState();
+		copy.load(read);
+		assertEquals(desk.current(), copy.current());
+		assertEquals(desk.site(), copy.site());
+		assertEquals(desk.locks(), copy.locks());
+		assertEquals(Change.SMALL, copy.change());
+		assertTrue(copy.canGoBack());
+		assertTrue(json.toString().contains("\"site_limit\""), json.toString());
+		assertTrue(json.toString().contains("\"mutation_strength\""), json.toString());
+	}
+}

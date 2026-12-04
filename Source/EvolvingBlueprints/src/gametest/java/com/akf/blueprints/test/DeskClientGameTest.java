@@ -1,0 +1,73 @@
+package com.akf.blueprints.test;
+
+import com.akf.blueprints.block.DraftingDeskBlockEntity;
+import com.akf.blueprints.client.ClientDefinitions;
+import com.akf.blueprints.client.DeskMeshes;
+import com.akf.blueprints.client.DraftingDeskScreen;
+import com.akf.blueprints.desk.DeskView;
+import com.akf.blueprints.menu.DeskMenu;
+import com.akf.blueprints.net.DeskActionC2S;
+import com.akf.blueprints.registry.ModBlocks;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * T16：机の画面が開き、4案が描かれ（落ちない）、スクリーンショットを撮る（{@code desk_screen}・{@code desk_screen_next}・{@code desk_screen_zoom}）。
+ * {@code runClientGameTestMinimal} でも同じように動く。
+ */
+public class DeskClientGameTest implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (PostScreenshots.ENABLED) return;
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			world.getServer().runCommand("time set 6000");
+			world.getServer().runCommand("weather clear");
+			world.getConnection().waitForChunksRender();
+			if (ClientDefinitions.current().kinds().isEmpty()) throw new AssertionError("definitions were not sent to the client");
+
+			world.getServer().runOnServer(server -> {
+				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+				BlockPos pos = player.blockPosition().north(2);
+				player.level().setBlockAndUpdate(pos, ModBlocks.DRAFTING_DESK.defaultBlockState());
+				if (!(player.level().getBlockEntity(pos) instanceof DraftingDeskBlockEntity desk)) throw new AssertionError("no desk block entity");
+				desk.open(player);
+			});
+			context.waitFor(c -> c.gui.screen() instanceof DraftingDeskScreen && c.player.containerMenu instanceof DeskMenu m && m.view() != null, 100);
+			context.waitTicks(10);
+			context.runOnClient(c -> {
+				DeskView v = ((DeskMenu) c.player.containerMenu).view();
+				if (v.candidates().size() != 4) throw new AssertionError("candidates: " + v.candidates().size());
+				for (var g : v.candidates()) {
+					if (DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), g).isEmpty()) throw new AssertionError("no mesh for " + g);
+				}
+			});
+			context.takeScreenshot("desk_screen");
+
+			// 2つ選んで次の世代へ
+			int id = context.computeOnClient(c -> c.player.containerMenu.containerId);
+			context.runOnClient(c -> {
+				ClientPlayNetworking.send(new DeskActionC2S(id, "select", "", 0, 0, 0));
+				ClientPlayNetworking.send(new DeskActionC2S(id, "select", "", 1, 0, 0));
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_selected");
+			context.runOnClient(c -> ClientPlayNetworking.send(DeskActionC2S.of(id, "next")));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().generation() == 1, 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_next");
+
+			// 塔に変える
+			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:tower", 0, 0, 0)));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("tower"), 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_tower");
+
+			context.setScreen(() -> null);
+			context.waitTicks(2);
+		}
+	}
+}

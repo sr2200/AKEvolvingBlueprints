@@ -14,7 +14,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 /**
  * 設計図（design.md 3.1）。付加情報 {@code ak_blueprints:blueprint} に遺伝子を持つ。
  * 名前は付加情報の {@code name}（空なら「名前のない小屋」など）。金床で付けた名前があれば、そちらが出る。
- * 地面に使う・机に入れる働きは段階5・6で足す。
+ * 机に入れる働きは机のブロック（{@code block/DraftingDeskBlock}）にある。地面に使う働きは段階6で足す。
  */
 public class BlueprintItem extends Item {
 	public BlueprintItem(Properties properties) {

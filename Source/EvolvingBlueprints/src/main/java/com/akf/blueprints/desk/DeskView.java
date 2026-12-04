@@ -1,0 +1,106 @@
+package com.akf.blueprints.desk;
+
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.item.BlueprintComponent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * 机の画面に出すもの（design.md 4.4 {@code DeskStateS2C}）。サーバーが作って送り、クライアントは表示だけに使う。
+ *
+ * @param kind       種類の ID
+ * @param palette    材料の組の ID
+ * @param width      敷地の上限
+ * @param generation 世代の数
+ * @param candidates 案の遺伝子
+ * @param wildSlot   野生の案の枠（無ければ -1）
+ * @param selected   選んだ枠（選んだ順。{@link DeskRules#INPUT_SLOT} は枠の設計図）
+ * @param locks      止めたまとまり
+ * @param change     変化の大きさ（{@code small}・{@code normal}・{@code large}）
+ * @param canBack    戻れるか
+ * @param input      枠の設計図（無ければ空）
+ * @param paperCost  設計図にする時の紙の数（クリエイティブなら 0）
+ * @param notice     断った訳の翻訳キー（無ければ空）
+ */
+public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int generation, List<Genome> candidates, int wildSlot,
+		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice) {
+	public static final StreamCodec<RegistryFriendlyByteBuf, DeskView> STREAM_CODEC = StreamCodec.of(DeskView::write, DeskView::read);
+
+	public DeskView {
+		candidates = List.copyOf(candidates);
+		selected = List.copyOf(selected);
+		locks = List.copyOf(locks);
+	}
+
+	public boolean selected(int slot) {
+		return selected.contains(slot);
+	}
+
+	public BlueprintComponent inputBlueprint() {
+		return input.isEmpty() ? null : com.akf.blueprints.item.BlueprintItem.blueprint(input);
+	}
+
+	private static void write(RegistryFriendlyByteBuf buf, DeskView v) {
+		buf.writeIdentifier(v.kind);
+		buf.writeIdentifier(v.palette);
+		buf.writeVarInt(v.width);
+		buf.writeVarInt(v.depth);
+		buf.writeVarInt(v.height);
+		buf.writeVarInt(v.generation);
+		buf.writeVarInt(v.candidates.size());
+		for (Genome g : v.candidates) {
+			Map<String, Integer> values = g.values();
+			buf.writeVarInt(values.size());
+			values.forEach((name, value) -> {
+				buf.writeUtf(name, 64);
+				buf.writeVarInt(value);
+			});
+		}
+		buf.writeVarInt(v.wildSlot + 1);
+		buf.writeVarInt(v.selected.size());
+		v.selected.forEach(buf::writeVarInt);
+		buf.writeVarInt(v.locks.size());
+		v.locks.forEach(l -> buf.writeUtf(l, 64));
+		buf.writeUtf(v.change, 16);
+		buf.writeBoolean(v.canBack);
+		ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, v.input);
+		buf.writeVarInt(v.paperCost);
+		buf.writeUtf(v.notice, 128);
+	}
+
+	private static DeskView read(RegistryFriendlyByteBuf buf) {
+		Identifier kind = buf.readIdentifier();
+		Identifier palette = buf.readIdentifier();
+		int width = buf.readVarInt();
+		int depth = buf.readVarInt();
+		int height = buf.readVarInt();
+		int generation = buf.readVarInt();
+		int count = buf.readVarInt();
+		List<Genome> candidates = new ArrayList<>(count);
+		for (int i = 0; i < count; i++) {
+			int n = buf.readVarInt();
+			Map<String, Integer> values = new TreeMap<>();
+			for (int j = 0; j < n; j++) values.put(buf.readUtf(64), buf.readVarInt());
+			candidates.add(Genome.of(values));
+		}
+		int wildSlot = buf.readVarInt() - 1;
+		int s = buf.readVarInt();
+		List<Integer> selected = new ArrayList<>(s);
+		for (int i = 0; i < s; i++) selected.add(buf.readVarInt());
+		int l = buf.readVarInt();
+		List<String> locks = new ArrayList<>(l);
+		for (int i = 0; i < l; i++) locks.add(buf.readUtf(64));
+		String change = buf.readUtf(16);
+		boolean canBack = buf.readBoolean();
+		ItemStack input = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+		int paperCost = buf.readVarInt();
+		String notice = buf.readUtf(128);
+		return new DeskView(kind, palette, width, depth, height, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice);
+	}
+}

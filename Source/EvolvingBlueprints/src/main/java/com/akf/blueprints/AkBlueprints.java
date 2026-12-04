@@ -3,8 +3,13 @@ package com.akf.blueprints;
 import com.akf.blueprints.command.BlueprintsCommand;
 import com.akf.blueprints.config.ModConfig;
 import com.akf.blueprints.data.BlueprintData;
+import com.akf.blueprints.net.ModPayloads;
+import com.akf.blueprints.registry.ModBlockEntities;
+import com.akf.blueprints.registry.ModBlocks;
 import com.akf.blueprints.registry.ModDataComponents;
 import com.akf.blueprints.registry.ModItems;
+import com.akf.blueprints.registry.ModMenus;
+import com.akf.blueprints.registry.ModRecipes;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.resources.Identifier;
@@ -20,7 +25,12 @@ public class AkBlueprints implements ModInitializer {
 	public void onInitialize() {
 		ModConfig.load();
 		ModDataComponents.init();
+		ModBlocks.init();
+		ModBlockEntities.init();
 		ModItems.init();
+		ModMenus.init();
+		ModRecipes.init();
+		ModPayloads.init();
 		BlueprintData.init();
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> BlueprintsCommand.register(dispatcher));
 		LOGGER.info("AK Evolving Blueprints loaded");

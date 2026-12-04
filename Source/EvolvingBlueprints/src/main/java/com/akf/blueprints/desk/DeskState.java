@@ -1,0 +1,382 @@
+package com.akf.blueprints.desk;
+
+import com.akf.blueprints.core.evolve.Candidate;
+import com.akf.blueprints.core.evolve.Change;
+import com.akf.blueprints.core.evolve.Generation;
+import com.akf.blueprints.core.evolve.History;
+import com.akf.blueprints.core.evolve.NextGeneration;
+import com.akf.blueprints.core.layout.BuildingPlan;
+import com.akf.blueprints.core.layout.Site;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.core.shared.gene.KindSpec;
+import com.akf.blueprints.data.Definitions;
+import com.akf.blueprints.data.KindDef;
+import com.akf.blueprints.data.MaterialDef;
+import com.akf.blueprints.data.PaletteDef;
+import com.akf.blueprints.item.BlueprintComponent;
+import com.akf.blueprints.item.BlueprintComponent.Parent;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.random.RandomGenerator;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 設計図の机の記録と操作（design.md 2.6・6.2）。サーバーだけで使う。遺伝子は数のまま持ち、種類と材料の組は使う時に
+ * {@link Definitions} から引く（データパックを読み直しても、古い定義を持ち続けないため）。
+ * <p>操作はどれも、断った時に訳（{@link Notice}）を返す。
+ */
+public final class DeskState {
+	/** 断った訳。画面の下に出す（翻訳キー {@code screen.ak_blueprints.desk.notice.<名前>}）。 */
+	public enum Notice {
+		NO_SELECTION, TOO_MANY, ALL_LOCKED, KIND_MISMATCH, NO_KIND, INPUT_UNKNOWN_KIND, NO_HISTORY, NOT_CANDIDATE, NO_PAPER, NO_INPUT;
+
+		public String key() {
+			return "screen.ak_blueprints.desk.notice." + name().toLowerCase(Locale.ROOT);
+		}
+
+		static Notice of(NextGeneration.Refusal refusal) {
+			return switch (refusal) {
+				case NO_SELECTION -> NO_SELECTION;
+				case TOO_MANY -> TOO_MANY;
+				case ALL_LOCKED -> ALL_LOCKED;
+				case KIND_MISMATCH -> KIND_MISMATCH;
+			};
+		}
+	}
+
+	/**
+	 * 1つの世代（「戻る」で戻る単位）。
+	 *
+	 * @param kind       種類の ID
+	 * @param palette    材料の組の ID
+	 * @param generation 世代の数
+	 * @param candidates 案の遺伝子
+	 * @param parent     この世代の親（「どれもいや」で変える元）。無ければ空
+	 * @param wildSlot   野生の案の枠（無ければ -1）
+	 * @param selected   選んだ枠（選んだ順。{@link DeskRules#INPUT_SLOT} は枠の設計図）
+	 */
+	public record Snapshot(Identifier kind, Identifier palette, int generation, List<Genome> candidates, Optional<Genome> parent, int wildSlot,
+			List<Integer> selected) {
+		public static final Codec<Snapshot> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Identifier.CODEC.fieldOf("kind").forGetter(Snapshot::kind),
+				Identifier.CODEC.fieldOf("palette").forGetter(Snapshot::palette),
+				Codec.INT.optionalFieldOf("generation", 0).forGetter(Snapshot::generation),
+				BlueprintComponent.GENOME_CODEC.listOf().fieldOf("candidates").forGetter(Snapshot::candidates),
+				BlueprintComponent.GENOME_CODEC.optionalFieldOf("parent").forGetter(Snapshot::parent),
+				Codec.INT.optionalFieldOf("wild_slot", -1).forGetter(Snapshot::wildSlot),
+				Codec.INT.listOf().optionalFieldOf("selected", List.of()).forGetter(Snapshot::selected)
+		).apply(i, Snapshot::new));
+
+		public Snapshot {
+			candidates = List.copyOf(candidates);
+			parent = parent == null ? Optional.empty() : parent;
+			selected = List.copyOf(selected);
+		}
+
+		Snapshot withSelected(List<Integer> newSelected) {
+			return new Snapshot(kind, palette, generation, candidates, parent, wildSlot, newSelected);
+		}
+	}
+
+	/** 保存する形（ブロックエンティティ、design.md 6.2）。 */
+	public record Saved(Snapshot current, BlueprintComponent.SiteSize siteLimit, List<String> locks, String change, List<Snapshot> history,
+			List<Parent> lineage) {
+		public static final MapCodec<Saved> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+				Snapshot.CODEC.fieldOf("current").forGetter(Saved::current),
+				BlueprintComponent.SiteSize.CODEC.fieldOf("site_limit").forGetter(Saved::siteLimit),
+				Codec.STRING.listOf().optionalFieldOf("locks", List.of()).forGetter(Saved::locks),
+				Codec.STRING.optionalFieldOf("mutation_strength", Change.NORMAL.id()).forGetter(Saved::change),
+				Snapshot.CODEC.listOf().optionalFieldOf("history", List.of()).forGetter(Saved::history),
+				Parent.CODEC.listOf().optionalFieldOf("lineage", List.of()).forGetter(Saved::lineage)
+		).apply(i, Saved::new));
+	}
+
+	/** 引いた種類と材料の組。{@code spec} は材料の遺伝子の範囲を組に合わせた一覧。 */
+	public record Resolved(KindDef kind, PaletteDef palette, KindSpec spec) {
+		static Resolved of(KindDef kind, PaletteDef palette) {
+			return new Resolved(kind, palette, palette.specFor(kind.spec()));
+		}
+	}
+
+	private final NextGeneration next = new NextGeneration(DeskRules.SETTINGS);
+	private @Nullable Snapshot current;
+	private Site site = new Site(9, 9, 12);
+	private final Set<String> locks = new TreeSet<>();
+	private Change change = Change.NORMAL;
+	private History<Snapshot> history = new History<>(DeskRules.HISTORY_LIMIT);
+	private List<Parent> lineage = List.of();
+
+	// ---- 読む ----
+
+	public boolean started() {
+		return current != null;
+	}
+
+	/** 今の世代。始めていなければ null。 */
+	public @Nullable Snapshot current() {
+		return current;
+	}
+
+	public Site site() {
+		return site;
+	}
+
+	public Set<String> locks() {
+		return Set.copyOf(locks);
+	}
+
+	public Change change() {
+		return change;
+	}
+
+	public boolean canGoBack() {
+		return history.canGoBack();
+	}
+
+	public List<Parent> lineage() {
+		return lineage;
+	}
+
+	/** 今の種類と材料の組を引く。種類が無ければ空（材料の組が無ければ平原の組）。 */
+	public Optional<Resolved> resolve(Definitions defs) {
+		if (current == null) return Optional.empty();
+		Optional<KindDef> kind = defs.kind(current.kind());
+		Optional<PaletteDef> palette = defs.paletteOrFallback(current.palette());
+		if (kind.isEmpty() || palette.isEmpty()) return Optional.empty();
+		return Optional.of(Resolved.of(kind.get(), palette.get()));
+	}
+
+	// ---- 操作 ----
+
+	/** 最初の世代を作る（机を最初に開いた時・種類を変えた時）。敷地は種類の既定、記録は消す。 */
+	public void start(KindDef kind, PaletteDef palette, RandomGenerator random) {
+		Resolved r = Resolved.of(kind, palette);
+		Generation g = next.first(r.spec(), random);
+		current = snapshot(r, 0, g);
+		site = kind.defaultSite();
+		history.clear();
+		lineage = List.of();
+	}
+
+	/** 枠を選ぶ・外す（design.md 4.1）。2つを超えると、いちばん前に選んだものが外れる。 */
+	public Optional<Notice> select(int slot, boolean hasInput) {
+		if (current == null) return Optional.of(Notice.NO_KIND);
+		boolean valid = slot >= 0 && slot < current.candidates().size() || slot == DeskRules.INPUT_SLOT && hasInput;
+		if (!valid) return Optional.empty();
+		List<Integer> sel = new ArrayList<>(current.selected());
+		if (sel.contains(slot)) {
+			sel.remove(Integer.valueOf(slot));
+		} else {
+			sel.add(slot);
+			while (sel.size() > 2) sel.removeFirst();
+		}
+		current = current.withSelected(sel);
+		return Optional.empty();
+	}
+
+	/** 枠の設計図が無くなった時、その選びを外す。 */
+	public void inputRemoved() {
+		if (current == null || !current.selected().contains(DeskRules.INPUT_SLOT)) return;
+		List<Integer> sel = new ArrayList<>(current.selected());
+		sel.remove(Integer.valueOf(DeskRules.INPUT_SLOT));
+		current = current.withSelected(sel);
+	}
+
+	/** 次の世代へ（R3・R4・R18）。{@code input} は枠の設計図（無ければ null）。 */
+	public Optional<Notice> next(Definitions defs, @Nullable BlueprintComponent input, RandomGenerator random) {
+		Optional<Resolved> desk = resolve(defs);
+		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
+		Resolved r = desk.get();
+		List<Integer> sel = current.selected().stream().filter(s -> s != DeskRules.INPUT_SLOT || input != null).toList();
+		if (sel.isEmpty()) return Optional.of(Notice.NO_SELECTION);
+
+		// 1つ目の親が枠の設計図なら、種類・材料の組をその設計図のものにする
+		Resolved target = r;
+		boolean inputFirst = sel.getFirst() == DeskRules.INPUT_SLOT;
+		if (inputFirst) {
+			Optional<KindDef> k = defs.kind(input.kind());
+			Optional<PaletteDef> p = defs.paletteOrFallback(input.palette());
+			if (k.isEmpty() || p.isEmpty()) return Optional.of(Notice.INPUT_UNKNOWN_KIND);
+			target = Resolved.of(k.get(), p.get());
+		}
+		List<Candidate> parents = new ArrayList<>();
+		for (int slot : sel) {
+			if (slot == DeskRules.INPUT_SLOT) {
+				Optional<KindDef> k = defs.kind(input.kind());
+				Optional<PaletteDef> p = defs.paletteOrFallback(input.palette());
+				if (k.isEmpty() || p.isEmpty()) return Optional.of(Notice.INPUT_UNKNOWN_KIND);
+				KindSpec spec = target.palette().specFor(k.get().spec());
+				Genome g = remapMaterials(input.genes(), p.get(), target.palette());
+				parents.add(new Candidate(spec, spec.normalize(g, input.sample())));
+			} else {
+				KindSpec spec = target.palette().specFor(r.kind().spec());
+				Genome g = remapMaterials(current.candidates().get(slot), r.palette(), target.palette());
+				parents.add(new Candidate(spec, spec.normalize(g, false)));
+			}
+		}
+		NextGeneration.Result result = next.select(parents, change, locks, random);
+		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
+		Generation g = ((NextGeneration.Result.Made) result).generation();
+
+		boolean usedInput = sel.contains(DeskRules.INPUT_SLOT);
+		int number = current.generation() + 1;
+		if (usedInput) number = Math.max(current.generation(), input.generation()) + 1;
+		history.push(current.withSelected(sel));
+		current = snapshot(target, number, g);
+		if (inputFirst) site = target.kind().clampSite(input.site().width(), input.site().depth(), input.site().height());
+		else site = target.kind().clampSite(site.width(), site.depth(), site.height());
+		if (usedInput) {
+			List<Parent> l = new ArrayList<>();
+			l.add(new Parent(input.name(), input.author().map(BlueprintComponent.Author::name).orElse("")));
+			l.addAll(input.parents());
+			lineage = List.copyOf(l.subList(0, Math.min(DeskRules.LINEAGE_LIMIT, l.size())));
+		}
+		return Optional.empty();
+	}
+
+	/** どれもいや（R8）。作り直す前の世代も「戻る」で戻れる。 */
+	public Optional<Notice> reject(Definitions defs, RandomGenerator random) {
+		Optional<Resolved> desk = resolve(defs);
+		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
+		Resolved r = desk.get();
+		NextGeneration.Result result = next.reject(generation(r), locks, random);
+		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
+		history.push(current);
+		current = snapshot(r, current.generation(), ((NextGeneration.Result.Made) result).generation());
+		return Optional.empty();
+	}
+
+	/** 戻る（R7）：1つ前の世代と、その時の選び方・種類・材料の組に戻す。 */
+	public Optional<Notice> back(Definitions defs) {
+		Optional<Snapshot> prev = history.back();
+		if (prev.isEmpty()) return Optional.of(Notice.NO_HISTORY);
+		current = prev.get();
+		resolve(defs).ifPresent(r -> site = r.kind().clampSite(site.width(), site.depth(), site.height()));
+		return Optional.empty();
+	}
+
+	/** まとまりを止める・止めない（R6）。種類に無いまとまりは何もしない。 */
+	public void toggleLock(Definitions defs, String group) {
+		Optional<Resolved> r = resolve(defs);
+		if (r.isEmpty() || !r.get().spec().groups().contains(group)) return;
+		if (!locks.remove(group)) locks.add(group);
+	}
+
+	/** 変化の大きさ（R5）。 */
+	public void setChange(Change newChange) {
+		change = newChange;
+	}
+
+	/** 種類を変える：その種類の最初の世代から始める（記録は消える、design.md 2.6）。材料の組は今のまま。 */
+	public Optional<Notice> setKind(Definitions defs, Identifier kindId, RandomGenerator random) {
+		Optional<KindDef> kind = defs.kind(kindId);
+		if (kind.isEmpty()) return Optional.of(Notice.NO_KIND);
+		if (current != null && current.kind().equals(kindId)) return Optional.empty();
+		Optional<PaletteDef> palette = defs.paletteOrFallback(current == null ? Definitions.FALLBACK_PALETTE : current.palette());
+		if (palette.isEmpty()) return Optional.of(Notice.NO_KIND);
+		start(kind.get(), palette.get(), random);
+		return Optional.empty();
+	}
+
+	/** 材料の組を変える：4案と親の材料の遺伝子を、新しい組の範囲に収める（形は変えない、design.md 2.5）。 */
+	public Optional<Notice> setPalette(Definitions defs, Identifier paletteId) {
+		Optional<Resolved> desk = resolve(defs);
+		Optional<PaletteDef> palette = defs.palette(paletteId);
+		if (desk.isEmpty() || palette.isEmpty()) return Optional.of(Notice.NO_KIND);
+		if (current.palette().equals(paletteId)) return Optional.empty();
+		KindSpec spec = palette.get().specFor(desk.get().kind().spec());
+		List<Genome> candidates = current.candidates().stream().map(g -> spec.normalize(g, false)).toList();
+		Optional<Genome> parent = current.parent().map(g -> spec.normalize(g, false));
+		current = new Snapshot(current.kind(), paletteId, current.generation(), candidates, parent, current.wildSlot(), current.selected());
+		return Optional.empty();
+	}
+
+	/** 敷地の上限を変える（種類の範囲に収める）。遺伝子は変えない。 */
+	public void setSite(Definitions defs, int width, int depth, int height) {
+		resolve(defs).ifPresent(r -> site = r.kind().clampSite(width, depth, height));
+	}
+
+	/**
+	 * 設計図にする（R16）。1つ目に選んだ案を使う。紙は使う側が確かめて取る。
+	 *
+	 * @return 設計図の付加情報か、断った訳
+	 */
+	public Result make(Definitions defs, String name, BlueprintComponent.@Nullable Author author) {
+		Optional<Resolved> desk = resolve(defs);
+		if (desk.isEmpty()) return new Result(null, Notice.NO_KIND);
+		Optional<Integer> slot = current.selected().stream().findFirst();
+		if (slot.isEmpty() || slot.get() >= current.candidates().size()) return new Result(null, Notice.NOT_CANDIDATE);
+		Resolved r = desk.get();
+		Genome genome = r.spec().normalize(current.candidates().get(slot.get()), false);
+		String trimmed = name == null ? "" : name.strip();
+		if (trimmed.length() > DeskRules.NAME_LIMIT) trimmed = trimmed.substring(0, DeskRules.NAME_LIMIT);
+		BlueprintComponent bp = new BlueprintComponent(BlueprintComponent.DATA_VERSION, r.kind().id(), r.palette().id(), genome,
+				BlueprintComponent.SiteSize.of(site), trimmed, Optional.ofNullable(author), current.generation(), lineage, false);
+		return new Result(bp, null);
+	}
+
+	/** {@link #make} の結果。どちらか一方が null。 */
+	public record Result(@Nullable BlueprintComponent blueprint, @Nullable Notice notice) {
+	}
+
+	// ---- 保存 ----
+
+	public Optional<Saved> save() {
+		if (current == null) return Optional.empty();
+		return Optional.of(new Saved(current, BlueprintComponent.SiteSize.of(site), List.copyOf(locks), change.id(), history.entries(), lineage));
+	}
+
+	public void load(Saved saved) {
+		current = saved.current();
+		BlueprintComponent.SiteSize s = saved.siteLimit();
+		site = new Site(Math.max(Site.MIN_SIDE, s.width()), Math.max(Site.MIN_SIDE, s.depth()), Math.max(Site.MIN_HEIGHT, s.height()));
+		locks.clear();
+		locks.addAll(saved.locks());
+		change = Change.byId(saved.change()).orElse(Change.NORMAL);
+		history = new History<>(DeskRules.HISTORY_LIMIT, saved.history());
+		lineage = List.copyOf(saved.lineage());
+	}
+
+	// ---- 中で使う ----
+
+	/** 今の世代を、core の世代の形にする（種類は今の材料の組に合わせた一覧）。 */
+	private Generation generation(Resolved r) {
+		List<Candidate> cs = current.candidates().stream().map(g -> new Candidate(r.spec(), r.spec().normalize(g, false))).toList();
+		Candidate parent = current.parent().map(g -> new Candidate(r.spec(), r.spec().normalize(g, false))).orElse(null);
+		int wild = current.wildSlot() < cs.size() ? current.wildSlot() : -1;
+		return new Generation(cs, parent, wild);
+	}
+
+	private static Snapshot snapshot(Resolved r, int number, Generation g) {
+		return new Snapshot(r.kind().id(), r.palette().id(), number, g.candidates().stream().map(Candidate::genome).toList(),
+				g.parentIfAny().map(Candidate::genome), g.wildSlot(), List.of());
+	}
+
+	/**
+	 * 材料の遺伝子を、材料の ID で別の材料の組の番号に直す（design.md 2.6）。同じ材料が無い遺伝子はそのまま（後で範囲に収める）。
+	 */
+	public static Genome remapMaterials(Genome genome, PaletteDef from, PaletteDef to) {
+		if (from.id().equals(to.id())) return genome;
+		Genome out = genome;
+		for (String gene : BuildingPlan.MATERIAL_GENES) {
+			if (!genome.has(gene)) continue;
+			MaterialDef m = from.material(gene, genome.get(gene, 0));
+			List<MaterialDef> list = to.roles().get(gene);
+			for (int i = 0; i < list.size(); i++) {
+				if (list.get(i).id().equals(m.id())) {
+					out = out.with(gene, i);
+					break;
+				}
+			}
+		}
+		return out;
+	}
+}

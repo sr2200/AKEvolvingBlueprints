@@ -47,6 +47,10 @@ public enum BuildingRole implements Role {
 	DECOR_SHUTTER(true, true, false, false),
 	DECOR_WINDOW_BOX(true, true, false, false),
 	DECOR_CHIMNEY(true, false, true, false),
+	/** 窓台（R47。窓の下の外の、逆さの階段。材料は縁取り）。向きは、はり付く壁の方。 */
+	DECOR_SILL(true, false, true, false),
+	/** 柱の根元（R47。本体の四隅の柱の外の、地面の1つ上の階段。材料は土台）。向きは柱の方（高い方）。 */
+	DECOR_POST_BASE(true, false, true, false),
 	/**
 	 * 古びた壁・壁に混ぜた材料・土台・差し色（R37。組み立ての最後に、元の役割の一部を置きかえる。{@link Weathering}）。
 	 * 性質は元の役割と同じ。マスの向きは、材料の一式の {@code weathered} のどれを使うかの番号に使う（ブロックに向きは無い）。
@@ -116,13 +120,13 @@ public enum BuildingRole implements Role {
 	 */
 	public String materialGene() {
 		return switch (this) {
-			case FOUNDATION, FOUNDATION_AGED -> "base_mat";
+			case FOUNDATION, FOUNDATION_AGED, DECOR_POST_BASE -> "base_mat";
 			case FLOOR, STAIR -> "floor";
 			case WALL, WALL_AGED -> "wall";
 			case WALL_MIX, WALL_MIX_AGED -> "wall_mix_mat";
 			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER -> "frame";
 			case ROOF, ROOF_EDGE, ROOF_TOP -> "roof_mat";
-			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET -> "trim_mat";
+			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL -> "trim_mat";
 			case WINDOW -> "glass";
 			case ACCENT, ACCENT_AGED -> "accent";
 			default -> null;

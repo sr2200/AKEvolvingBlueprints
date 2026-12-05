@@ -107,6 +107,8 @@ public final class HousePlan extends BuildingPlan {
 	public boolean banner;
 	/** 1階の壁を差し色の材料にする（0 なし・1 いちばん下の段（腰壁）・2 1階の壁ぜんぶ）。 */
 	public int lowerWall;
+	/** 細かい形（R47。0 なし・1 窓台・2 窓台と軒の下の飾りと柱の根元）。 */
+	public int detail;
 	/** 1階から2階へは階段（false ならはしご）。2階より上は、いつもはしご。 */
 	public boolean stairs;
 
@@ -162,6 +164,7 @@ public final class HousePlan extends BuildingPlan {
 		p.lights = g.get("lights", 0) != 0;
 		p.banner = g.get("banner", 0) != 0;
 		p.lowerWall = gene(g, "lower_wall", 0, 0, 2);
+		p.detail = gene(g, "detail", 0, 0, 2);
 		p.updateDoor();
 		return p;
 	}

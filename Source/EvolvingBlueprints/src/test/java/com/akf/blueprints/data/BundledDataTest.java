@@ -128,4 +128,15 @@ class BundledDataTest {
 			assertTrue(kind.maxSite().width() <= Site.MAX_SIDE && kind.maxSite().height() <= Site.MAX_HEIGHT, kind.id().toString());
 		}
 	}
+
+	/** T45・T42：小屋の既定の敷地は 11×11×12。幅・奥行きは大きめが出やすい（R48）。 */
+	@Test
+	void cottageDefaultsToALargerSite() {
+		KindDef cottage = TestDefinitions.bundled().definitions().kind(net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "cottage")).orElseThrow();
+		assertEquals(new Site(11, 11, 12), cottage.defaultSite());
+		GeneSpec width = cottage.spec().gene("width").orElseThrow();
+		assertEquals(1, width.weight(5));
+		assertEquals(2, width.weight(7));
+		assertEquals(3, width.weight(13));
+	}
 }

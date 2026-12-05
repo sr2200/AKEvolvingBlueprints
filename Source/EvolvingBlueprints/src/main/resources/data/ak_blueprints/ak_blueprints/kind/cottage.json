@@ -6,6 +6,7 @@
 			"min": 5,
 			"max": 29,
 			"default": 7,
+			"weights": [1, 1, 2, 3],
 			"fit_site": {
 				"axis": "width",
 				"minus": 2,
@@ -17,6 +18,7 @@
 			"min": 5,
 			"max": 29,
 			"default": 7,
+			"weights": [1, 1, 2, 3],
 			"fit_site": {
 				"axis": "depth",
 				"minus": 2,
@@ -233,11 +235,17 @@
 			"min": 0,
 			"max": 2,
 			"default": 0
+		},
+		"detail": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
 		}
 	},
 	"default_site": {
-		"width": 9,
-		"depth": 9,
+		"width": 11,
+		"depth": 11,
 		"height": 12
 	},
 	"max_site": {

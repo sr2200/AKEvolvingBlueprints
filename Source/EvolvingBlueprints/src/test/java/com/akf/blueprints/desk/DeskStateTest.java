@@ -216,7 +216,8 @@ class DeskStateTest {
 
 	@Test
 	void newCandidatesFitTheGeneRangeToTheSite() {
-		// T39：机の既定の敷地（9×9×12）では、前と同じ範囲（幅・奥行き 13 まで、3階まで）で案を作る
+		// T39・T45：机の既定の敷地（R48 で 11×11×12）では、前と同じ範囲（幅・奥行き 13 まで、3階まで）で案を作る
+		assertEquals(new com.akf.blueprints.core.layout.Site(11, 11, 12), desk.site(), "小屋の既定の敷地");
 		for (int i = 0; i < 30; i++) {
 			desk.start(kind(COTTAGE), palette(PLAINS), random);
 			desk.reject(defs, random);
@@ -224,6 +225,19 @@ class DeskStateTest {
 				assertTrue(g.get("width", 0) <= 13 && g.get("depth", 0) <= 13 && g.get("floors", 0) <= 3, g.toString());
 			}
 		}
+	}
+
+	/** T45：前に保存した机の敷地は、既定が変わっても変わらない（R48）。 */
+	@Test
+	void savedDeskKeepsItsSite() {
+		desk.setSite(defs, 9, 9, 12);
+		DeskState.Saved saved = desk.save().orElseThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(saved);
+		assertEquals(new com.akf.blueprints.core.layout.Site(9, 9, 12), loaded.site());
+		loaded.setKind(defs, TOWER, random);
+		loaded.setKind(defs, COTTAGE, random);
+		assertEquals(new com.akf.blueprints.core.layout.Site(11, 11, 12), loaded.site(), "種類を変えると新しい既定");
 	}
 
 	@Test

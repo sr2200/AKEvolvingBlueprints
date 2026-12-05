@@ -42,8 +42,8 @@ public final class HouseLayout implements LayoutBuilder {
 			new DoorFront(), new FloorAccess(), new ChimneyClear(), new WindowsAvoid(), new WindowSpacing(), new DistinctMaterials()));
 
 	private static final KindSpec SPEC = new KindSpec(ID, List.of(
-			GeneSpec.of("width", "shape", 5, 29, 7),
-			GeneSpec.of("depth", "shape", 5, 29, 7),
+			new GeneSpec("width", "shape", 5, 29, 7, false, List.of(1, 1, 2, 3)),
+			new GeneSpec("depth", "shape", 5, 29, 7, false, List.of(1, 1, 2, 3)),
 			GeneSpec.of("floors", "shape", 1, 4, 1),
 			GeneSpec.of("floor_height", "shape", 3, 5, 3),
 			GeneSpec.of("wing_count", "shape", 0, 2, 0),
@@ -81,7 +81,8 @@ public final class HouseLayout implements LayoutBuilder {
 			GeneSpec.of("banner", "decoration", 0, 1, 0),
 			GeneSpec.of("lower_wall", "decoration", 0, 2, 0),
 			GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-			GeneSpec.of("weathering", "decoration", 0, 2, 0)));
+			GeneSpec.of("weathering", "decoration", 0, 2, 0),
+			GeneSpec.of("detail", "decoration", 0, 2, 0)));
 
 	@Override
 	public String id() {
@@ -256,6 +257,13 @@ public final class HouseLayout implements LayoutBuilder {
 			}
 		}
 
+		// 細かい形（R47）：窓台・軒の下の飾り・柱の根元。空いているマスにだけ置く（ぶつかる時は飾りの方を取る）
+		if (p.detail >= 1) sills(g, p);
+		if (p.detail >= 2) {
+			eaveBrackets(g, p);
+			postBases(g, p);
+		}
+
 		// はり付ける壁の無い明かり・旗を取る（窓の前の松明など）
 		DecorSupport.prune(g);
 
@@ -282,6 +290,59 @@ public final class HouseLayout implements LayoutBuilder {
 		WallMix.apply(g, p.wallMix, p.materials, f + 1);
 		Weathering.apply(g, p.weathering, p.materials);
 		return new Layout(g, new Pos(dx, f + 1, z1 + 1), rooms, inside, p.materials, fixes);
+	}
+
+	/** 窓台：窓の下の外のマスに、壁の方を向いた逆さの階段。植木箱のある窓・ポーチの上には付けない。 */
+	private static void sills(RoleGrid g, HousePlan p) {
+		int x0 = p.x0(), z0 = p.z0(), x1 = p.x1();
+		int px0 = x0 + p.porchStart(), px1 = px0 + p.porchWidth() - 1;
+		for (Window w : p.windows) {
+			if (w.wall == Wall.FRONT && p.windowBoxes) continue;
+			int y = windowBottom(p, w) - 1;
+			for (int a = w.along; a <= w.end(); a++) {
+				switch (w.wall) {
+					case FRONT -> {
+						int x = x0 + a;
+						if (w.floor == 0 && p.porch > 0 && x >= px0 && x <= px1) continue;
+						setIfOpen(g, x, y, frontZ(p, w) + 1, Cell.of(DECOR_SILL, Dir.NORTH));
+					}
+					case BACK -> setIfOpen(g, x0 + a, y, z0 - 1, Cell.of(DECOR_SILL, Dir.SOUTH));
+					case LEFT -> setIfOpen(g, x0 - 1, y, z0 + a, Cell.of(DECOR_SILL, Dir.EAST));
+					case RIGHT -> setIfOpen(g, x1 + 1, y, z0 + a, Cell.of(DECOR_SILL, Dir.WEST));
+				}
+			}
+		}
+	}
+
+	/** 軒の下の飾り：軒の出が 1 以上の時、本体の四隅の外の天井の段（すぐ上が屋根）に、壁の方を向いた逆さの階段。 */
+	private static void eaveBrackets(RoleGrid g, HousePlan p) {
+		if (p.eavesOut() < 1) return;
+		int y = p.ceilingY(), x0 = p.x0(), x1 = p.x1(), z0 = p.z0(), zt = p.zTop();
+		int[][] spots = {
+				{x0 - 1, z0, 1, 0}, {x0, z0 - 1, 0, 1}, {x1 + 1, z0, -1, 0}, {x1, z0 - 1, 0, 1},
+				{x0 - 1, zt, 1, 0}, {x0, zt + 1, 0, -1}, {x1 + 1, zt, -1, 0}, {x1, zt + 1, 0, -1}};
+		for (int[] s : spots) {
+			if (!g.inBounds(s[0], y + 1, s[1]) || !isRoof(g.role(s[0], y + 1, s[1]))) continue;
+			setIfOpen(g, s[0], y, s[1], Cell.of(BRACKET, dirOf(s[2], s[3])));
+		}
+	}
+
+	private static Dir dirOf(int dx, int dz) {
+		for (Dir d : Dir.values()) if (d.dx() == dx && d.dz() == dz) return d;
+		throw new IllegalArgumentException(dx + "," + dz);
+	}
+
+	private static boolean isRoof(Object role) {
+		return role == ROOF || role == ROOF_EDGE || role == ROOF_TOP || role == ROOF_TRIM || role == ROOF_TRIM_EDGE || role == ROOF_TRIM_TOP;
+	}
+
+	/** 柱の根元：本体の四隅の柱の外の2面、地面の1つ上の段に、柱の方が高い階段。 */
+	private static void postBases(RoleGrid g, HousePlan p) {
+		int x0 = p.x0(), x1 = p.x1(), z0 = p.z0(), z1 = p.z1();
+		int[][] spots = {
+				{x0 - 1, z0, 1, 0}, {x0, z0 - 1, 0, 1}, {x1 + 1, z0, -1, 0}, {x1, z0 - 1, 0, 1},
+				{x0 - 1, z1, 1, 0}, {x0, z1 + 1, 0, -1}, {x1 + 1, z1, -1, 0}, {x1, z1 + 1, 0, -1}};
+		for (int[] s : spots) setIfOpen(g, s[0], 1, s[1], Cell.of(DECOR_POST_BASE, dirOf(s[2], s[3])));
 	}
 
 	/** 窓の下の段（階の高さに収める）。 */

@@ -171,15 +171,16 @@
 ### R47 細かい形（design.md 2.15）
 
 - [x] Q29 を決める：1つの遺伝子 `detail`（2026-12-05）
-- [ ] 役割 `DECOR_SILL`・`DECOR_POST_BASE` と、`HouseLayout` の窓台・軒の下・柱の根元。`PaletteResolver` の向き
-- [ ] `kind/cottage.json` に `detail` を足す
-- [ ] テスト T44
+- [x] 役割 `DECOR_SILL`・`DECOR_POST_BASE` と、`HouseLayout` の窓台・軒の下・柱の根元。`PaletteResolver` の向き（2026-12-05）
+- [x] `kind/cottage.json` に `detail` を足す（2026-12-05）
+- [x] テスト T44（`DetailTest`、T4。2026-12-05）
+- [ ] 机で窓台・軒の下・柱の根元の見え方を見る
 
 ### R48 大きめの家（design.md 2.15）
 
 - [x] Q28 を決める：11×11（2026-12-05）
-- [ ] `kind/cottage.json` の `default_site` と、`width`・`depth` の重み
-- [ ] テスト T45（T39 を直す）
+- [x] `kind/cottage.json` の `default_site` と、`width`・`depth` の重み（2026-12-05）
+- [x] テスト T45（T39 を直す。`DeskStateTest`・`BundledDataTest`。2026-12-05）
 
 ### R35 案の説明（design.md 2.12）
 

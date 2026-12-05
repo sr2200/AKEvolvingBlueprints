@@ -139,4 +139,22 @@ class BundledDataTest {
 		assertEquals(2, width.weight(7));
 		assertEquals(3, width.weight(13));
 	}
+
+	/** T46・T49：同梱の種類の並びと、飾りの新しい項目（段階11、design.md 2.16・7.4）。 */
+	@Test
+	void stage11BundledData() {
+		Definitions defs = TestDefinitions.bundled().definitions();
+		assertEquals("cottage", defs.kinds().getFirst().id().getPath(), "机の最初の種類は小屋");
+		for (DecorationDef d : defs.decorations().values()) {
+			for (DecorationDef.Slot slot : DecorationDef.Slot.values()) assertTrue(d.blocks().containsKey(slot), d.id() + " " + slot.key());
+			assertTrue(d.blocks().get(DecorationDef.Slot.AWNING).size() >= 2, d.id() + ": しまは2色");
+		}
+		// 木の材料はフェンスとフェンスゲート、塀のある石は塀
+		for (com.akf.blueprints.data.MaterialDef m : defs.materials().values()) {
+			if (m.get(com.akf.blueprints.data.MaterialDef.Shape.DOOR).isPresent() && m.id().getPath().indexOf("copper") < 0) {
+				assertTrue(m.get(com.akf.blueprints.data.MaterialDef.Shape.FENCE).isPresent(), m.id() + " fence");
+				assertTrue(m.get(com.akf.blueprints.data.MaterialDef.Shape.FENCE_GATE).isPresent(), m.id() + " fence_gate");
+			}
+		}
+	}
 }

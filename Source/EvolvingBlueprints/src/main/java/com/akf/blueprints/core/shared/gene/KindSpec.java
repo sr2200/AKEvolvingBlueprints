@@ -26,6 +26,20 @@ public final class KindSpec {
 			if (!gs.contains(g.group())) gs.add(g.group());
 		}
 		this.groups = Collections.unmodifiableList(gs);
+		for (GeneSpec g : this.genes) {
+			if (g.activeIf() != null && !byName.containsKey(g.activeIf().gene())) {
+				throw new IllegalArgumentException("gene " + g.name() + ": active_if refers to unknown gene " + g.activeIf().gene());
+			}
+		}
+	}
+
+	/** 遺伝子 {@code g} を、この遺伝子の値で使うか（使う条件 {@link GeneSpec#activeIf()} に合うか）。条件の無い遺伝子はいつも使う。 */
+	public boolean active(GeneSpec g, Genome genome) {
+		GeneSpec.ActiveIf c = g.activeIf();
+		if (c == null) return true;
+		GeneSpec ref = byName.get(c.gene());
+		int v = genome.get(c.gene(), ref == null ? 0 : ref.defaultValue());
+		return v >= c.min();
 	}
 
 	public String id() {

@@ -194,21 +194,26 @@
 
 ## 段階11：種類を増やす・付ける物（R49〜R52、design.md 2.16）
 
-2026-12-05 に設計を書いた（ideas.md の I1・I2・I5。噴水・水車小屋も足した）。実装はこれから。出す版は【案】0.3.0（Q30）。段階10 のゲームの中での確かめが済んでから始める【案】。
+2026-12-05 に設計を書いた（ideas.md の I1・I2・I5。噴水・水車小屋も足した）。同日に 11a（土台）を作った。出す版は【案】0.3.0（Q30）。段階10 のゲームの中での確かめが済んでから始める【案】。
 
 順：11a（どの種類にも要る土台）→ 11b（小さな種類）→ 11c（大きな種類）→ 11d（付ける物）→ 11e（仕上げ）。小さな種類を先にするのは、付ける物（11d）がそれを使うため。種類の中では、使い回す所が多いものを先にする。ブランチは種類のまとまりごとに分け、PR にする【案】（`feature/stage11a-kinds` など）。
 
 ### 11a 土台（design.md 2.16「どの種類にも効く決まり」・7.1・7.3・7.4）
 
-- [ ] 種類のデータに `order`・`category`・`min_site` を足す（読み込み・`KindDef`）。机の最初の種類・一覧・コマンドの候補を `order` の順にする
-- [ ] `Site.MIN_SIDE`・`MIN_HEIGHT` を 1・3 にし、机の「−」と設計図の組み立てを種類の `min_site` で収める
-- [ ] 役割を足す：`FENCE`・`FENCE_GATE`・`WATER`・`WHEEL`・`CHAIN`・`DECOR_LAMP`・`DECOR_LAMP_HANGING`・`DECOR_BEACON`・`HAY`・`SAIL`・`AWNING`・`DECOR_GOODS`（`materialGene()` も）
-- [ ] 材料の一式に `fence`・`fence_gate`、飾りに `lamp`・`chain`・`beacon`・`hay`・`sail`・`awning`・`goods` を足し、`PaletteResolver` で置き換える。同梱のデータに書く（鎖の ID を 26.3 で確かめる）
-- [ ] 確かめ `Contained`（`core/shared/fix/check`）。水の数え方（水源だけ合う）・要る材料（水バケツ）。Q32 を決める
-- [ ] 机の絵・半透明の表示で水を描く（液体の描き方を確かめ、だめなら薄い青の色付きガラス）
-- [ ] 遺伝子の「使う条件」`active_if`（`GeneSpec`・読み込み・`Mutation`・`Similarity`・`GenomeDiff`）
-- [ ] 机の画面：種類の一覧（3列）、止めるのボタンをその種類のまとまりだけにする。Q31 を決める
-- [ ] テスト T46・T48・T49（土台の分）
+2026-12-05 に作った（ブランチ `feature/stage11a-kinds`）。
+
+- [x] 種類のデータに `order`・`category`・`min_site` を足す（読み込み・`KindDef`）。机の最初の種類・一覧・コマンドの候補を `order` の順にする（`Definitions.kinds()` が `order` の順を返す。2026-12-05）
+- [x] `Site.MIN_SIDE`・`MIN_HEIGHT` を 1・3 にし、机の「−」と設計図の組み立てを種類の `min_site` で収める（`Site.DEFAULT_MIN`・`Site.clamp`。2026-12-05）
+- [x] 役割を足す：`FENCE`・`FENCE_GATE`・`WATER`・`WHEEL`・`CHAIN`・`DECOR_LAMP`・`DECOR_LAMP_HANGING`・`DECOR_BEACON`・`HAY`・`SAIL`・`AWNING`・`DECOR_GOODS`（`materialGene()` も。2026-12-05）
+- [x] 材料の一式に `fence`・`fence_gate`、飾りに `lamp`・`chain`・`beacon`・`hay`・`sail`・`awning`・`goods` を足し、`PaletteResolver` で置き換える。同梱のデータに書く（鎖は `minecraft:iron_chain`。2026-12-05）
+- [x] 確かめ `Contained`（`core/shared/fix/check`）。水の数え方（水源だけ合う）・要る材料（水バケツ。一度に建てる時は空のバケツを返す）（2026-12-05）
+- [x] Q32 を決める：案のとおり（2026-12-05）
+- [x] 机の絵・半透明の表示で水を描く：薄い青の色付きガラスにした（液体の描き方は試していない。2026-12-05）
+- [x] 遺伝子の「使う条件」`active_if`（`GeneSpec`・`KindSpec.active`・読み込み・`Mutation`・`Similarity`・`GenomeDiff`。2026-12-05）
+- [x] 机の画面：種類の一覧（3列）。止めるのボタンは前から種類のまとまりだけ出していたので、数の上を 8 にした（2026-12-05）
+- [x] Q31 を決める：案のとおり（2026-12-05）
+- [ ] GUI の大きさが最小の時に、種類の一覧と止めるのボタンが入るか、ゲームの中で見る
+- [x] テスト T46・T48・T49（土台の分。`DefinitionsTest`・`ChecksTest`・`PaletteResolverTest`・`MutationTest`・`GenomeDiffTest`・`ProgressTest`・`BundledDataTest`・`DeskStateTest`。2026-12-05）。T46 の `attachments` は 11d で足す
 
 ### 11b 小さな種類（R49）
 

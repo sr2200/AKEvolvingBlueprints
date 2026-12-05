@@ -58,7 +58,32 @@ public enum BuildingRole implements Role {
 	WALL_AGED(true, false, true, false),
 	WALL_MIX_AGED(true, false, true, false),
 	FOUNDATION_AGED(true, false, true, false),
-	ACCENT_AGED(true, false, true, false);
+	ACCENT_AGED(true, false, true, false),
+	// ---- 段階11 で足した役割（design.md 2.16。後ろに足すだけにする） ----
+	/** 手すり・欄干・細い柱（材料 {@code frame} の {@code fence}。木はフェンス、石は塀）。跳んで越えられないので「立てない」。 */
+	FENCE(true, false, false, false),
+	/** 戸（材料 {@code frame} の {@code fence_gate}）。向きは通る向き。 */
+	FENCE_GATE(true, true, false, false),
+	/** 水（水源）。歩ける確かめでは通れない。浮きの確かめでは、ブロックの無いマス。 */
+	WATER(false, false, false, false),
+	/** 水車のふち（材料 {@code trim_mat} の {@code block}）。 */
+	WHEEL(true, false, true, false),
+	/** 鎖（飾り {@code chain}）。 */
+	CHAIN(true, true, false, false),
+	/** 置く明かり（飾り {@code lamp}、{@code hanging=false}）。 */
+	DECOR_LAMP(true, true, false, false),
+	/** 吊るす明かり（飾り {@code lamp}、{@code hanging=true}）。 */
+	DECOR_LAMP_HANGING(true, true, false, false),
+	/** 灯台の灯（飾り {@code beacon}。光る全部のブロック）。 */
+	DECOR_BEACON(true, false, true, false),
+	/** 干し草（飾り {@code hay}）。 */
+	HAY(true, false, true, false),
+	/** 風車の布の羽（飾り {@code sail}）。 */
+	SAIL(true, false, true, false),
+	/** 屋台の日よけ（飾り {@code awning}）。マスの向きは候補の番号（2色のしま）。 */
+	AWNING(true, false, true, false),
+	/** 屋台の品物（飾り {@code goods}）。マスの向きは候補の番号。 */
+	DECOR_GOODS(true, false, true, false);
 
 	/** 古びる前の役割（古びた役割でなければ、この役割）。 */
 	public BuildingRole fresh() {
@@ -124,9 +149,9 @@ public enum BuildingRole implements Role {
 			case FLOOR, STAIR -> "floor";
 			case WALL, WALL_AGED -> "wall";
 			case WALL_MIX, WALL_MIX_AGED -> "wall_mix_mat";
-			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER -> "frame";
+			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER, FENCE, FENCE_GATE -> "frame";
 			case ROOF, ROOF_EDGE, ROOF_TOP -> "roof_mat";
-			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL -> "trim_mat";
+			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL, WHEEL -> "trim_mat";
 			case WINDOW -> "glass";
 			case ACCENT, ACCENT_AGED -> "accent";
 			default -> null;

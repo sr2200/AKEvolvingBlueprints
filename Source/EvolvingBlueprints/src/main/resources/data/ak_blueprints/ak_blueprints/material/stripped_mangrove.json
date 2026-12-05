@@ -1,4 +1,6 @@
 {
 	"block": "minecraft:stripped_mangrove_wood",
-	"pillar": "minecraft:stripped_mangrove_log"
+	"pillar": "minecraft:stripped_mangrove_log",
+	"fence": "minecraft:mangrove_fence",
+	"fence_gate": "minecraft:mangrove_fence_gate"
 }

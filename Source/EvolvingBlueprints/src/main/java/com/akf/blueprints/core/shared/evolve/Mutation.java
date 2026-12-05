@@ -61,9 +61,14 @@ public final class Mutation {
 		this.nearMaxStep = nearMaxStep;
 	}
 
-	/** 変えられる遺伝子（止めたまとまりでなく、範囲に 2つ以上の値がある）。 */
+	/** 変えられる遺伝子（止めたまとまりでなく、範囲に 2つ以上の値がある）。使う条件は見ない。 */
 	public static List<GeneSpec> selectable(KindSpec kind, Set<String> locked) {
 		return kind.genes().stream().filter(g -> !locked.contains(g.group()) && g.max() > g.min()).toList();
+	}
+
+	/** 変えられる遺伝子のうち、{@code genome} で使うもの（使う条件 {@link GeneSpec#activeIf()} に合わない遺伝子は選ばない）。 */
+	public static List<GeneSpec> selectable(KindSpec kind, Set<String> locked, Genome genome) {
+		return selectable(kind, locked).stream().filter(g -> kind.active(g, genome)).toList();
 	}
 
 	/** 変える遺伝子の数。 */
@@ -77,7 +82,7 @@ public final class Mutation {
 
 	/** 変えた遺伝子。変えられる遺伝子が無ければ、元のまま返す。 */
 	public Genome mutate(KindSpec kind, Genome genome, Strength strength, Set<String> locked, RandomGenerator random) {
-		List<GeneSpec> pool = new ArrayList<>(selectable(kind, locked));
+		List<GeneSpec> pool = new ArrayList<>(selectable(kind, locked, genome));
 		int n = count(strength, pool.size(), random);
 		Genome out = genome;
 		for (int i = 0; i < n; i++) {

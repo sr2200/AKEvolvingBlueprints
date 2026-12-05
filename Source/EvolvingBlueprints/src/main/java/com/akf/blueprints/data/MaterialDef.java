@@ -19,7 +19,9 @@ import net.minecraft.world.level.block.Block;
 public record MaterialDef(Identifier id, Map<Shape, Block> blocks, List<MaterialDef> weathered) {
 	/** 材料の形。JSON の項目名は小文字。 */
 	public enum Shape {
-		BLOCK, STAIRS, SLAB, PILLAR, PANE, DOOR, TRAPDOOR;
+		BLOCK, STAIRS, SLAB, PILLAR, PANE, DOOR, TRAPDOOR,
+		/** 段階11 で足した（design.md 7.3）。 */
+		FENCE, FENCE_GATE;
 
 		public String key() {
 			return name().toLowerCase(Locale.ROOT);

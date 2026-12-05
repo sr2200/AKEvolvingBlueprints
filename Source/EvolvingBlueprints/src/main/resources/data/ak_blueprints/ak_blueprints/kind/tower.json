@@ -1,5 +1,7 @@
 {
 	"layout": "tower",
+	"order": 10,
+	"category": "main",
 	"genes": {
 		"plan": {
 			"group": "shape",

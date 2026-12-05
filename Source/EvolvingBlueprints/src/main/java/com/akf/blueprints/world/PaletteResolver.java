@@ -31,9 +31,14 @@ import net.minecraft.world.level.block.state.properties.StairsShape;
  * 向きはマスの向きをそのまま使い、まわりは見ない（同じマスならいつも同じ状態、R12）。
  */
 public final class PaletteResolver {
+	/** 水のマスに要るアイテム。 */
+	public static final String WATER_BUCKET = "minecraft:water_bucket";
 	private final Map<String, MaterialDef> materials = new HashMap<>();
 	private final MaterialDef wall;
 	private final Map<Slot, Block> decorations = new EnumMap<>(Slot.class);
+	private final DecorationDef decoration;
+	/** 飾りの選び方の和（しま・品物は、これにマスの番号を足して選ぶ）。 */
+	private final int decorationPick;
 
 	/**
 	 * @param palette 材料の組
@@ -48,7 +53,8 @@ public final class PaletteResolver {
 			if (!BuildingPlan.MATERIAL_FALLBACK.containsKey(role)) sum += index;
 		}
 		this.wall = materials.get("wall");
-		DecorationDef decoration = palette.decoration();
+		this.decoration = palette.decoration();
+		this.decorationPick = sum;
 		for (Slot slot : Slot.values()) decorations.put(slot, decoration.pick(slot, sum));
 	}
 
@@ -89,6 +95,21 @@ public final class PaletteResolver {
 			case WALL_MIX_AGED -> aged("wall_mix_mat", cell.facing());
 			case FOUNDATION_AGED -> aged("base_mat", cell.facing());
 			case ACCENT_AGED -> aged("accent", cell.facing());
+			// 段階11（design.md 2.16）
+			case FENCE -> fenceLike(Shape.FENCE, Blocks.OAK_FENCE).defaultBlockState();
+			case FENCE_GATE -> facing(fenceLike(Shape.FENCE_GATE, Blocks.OAK_FENCE_GATE), facing);
+			case WATER -> Blocks.WATER.defaultBlockState();
+			case WHEEL -> block("trim_mat", Shape.BLOCK);
+			case CHAIN -> decorations.get(Slot.CHAIN).defaultBlockState();
+			case DECOR_LAMP -> decorations.get(Slot.LAMP).defaultBlockState().trySetValue(BlockStateProperties.HANGING, false);
+			case DECOR_LAMP_HANGING -> decorations.get(Slot.LAMP).defaultBlockState().trySetValue(BlockStateProperties.HANGING, true);
+			case DECOR_BEACON -> decorations.get(Slot.BEACON).defaultBlockState();
+			case HAY -> decorations.get(Slot.HAY).defaultBlockState();
+			case SAIL -> decorations.get(Slot.SAIL).defaultBlockState();
+			// しま・品物：マスの向きの番号で候補を選ぶ
+			case AWNING -> decoration.pick(Slot.AWNING, decorationPick + cell.facing().ordinal()).defaultBlockState();
+			case DECOR_GOODS -> facing(decoration.pick(Slot.GOODS, decorationPick + cell.facing().ordinal()), Direction.SOUTH)
+					.trySetValue(BlockStateProperties.FACING, Direction.UP);
 		};
 	}
 
@@ -98,9 +119,10 @@ public final class PaletteResolver {
 		return s == null ? null : BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();
 	}
 
-	/** マスに要るアイテムの ID（要る材料の数え方用）。扉の上の半分・空気・残す所は null。 */
+	/** マスに要るアイテムの ID（要る材料の数え方用）。扉の上の半分・空気・残す所は null。水は水バケツ（design.md 2.16）。 */
 	public String itemId(Cell cell) {
 		if (cell.role() == BuildingRole.DOOR_UPPER) return null;
+		if (cell.role() == BuildingRole.WATER) return WATER_BUCKET;
 		BlockState s = state(cell);
 		if (s == null || s.isAir()) return null;
 		Item item = s.getBlock().asItem();
@@ -153,6 +175,11 @@ public final class PaletteResolver {
 
 	/** 扉・トラップドア：柱と梁の材料 → 壁の材料 → 決まったブロック。 */
 	private Block withFallback(Shape shape, Block fallback) {
+		return materials.get("frame").get(shape).or(() -> wall.get(shape)).orElse(fallback);
+	}
+
+	/** フェンス・塀・フェンスゲート：柱と梁の材料 → 壁の材料 → 決まったブロック。 */
+	private Block fenceLike(Shape shape, Block fallback) {
 		return materials.get("frame").get(shape).or(() -> wall.get(shape)).orElse(fallback);
 	}
 

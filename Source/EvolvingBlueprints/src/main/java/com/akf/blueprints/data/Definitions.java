@@ -44,6 +44,8 @@ public final class Definitions {
 	private static volatile Definitions current = EMPTY;
 
 	private final Map<Identifier, KindDef> kinds;
+	/** {@code order} の順（同じなら ID の順）の種類。 */
+	private final List<KindDef> orderedKinds;
 	private final Map<Identifier, PaletteDef> palettes;
 	private final Map<Identifier, MaterialDef> materials;
 	private final Map<Identifier, DecorationDef> decorations;
@@ -51,6 +53,7 @@ public final class Definitions {
 	private Definitions(Map<Identifier, KindDef> kinds, Map<Identifier, PaletteDef> palettes, Map<Identifier, MaterialDef> materials,
 			Map<Identifier, DecorationDef> decorations) {
 		this.kinds = Collections.unmodifiableMap(new TreeMap<>(kinds));
+		this.orderedKinds = this.kinds.values().stream().sorted(Comparator.comparingInt(KindDef::order).thenComparing(KindDef::id)).toList();
 		this.palettes = Collections.unmodifiableMap(new TreeMap<>(palettes));
 		this.materials = Collections.unmodifiableMap(new TreeMap<>(materials));
 		this.decorations = Collections.unmodifiableMap(new TreeMap<>(decorations));
@@ -64,9 +67,9 @@ public final class Definitions {
 		current = definitions;
 	}
 
-	/** ID の順の種類。 */
-	public Collection<KindDef> kinds() {
-		return kinds.values();
+	/** {@code order} の順（同じなら ID の順）の種類（段階11。机の最初の種類・一覧・コマンドの候補）。 */
+	public List<KindDef> kinds() {
+		return orderedKinds;
 	}
 
 	public Optional<KindDef> kind(Identifier id) {
@@ -119,9 +122,16 @@ public final class Definitions {
 				Codec.INT.fieldOf("height").forGetter(SiteJson::height)
 		).apply(i, SiteJson::new));
 
-		Site toSite(int maxW, int maxD, int maxH) {
-			return new Site(Math.max(Site.MIN_SIDE, Math.min(maxW, width)), Math.max(Site.MIN_SIDE, Math.min(maxD, depth)),
-					Math.max(Site.MIN_HEIGHT, Math.min(maxH, height)));
+		Site toSite(Site min, Site max) {
+			return Site.clamp(width, depth, height, min, max);
+		}
+
+		/** そのままの敷地（Mod 全体の最小より小さければ例外）。 */
+		Site exact() {
+			if (width < Site.MIN_SIDE || depth < Site.MIN_SIDE || height < Site.MIN_HEIGHT) {
+				throw new IllegalArgumentException("min_site smaller than " + Site.MIN_SIDE + "x" + Site.MIN_SIDE + "x" + Site.MIN_HEIGHT);
+			}
+			return new Site(width, depth, height);
 		}
 	}
 
@@ -146,8 +156,16 @@ public final class Definitions {
 		}
 	}
 
+	/** 遺伝子の {@code active_if}（段階11）。 */
+	private record ActiveIfJson(String gene, int min) {
+		static final Codec<ActiveIfJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.STRING.fieldOf("gene").forGetter(ActiveIfJson::gene),
+				Codec.INT.fieldOf("min").forGetter(ActiveIfJson::min)
+		).apply(i, ActiveIfJson::new));
+	}
+
 	private record GeneJson(String group, Optional<Integer> min, Optional<Integer> max, Optional<Integer> defaultValue, boolean swap,
-			Optional<FitJson> fitSite, List<Integer> weights) {
+			Optional<FitJson> fitSite, List<Integer> weights, Optional<ActiveIfJson> activeIf) {
 		static final Codec<GeneJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("group").forGetter(GeneJson::group),
 				Codec.INT.optionalFieldOf("min").forGetter(GeneJson::min),
@@ -155,22 +173,28 @@ public final class Definitions {
 				Codec.INT.optionalFieldOf("default").forGetter(GeneJson::defaultValue),
 				Codec.BOOL.optionalFieldOf("swap", false).forGetter(GeneJson::swap),
 				FitJson.CODEC.optionalFieldOf("fit_site").forGetter(GeneJson::fitSite),
-				Codec.INT.listOf().optionalFieldOf("weights", List.of()).forGetter(GeneJson::weights)
+				Codec.INT.listOf().optionalFieldOf("weights", List.of()).forGetter(GeneJson::weights),
+				ActiveIfJson.CODEC.optionalFieldOf("active_if").forGetter(GeneJson::activeIf)
 		).apply(i, GeneJson::new));
 
 		GeneSpec toSpec(String name) {
-			if (group.equals(MaterialGenes.GROUP)) return new GeneSpec(name, group, 0, 0, 0, swap); // 範囲は材料の組で決まる
+			// 使う条件（段階11）：知らない遺伝子を指したら、KindSpec が断る（その種類は読まない）
+			GeneSpec.ActiveIf cond = activeIf.map(a -> new GeneSpec.ActiveIf(a.gene(), a.min())).orElse(null);
+			if (group.equals(MaterialGenes.GROUP)) return new GeneSpec(name, group, 0, 0, 0, swap, List.of(), cond); // 範囲は材料の組で決まる
 			if (min.isEmpty() || max.isEmpty()) throw new IllegalArgumentException("gene " + name + " needs min and max");
 			// 出やすさ（R45）：負の数・全部 0 は GeneSpec が断る（その種類は読まない）
-			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap, weights);
+			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap, weights, cond);
 		}
 	}
 
-	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite) {
+	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite, Optional<SiteJson> minSite, int order, String category) {
 		static final Codec<KindJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("layout").forGetter(KindJson::layout),
 				SiteJson.CODEC.fieldOf("default_site").forGetter(KindJson::defaultSite),
-				SiteJson.CODEC.fieldOf("max_site").forGetter(KindJson::maxSite)
+				SiteJson.CODEC.fieldOf("max_site").forGetter(KindJson::maxSite),
+				SiteJson.CODEC.optionalFieldOf("min_site").forGetter(KindJson::minSite),
+				Codec.INT.optionalFieldOf("order", KindDef.DEFAULT_ORDER).forGetter(KindJson::order),
+				Codec.STRING.optionalFieldOf("category", KindDef.Category.MAIN.key()).forGetter(KindJson::category)
 		).apply(i, KindJson::new));
 	}
 
@@ -302,10 +326,18 @@ public final class Definitions {
 			try {
 				Map<String, SiteFit> fits = new LinkedHashMap<>();
 				KindSpec spec = new KindSpec(id.toString(), genes(json, fits));
+				KindDef.Category category = KindDef.Category.byKey(k.category())
+						.orElseThrow(() -> new IllegalArgumentException("unknown category " + k.category()));
 				// Mod 全体の最大（Site.MAX_*）より大きい max_site は、そこまでにする
-				Site max = k.maxSite().toSite(Site.MAX_SIDE, Site.MAX_SIDE, Site.MAX_HEIGHT);
-				Site def = k.defaultSite().toSite(max.width(), max.depth(), max.height());
-				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits));
+				Site max = k.maxSite().toSite(new Site(Site.MIN_SIDE, Site.MIN_SIDE, Site.MIN_HEIGHT), new Site(Site.MAX_SIDE, Site.MAX_SIDE, Site.MAX_HEIGHT));
+				// min_site（段階11）：Mod 全体の最小より小さい・max_site より大きい値は読まない
+				Site min = k.minSite().map(SiteJson::exact).orElse(Site.DEFAULT_MIN);
+				if (k.minSite().isEmpty()) min = Site.clamp(min.width(), min.depth(), min.height(), new Site(Site.MIN_SIDE, Site.MIN_SIDE, Site.MIN_HEIGHT), max);
+				if (min.width() > max.width() || min.depth() > max.depth() || min.height() > max.height()) {
+					throw new IllegalArgumentException("min_site larger than max_site");
+				}
+				Site def = k.defaultSite().toSite(min, max);
+				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category));
 			} catch (IllegalArgumentException | IllegalStateException e) {
 				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
 			}

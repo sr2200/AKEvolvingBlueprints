@@ -28,8 +28,8 @@ class LayoutChecksTest {
 
 	static Site randomSite(SplittableRandom r) {
 		// 8回に1回は、同梱の種類の max_site（31×31×64）までの大きい敷地（T39）
-		if (r.nextInt(8) == 0) return new Site(r.nextInt(Site.MIN_SIDE, 32), r.nextInt(Site.MIN_SIDE, 32), r.nextInt(Site.MIN_HEIGHT, 65));
-		return new Site(r.nextInt(Site.MIN_SIDE, 16), r.nextInt(Site.MIN_SIDE, 16), r.nextInt(Site.MIN_HEIGHT, 31));
+		if (r.nextInt(8) == 0) return new Site(r.nextInt(Site.DEFAULT_MIN.width(), 32), r.nextInt(Site.DEFAULT_MIN.depth(), 32), r.nextInt(Site.DEFAULT_MIN.height(), 65));
+		return new Site(r.nextInt(Site.DEFAULT_MIN.width(), 16), r.nextInt(Site.DEFAULT_MIN.depth(), 16), r.nextInt(Site.DEFAULT_MIN.height(), 31));
 	}
 
 	static void checkMany(LayoutBuilder builder, long seed) {

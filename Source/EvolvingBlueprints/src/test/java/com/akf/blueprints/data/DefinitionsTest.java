@@ -98,7 +98,7 @@ class DefinitionsTest {
 	@Test
 	void decorationsDropUnknownBlocksAndFallBack() {
 		Definitions.Loaded r = build(Map.of(), Map.of(), Map.of(), TestDefinitions.one("d", """
-				{"planter": ["minecraft:no_such_leaves", "minecraft:birch_leaves"], "light": ["minecraft:no_such_torch"], "lamp": []}"""));
+				{"planter": ["minecraft:no_such_leaves", "minecraft:birch_leaves"], "light": ["minecraft:no_such_torch"], "rocket": []}"""));
 		DecorationDef d = r.definitions().decorations().get(id("d"));
 		assertEquals(Blocks.BIRCH_LEAVES, d.pick(Slot.PLANTER, 7));
 		assertEquals(Slot.LIGHT.fallback(), d.pick(Slot.LIGHT, 0), "an empty list falls back");
@@ -166,5 +166,84 @@ class DefinitionsTest {
 		assertTrue(r.definitions().kind(id("all_zero")).isEmpty());
 		assertTrue(r.definitions().kind(id("negative")).isEmpty());
 		assertEquals(2, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
+	void kindsReadOrderCategoryAndMinSite() {
+		// T46：order・category・min_site を読む。おかしな値の種類は読まない（段階11、design.md 7.1）
+		String site = "\"default_site\": {\"width\": 2, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";
+		String genes = "\"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 9}}";
+		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
+		k.putAll(TestDefinitions.one("a_last", "{\"layout\": \"cottage\", " + genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("b_small", "{\"layout\": \"cottage\", \"order\": 100, \"category\": \"small\", "
+				+ "\"min_site\": {\"width\": 1, \"depth\": 1, \"height\": 3}, " + genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("c_first", "{\"layout\": \"tower\", \"order\": 0, " + genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("d_same", "{\"layout\": \"tower\", \"order\": 100, \"category\": \"large\", " + genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("bad_category", "{\"layout\": \"tower\", \"category\": \"huge\", " + genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("too_small", "{\"layout\": \"tower\", \"min_site\": {\"width\": 0, \"depth\": 1, \"height\": 3}, "
+				+ genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("min_over_max", "{\"layout\": \"tower\", \"min_site\": {\"width\": 20, \"depth\": 5, \"height\": 8}, "
+				+ genes + ", " + site + "}"));
+		Definitions.Loaded r = build(k, Map.of(), Map.of(), Map.of());
+		Definitions d = r.definitions();
+		assertEquals(List.of("c_first", "b_small", "d_same", "a_last"), d.kinds().stream().map(x -> x.id().getPath()).toList(),
+				"order の順、同じなら ID の順。省くと 1000");
+		KindDef last = d.kind(id("a_last")).orElseThrow();
+		assertEquals(KindDef.DEFAULT_ORDER, last.order());
+		assertEquals(KindDef.Category.MAIN, last.category());
+		assertEquals(com.akf.blueprints.core.layout.Site.DEFAULT_MIN, last.minSite(), "min_site を省くと 5×5×8");
+		assertEquals(5, last.defaultSite().width(), "既定の敷地は最小より小さくしない");
+		KindDef small = d.kind(id("b_small")).orElseThrow();
+		assertEquals(KindDef.Category.SMALL, small.category());
+		assertEquals(new com.akf.blueprints.core.layout.Site(1, 1, 3), small.minSite());
+		assertEquals(2, small.defaultSite().width());
+		assertEquals(new com.akf.blueprints.core.layout.Site(1, 1, 3), small.clampSite(0, 0, 0), "組み立ての敷地は min_site に収める");
+		assertEquals(new com.akf.blueprints.core.layout.Site(5, 5, 8), last.clampSite(1, 1, 1));
+		assertEquals(KindDef.Category.LARGE, d.kind(id("d_same")).orElseThrow().category());
+		assertTrue(d.kind(id("bad_category")).isEmpty());
+		assertTrue(d.kind(id("too_small")).isEmpty());
+		assertTrue(d.kind(id("min_over_max")).isEmpty());
+		assertEquals(3, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
+	void kindsReadActiveIf() {
+		// T46：active_if を読む。知らない遺伝子を指したら、その種類を読まない
+		String site = "\"default_site\": {\"width\": 9, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";
+		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
+		k.putAll(TestDefinitions.one("ok", "{\"layout\": \"cottage\", \"genes\": {"
+				+ "\"attach_kind\": {\"group\": \"attachment\", \"min\": 0, \"max\": 2},"
+				+ "\"attach_size\": {\"group\": \"attachment\", \"min\": 0, \"max\": 2, \"active_if\": {\"gene\": \"attach_kind\", \"min\": 1}}}, "
+				+ site + "}"));
+		k.putAll(TestDefinitions.one("unknown_ref", "{\"layout\": \"cottage\", \"genes\": {"
+				+ "\"attach_size\": {\"group\": \"attachment\", \"min\": 0, \"max\": 2, \"active_if\": {\"gene\": \"nothing\", \"min\": 1}}}, "
+				+ site + "}"));
+		Definitions.Loaded r = build(k, Map.of(), Map.of(), Map.of());
+		var spec = r.definitions().kind(id("ok")).orElseThrow().spec();
+		var size = spec.gene("attach_size").orElseThrow();
+		assertEquals(new com.akf.blueprints.core.shared.gene.GeneSpec.ActiveIf("attach_kind", 1), size.activeIf());
+		assertFalse(spec.active(size, spec.defaults()), "attach_kind が既定の 0 なら使わない");
+		assertTrue(spec.active(size, spec.defaults().with("attach_kind", 2)));
+		assertTrue(spec.active(spec.gene("attach_kind").orElseThrow(), spec.defaults()), "条件の無い遺伝子はいつも使う");
+		assertTrue(r.definitions().kind(id("unknown_ref")).isEmpty());
+		assertEquals(1, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
+	void newMaterialShapesAndDecorationSlots() {
+		// T49：材料の一式の fence・fence_gate と、飾りの新しい項目を読む。省いた項目は決まったブロック
+		Definitions.Loaded r = build(Map.of(), Map.of(), TestDefinitions.one("oak", """
+				{"block": "minecraft:oak_planks", "fence": "minecraft:oak_fence", "fence_gate": "minecraft:oak_fence_gate"}"""),
+				TestDefinitions.one("d", """
+				{"lamp": ["minecraft:soul_lantern"], "awning": ["minecraft:blue_wool", "minecraft:white_wool"]}"""));
+		MaterialDef oak = r.definitions().materials().get(id("oak"));
+		assertEquals(Blocks.OAK_FENCE, oak.getOrBlock(Shape.FENCE));
+		assertEquals(Blocks.OAK_FENCE_GATE, oak.getOrBlock(Shape.FENCE_GATE));
+		DecorationDef d = r.definitions().decorations().get(id("d"));
+		assertEquals(Blocks.SOUL_LANTERN, d.pick(Slot.LAMP, 5));
+		assertNotEquals(d.pick(Slot.AWNING, 0), d.pick(Slot.AWNING, 1), "しまは2色");
+		assertEquals(Blocks.IRON_CHAIN, d.pick(Slot.CHAIN, 0), "省くと鎖");
+		assertNotEquals(DecorationDef.NONE.pick(Slot.AWNING, 0), DecorationDef.NONE.pick(Slot.AWNING, 1), "飾りが無くても、しまは2色");
+		assertEquals(List.of(), r.warnings());
 	}
 }

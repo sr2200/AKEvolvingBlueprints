@@ -1,4 +1,6 @@
 {
 	"block": "minecraft:stripped_acacia_wood",
-	"pillar": "minecraft:stripped_acacia_log"
+	"pillar": "minecraft:stripped_acacia_log",
+	"fence": "minecraft:acacia_fence",
+	"fence_gate": "minecraft:acacia_fence_gate"
 }

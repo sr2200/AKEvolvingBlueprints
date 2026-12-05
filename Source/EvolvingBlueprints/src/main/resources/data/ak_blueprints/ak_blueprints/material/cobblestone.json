@@ -2,5 +2,6 @@
 	"block": "minecraft:cobblestone",
 	"stairs": "minecraft:cobblestone_stairs",
 	"slab": "minecraft:cobblestone_slab",
+	"fence": "minecraft:cobblestone_wall",
 	"weathered": ["ak_blueprints:mossy_cobblestone"]
 }

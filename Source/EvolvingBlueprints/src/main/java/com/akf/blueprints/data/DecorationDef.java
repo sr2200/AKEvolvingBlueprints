@@ -20,7 +20,9 @@ import net.minecraft.world.level.block.Blocks;
 public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 	/** 飾りの役割。JSON の項目名は小文字。 */
 	public enum Slot {
-		PLANTER, WINDOW_BOX, LIGHT, BANNER, CHIMNEY, LADDER;
+		PLANTER, WINDOW_BOX, LIGHT, BANNER, CHIMNEY, LADDER,
+		/** 段階11 で足した（design.md 7.4）。 */
+		LAMP, CHAIN, BEACON, HAY, SAIL, AWNING, GOODS;
 
 		public String key() {
 			return name().toLowerCase(Locale.ROOT);
@@ -31,8 +33,21 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 			return Optional.empty();
 		}
 
-		/** 飾りが無い時・候補が空の時のブロック。 */
+		/** 飾りが無い時・候補が空の時のブロック（1つ目）。 */
 		public Block fallback() {
+			return fallbacks().getFirst();
+		}
+
+		/** 飾りが無い時・候補が空の時の候補（しま・品物は2つ以上）。 */
+		public List<Block> fallbacks() {
+			return switch (this) {
+				case AWNING -> List.of(Blocks.WOOL.pick(DyeColor.RED), Blocks.WOOL.pick(DyeColor.WHITE));
+				case GOODS -> List.of(Blocks.BARREL, Blocks.PUMPKIN, Blocks.MELON);
+				default -> List.of(single());
+			};
+		}
+
+		private Block single() {
 			return switch (this) {
 				case PLANTER -> Blocks.OAK_LEAVES;
 				case WINDOW_BOX -> Blocks.FLOWERING_AZALEA_LEAVES;
@@ -40,6 +55,13 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 				case BANNER -> Blocks.WALL_BANNER.pick(DyeColor.WHITE);
 				case CHIMNEY -> Blocks.BRICKS;
 				case LADDER -> Blocks.LADDER;
+				case LAMP -> Blocks.LANTERN;
+				case CHAIN -> Blocks.IRON_CHAIN;
+				case BEACON -> Blocks.SEA_LANTERN;
+				case HAY -> Blocks.HAY_BLOCK;
+				case SAIL -> Blocks.WOOL.pick(DyeColor.WHITE);
+				case AWNING -> Blocks.WOOL.pick(DyeColor.RED);
+				case GOODS -> Blocks.BARREL;
 			};
 		}
 	}
@@ -58,7 +80,7 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 	/** 候補から {@code pick} 番目（候補の数で割った余り）を選ぶ。候補が無ければ決まったブロック。 */
 	public Block pick(Slot slot, int pick) {
 		List<Block> list = blocks.get(slot);
-		if (list == null) return slot.fallback();
+		if (list == null) list = slot.fallbacks();
 		return list.get(Math.floorMod(pick, list.size()));
 	}
 }

@@ -212,6 +212,9 @@ class DeskStateTest {
 		assertEquals(max.width(), desk.site().width());
 		assertEquals(5, desk.site().depth());
 		assertEquals(max.height(), desk.site().height());
+		// T46：「−」は種類の min_site まで（小屋は省いているので 5×5×8）
+		desk.setSite(defs, 1, 1, 1);
+		assertEquals(kind(COTTAGE).minSite(), desk.site());
 	}
 
 	@Test

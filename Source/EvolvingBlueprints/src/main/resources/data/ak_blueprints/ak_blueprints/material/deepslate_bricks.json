@@ -2,5 +2,6 @@
 	"block": "minecraft:deepslate_bricks",
 	"stairs": "minecraft:deepslate_brick_stairs",
 	"slab": "minecraft:deepslate_brick_slab",
+	"fence": "minecraft:deepslate_brick_wall",
 	"weathered": ["ak_blueprints:cracked_deepslate_bricks"]
 }

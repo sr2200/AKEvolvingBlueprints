@@ -4,5 +4,7 @@
 	"slab": "minecraft:spruce_slab",
 	"pillar": "minecraft:spruce_log",
 	"door": "minecraft:spruce_door",
-	"trapdoor": "minecraft:spruce_trapdoor"
+	"trapdoor": "minecraft:spruce_trapdoor",
+	"fence": "minecraft:spruce_fence",
+	"fence_gate": "minecraft:spruce_fence_gate"
 }

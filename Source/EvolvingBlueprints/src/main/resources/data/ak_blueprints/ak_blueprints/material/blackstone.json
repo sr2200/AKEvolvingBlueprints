@@ -1,5 +1,6 @@
 {
 	"block": "minecraft:blackstone",
 	"stairs": "minecraft:blackstone_stairs",
-	"slab": "minecraft:blackstone_slab"
+	"slab": "minecraft:blackstone_slab",
+	"fence": "minecraft:blackstone_wall"
 }

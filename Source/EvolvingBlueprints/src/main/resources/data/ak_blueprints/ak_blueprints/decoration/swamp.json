@@ -22,5 +22,30 @@
 	],
 	"ladder": [
 		"minecraft:ladder"
+	],
+	"lamp": [
+		"minecraft:lantern"
+	],
+	"chain": [
+		"minecraft:iron_chain"
+	],
+	"beacon": [
+		"minecraft:verdant_froglight",
+		"minecraft:ochre_froglight"
+	],
+	"hay": [
+		"minecraft:hay_block"
+	],
+	"sail": [
+		"minecraft:white_wool",
+		"minecraft:brown_wool"
+	],
+	"awning": [
+		"minecraft:green_wool",
+		"minecraft:brown_wool"
+	],
+	"goods": [
+		"minecraft:barrel",
+		"minecraft:pumpkin"
 	]
 }

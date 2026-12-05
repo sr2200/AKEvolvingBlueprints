@@ -1,5 +1,7 @@
 {
 	"layout": "cottage",
+	"order": 0,
+	"category": "main",
 	"genes": {
 		"width": {
 			"group": "shape",

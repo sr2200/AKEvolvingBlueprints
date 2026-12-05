@@ -4,5 +4,7 @@
 	"slab": "minecraft:cherry_slab",
 	"pillar": "minecraft:cherry_log",
 	"door": "minecraft:cherry_door",
-	"trapdoor": "minecraft:cherry_trapdoor"
+	"trapdoor": "minecraft:cherry_trapdoor",
+	"fence": "minecraft:cherry_fence",
+	"fence_gate": "minecraft:cherry_fence_gate"
 }

@@ -4,5 +4,7 @@
 	"slab": "minecraft:bamboo_slab",
 	"pillar": "minecraft:bamboo_block",
 	"door": "minecraft:bamboo_door",
-	"trapdoor": "minecraft:bamboo_trapdoor"
+	"trapdoor": "minecraft:bamboo_trapdoor",
+	"fence": "minecraft:bamboo_fence",
+	"fence_gate": "minecraft:bamboo_fence_gate"
 }

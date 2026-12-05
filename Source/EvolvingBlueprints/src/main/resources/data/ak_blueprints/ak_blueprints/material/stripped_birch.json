@@ -1,4 +1,6 @@
 {
 	"block": "minecraft:stripped_birch_wood",
-	"pillar": "minecraft:stripped_birch_log"
+	"pillar": "minecraft:stripped_birch_log",
+	"fence": "minecraft:birch_fence",
+	"fence_gate": "minecraft:birch_fence_gate"
 }

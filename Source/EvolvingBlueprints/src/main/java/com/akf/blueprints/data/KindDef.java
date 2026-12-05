@@ -5,7 +5,9 @@ import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.core.layout.SiteFit;
 import com.akf.blueprints.core.shared.gene.KindSpec;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -17,10 +19,41 @@ import net.minecraft.resources.Identifier;
  * @param defaultSite 敷地の上限の既定の値（{@code maxSite} に収めてある）
  * @param maxSite     敷地の上限の最大（Mod 全体の最大 {@link Site#MAX_SIDE}・{@link Site#MAX_HEIGHT} に収めてある）
  * @param siteFits    遺伝子の名前 → 範囲の上を敷地に合わせる決まり（{@code fit_site}）
+ * @param minSite     敷地の最小（{@code min_site}。省くと {@link Site#DEFAULT_MIN}。段階11）
+ * @param order       机の一覧・最初の種類・コマンドの候補の順（小さい順。省くと {@link #DEFAULT_ORDER}。段階11）
+ * @param category    机の一覧の列（段階11、R52）
  */
-public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits) {
+public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits,
+		Site minSite, int order, Category category) {
+	/** {@code order} を省いた時の値。 */
+	public static final int DEFAULT_ORDER = 1000;
+
+	/** 机の一覧の列（{@code category}）。 */
+	public enum Category {
+		/** 建物（小屋・塔）。 */
+		MAIN,
+		/** 小さな建物（R49）。 */
+		SMALL,
+		/** 大きな建物（R50）。 */
+		LARGE;
+
+		public String key() {
+			return name().toLowerCase(Locale.ROOT);
+		}
+
+		public static Optional<Category> byKey(String key) {
+			for (Category c : values()) if (c.key().equals(key)) return Optional.of(c);
+			return Optional.empty();
+		}
+	}
+
 	public KindDef {
 		siteFits = Map.copyOf(siteFits);
+	}
+
+	/** 段階11 より前の項目だけの種類（最小は {@link Site#DEFAULT_MIN}・順は既定・分け方は建物）。 */
+	public KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits) {
+		this(id, builder, spec, defaultSite, maxSite, siteFits, Site.DEFAULT_MIN, DEFAULT_ORDER, Category.MAIN);
 	}
 
 	/**
@@ -34,12 +67,9 @@ public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site 
 		return spec.withMax(maxes);
 	}
 
-	/** 敷地を、最小と {@code maxSite} の間に収める（design.md 6.1）。 */
+	/** 敷地を、種類の最小（{@code min_site}）と {@code maxSite} の間に収める（design.md 6.1）。 */
 	public Site clampSite(int width, int depth, int height) {
-		return new Site(
-				Math.max(Site.MIN_SIDE, Math.min(maxSite.width(), width)),
-				Math.max(Site.MIN_SIDE, Math.min(maxSite.depth(), depth)),
-				Math.max(Site.MIN_HEIGHT, Math.min(maxSite.height(), height)));
+		return Site.clamp(width, depth, height, minSite, maxSite);
 	}
 
 	/** 翻訳キー（{@code kind.<名前空間>.<名前>}）。 */

@@ -47,6 +47,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -220,6 +221,12 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 				return;
 			}
 			takeItems(player.getInventory(), need);
+			// 水バケツは、空のバケツを返す（design.md 2.16、Q32）
+			int buckets = need.getOrDefault(PaletteResolver.WATER_BUCKET, 0);
+			for (int i = 0; i < buckets; i++) {
+				ItemStack empty = new ItemStack(Items.BUCKET);
+				if (!player.getInventory().add(empty) && !empty.isEmpty()) Block.popResource(server, player.blockPosition(), empty);
+			}
 			// 違うブロックは、壊して落とす（サバイバルで物が消えないように）
 			BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 			grid.forEach((x, y, z, cell) -> {

@@ -58,4 +58,17 @@ class GenomeDiffTest {
 		assertEquals(List.of(Origin.UNKNOWN, Origin.UNKNOWN), new Generation(List.of(first.get(0), first.get(1)), null, -1).origins(), "分からない");
 		assertEquals(Origin.UNKNOWN, Origin.byId("something"));
 	}
+
+	/** T50：使う条件に合わない遺伝子は、案の説明に出さない（段階11）。 */
+	@Test
+	void inactiveGenesAreNotDescribed() {
+		KindSpec spec = new KindSpec("a", List.of(
+				GeneSpec.of("attach_kind", "attachment", 0, 3, 0),
+				GeneSpec.of("attach_size", "attachment", 0, 2, 0).withActiveIf(new GeneSpec.ActiveIf("attach_kind", 1))));
+		Genome off = spec.defaults();
+		assertTrue(GenomeDiff.diff(spec, off, off.with("attach_size", 2)).isEmpty());
+		assertEquals(List.of("attach_kind"), GenomeDiff.diff(spec, off, off.with("attach_kind", 1).with("attach_size", 2)).stream().map(Change::gene).toList());
+		Genome on = off.with("attach_kind", 1);
+		assertEquals(List.of("attach_size"), GenomeDiff.diff(spec, on, on.with("attach_size", 2)).stream().map(Change::gene).toList());
+	}
 }

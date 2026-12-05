@@ -9,6 +9,7 @@ import java.util.Set;
 /**
  * 2つの案の「違い」＝ 値が違う遺伝子の数。
  * {@code looseGroups} のまとまりは、値の差が {@code looseGap} 以上の時だけ違うと数える（番号の近いものが似ている材料など）。
+ * どちらかの案で使わない遺伝子（使う条件 {@link GeneSpec#activeIf()} に合わない）は数えない。
  */
 public record Similarity(Set<String> looseGroups, int looseGap) {
 	/** どの遺伝子も、値が1でも違えば違うと数える。 */
@@ -22,6 +23,7 @@ public record Similarity(Set<String> looseGroups, int looseGap) {
 	public int difference(KindSpec kind, Genome a, Genome b) {
 		int d = 0;
 		for (GeneSpec g : kind.genes()) {
+			if (!kind.active(g, a) || !kind.active(g, b)) continue;
 			int gap = Math.abs(a.get(g.name(), g.defaultValue()) - b.get(g.name(), g.defaultValue()));
 			if (gap >= (looseGroups.contains(g.group()) ? looseGap : 1)) d++;
 		}

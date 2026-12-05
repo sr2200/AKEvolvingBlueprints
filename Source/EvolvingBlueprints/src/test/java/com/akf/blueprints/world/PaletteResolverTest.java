@@ -193,4 +193,55 @@ class PaletteResolverTest {
 		assertEquals(Blocks.CRACKED_STONE_BRICKS, stone.aged(1).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK));
 		assertTrue(stone.aged(1).get(com.akf.blueprints.data.MaterialDef.Shape.STAIRS).isEmpty(), "ひび割れた石レンガには階段が無い（古びるのは全部のブロックのマスだけ）");
 	}
+
+	/** T49：段階11 で足した役割 → ブロック（design.md 2.16）。 */
+	@Test
+	void stage11Roles() {
+		PaletteResolver r = resolver();
+		// 平原の frame の 0 番は木（オークの原木）なのでフェンス
+		BlockState fence = r.state(Cell.of(BuildingRole.FENCE));
+		assertTrue(fence.getBlock() instanceof net.minecraft.world.level.block.FenceBlock || fence.getBlock() instanceof net.minecraft.world.level.block.WallBlock,
+				fence.toString());
+		BlockState gate = r.state(Cell.of(BuildingRole.FENCE_GATE, Dir.EAST));
+		assertTrue(gate.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock, gate.toString());
+		assertEquals(Direction.EAST, gate.getValue(BlockStateProperties.HORIZONTAL_FACING), "通る向き");
+		BlockState water = r.state(Cell.of(BuildingRole.WATER));
+		assertEquals(Blocks.WATER, water.getBlock());
+		assertTrue(water.getFluidState().isSource(), "水源");
+		assertEquals("minecraft:water_bucket", r.itemId(Cell.of(BuildingRole.WATER)));
+		assertEquals(plains.material("trim_mat", 0).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK), r.state(Cell.of(BuildingRole.WHEEL)).getBlock());
+		assertEquals(Blocks.IRON_CHAIN, r.state(Cell.of(BuildingRole.CHAIN)).getBlock());
+		assertFalse(r.state(Cell.of(BuildingRole.DECOR_LAMP)).getValue(BlockStateProperties.HANGING));
+		assertTrue(r.state(Cell.of(BuildingRole.DECOR_LAMP_HANGING)).getValue(BlockStateProperties.HANGING));
+		assertEquals(Blocks.HAY_BLOCK, r.state(Cell.of(BuildingRole.HAY)).getBlock());
+		assertNotNull(r.state(Cell.of(BuildingRole.DECOR_BEACON)));
+		assertNotNull(r.state(Cell.of(BuildingRole.SAIL)));
+		// しま：向きの番号で2色を交互に
+		assertNotEquals(r.state(Cell.of(BuildingRole.AWNING, Dir.NORTH)).getBlock(), r.state(Cell.of(BuildingRole.AWNING, Dir.EAST)).getBlock());
+		assertEquals(r.state(Cell.of(BuildingRole.AWNING, Dir.NORTH)).getBlock(), r.state(Cell.of(BuildingRole.AWNING, Dir.SOUTH)).getBlock());
+		assertNotEquals(r.state(Cell.of(BuildingRole.DECOR_GOODS, Dir.NORTH)).getBlock(), r.state(Cell.of(BuildingRole.DECOR_GOODS, Dir.EAST)).getBlock());
+		// 材料の遺伝子（見た目の比べ方）
+		assertEquals("frame", BuildingRole.FENCE.materialGene());
+		assertEquals("frame", BuildingRole.FENCE_GATE.materialGene());
+		assertEquals("trim_mat", BuildingRole.WHEEL.materialGene());
+		assertNull(BuildingRole.WATER.materialGene());
+	}
+
+	/** T49：石の柱と梁は塀。フェンスの無い材料は、壁の材料 → オークのフェンス。 */
+	@Test
+	void fenceFallsBack() {
+		Definitions defs = TestDefinitions.bundled().definitions();
+		boolean sawWall = false;
+		for (PaletteDef p : defs.palettes()) {
+			for (int i = 0; i < p.count("frame"); i++) {
+				Map<String, Integer> genes = zeros();
+				genes.put("frame", i);
+				BlockState s = new PaletteResolver(p, genes).state(Cell.of(BuildingRole.FENCE));
+				assertTrue(s.getBlock() instanceof net.minecraft.world.level.block.FenceBlock || s.getBlock() instanceof net.minecraft.world.level.block.WallBlock,
+						p.id() + " frame " + i + ": " + s);
+				sawWall |= s.getBlock() instanceof net.minecraft.world.level.block.WallBlock;
+			}
+		}
+		assertTrue(sawWall, "石の柱と梁は塀になる");
+	}
 }

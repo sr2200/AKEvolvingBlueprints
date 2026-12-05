@@ -13,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -72,9 +73,16 @@ public final class BlueprintPlacer {
 		return Progress.count(grid, built.resolver()::blockId, lookup(level, origin));
 	}
 
-	/** 世界のブロックの ID を、敷地の中の位置で引く（{@code origin} は敷地の北西の角）。 */
+	/** 流れている水の ID（ブロックの ID は水源と同じ {@code minecraft:water} なので、数える時だけ分ける。design.md 2.16）。 */
+	public static final String FLOWING_WATER = "minecraft:flowing_water";
+
+	/** 世界のブロックの ID を、敷地の中の位置で引く（{@code origin} は敷地の北西の角）。流れている水は {@link #FLOWING_WATER}。 */
 	public static BlockLookup lookup(BlockGetter level, BlockPos origin) {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-		return (x, y, z) -> BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.setWithOffset(origin, x, y, z)).getBlock()).toString();
+		return (x, y, z) -> {
+			BlockState state = level.getBlockState(pos.setWithOffset(origin, x, y, z));
+			if (state.getBlock() == Blocks.WATER && !state.getFluidState().isSource()) return FLOWING_WATER;
+			return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+		};
 	}
 }

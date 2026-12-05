@@ -4,5 +4,7 @@
 	"slab": "minecraft:crimson_slab",
 	"pillar": "minecraft:crimson_stem",
 	"door": "minecraft:crimson_door",
-	"trapdoor": "minecraft:crimson_trapdoor"
+	"trapdoor": "minecraft:crimson_trapdoor",
+	"fence": "minecraft:crimson_fence",
+	"fence_gate": "minecraft:crimson_fence_gate"
 }

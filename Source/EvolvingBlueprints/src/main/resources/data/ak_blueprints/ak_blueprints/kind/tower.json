@@ -88,6 +88,15 @@
 		"accent": {
 			"group": "materials"
 		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"wall_mix_mat": {
+			"group": "materials"
+		},
 		"planters": {
 			"group": "decoration",
 			"min": 0,
@@ -104,6 +113,12 @@
 			"group": "decoration",
 			"min": 0,
 			"max": 1,
+			"default": 0
+		},
+		"wall_mix": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
 			"default": 0
 		}
 	},

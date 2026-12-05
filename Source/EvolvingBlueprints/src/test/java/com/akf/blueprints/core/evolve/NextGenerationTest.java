@@ -5,7 +5,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.akf.blueprints.core.evolve.NextGeneration.Refusal;
 import com.akf.blueprints.core.evolve.NextGeneration.Result;
 import com.akf.blueprints.core.evolve.NextGeneration.Settings;
+import com.akf.blueprints.core.layout.LayoutAppearance;
+import com.akf.blueprints.core.layout.LayoutBuilder;
 import com.akf.blueprints.core.layout.Layouts;
+import com.akf.blueprints.core.layout.MaterialLookup;
+import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.core.shared.gene.GeneSpec;
 import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.gene.KindSpec;
@@ -14,7 +18,7 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 
-/** T9：次の4案（R3・R7〜R10）。 */
+/** T9：次の世代の案（R3・R7〜R10）。T37：案の数と見た目の違い（R38・R39）。 */
 class NextGenerationTest {
 	static final KindSpec COTTAGE = Layouts.COTTAGE.defaultSpec();
 	static final KindSpec TOWER = Layouts.TOWER.defaultSpec();
@@ -54,7 +58,7 @@ class NextGenerationTest {
 		SplittableRandom r = new SplittableRandom(1);
 		for (int i = 0; i < RUNS; i++) {
 			Generation g = DEFAULT.first(COTTAGE, r);
-			assertEquals(4, g.size());
+			assertEquals(Settings.DEFAULT.count(), g.size());
 			assertNull(g.parent());
 			assertDistinct(g, 2);
 		}
@@ -137,7 +141,7 @@ class NextGenerationTest {
 		Generation first = DEFAULT.first(COTTAGE, r);
 		Generation again = made(DEFAULT.reject(first, Set.of("materials"), r));
 		assertNull(again.parent());
-		for (int i = 0; i < 4; i++) assertSameGroups(first.get(i).genome(), again.get(i).genome(), Set.of("materials"));
+		for (int i = 0; i < first.size(); i++) assertSameGroups(first.get(i).genome(), again.get(i).genome(), Set.of("materials"));
 		assertDistinct(again, 2);
 	}
 
@@ -198,5 +202,43 @@ class NextGenerationTest {
 	void changeIdsRoundTrip() {
 		for (Change c : Change.values()) assertEquals(c, Change.byId(c.id()).orElseThrow());
 		assertTrue(Change.byId("huge").isEmpty());
+	}
+
+	/** T37：案の数は設定のとおり（4・6・9）。 */
+	@Test
+	void countFollowsTheSettings() {
+		SplittableRandom r = new SplittableRandom(70);
+		for (int n : new int[] {4, 6, 9}) {
+			NextGeneration ng = new NextGeneration(new Settings(n, 0.1, 2, 20));
+			Generation first = ng.first(COTTAGE, r);
+			assertEquals(n, first.size());
+			assertEquals(n, made(ng.select(List.of(first.get(0)), Change.NORMAL, Set.of(), r)).size());
+			assertEquals(n, made(ng.select(List.of(first.get(0), first.get(1)), Change.NORMAL, Set.of(), r)).size());
+			assertEquals(n, made(ng.reject(first, Set.of(), r)).size());
+		}
+	}
+
+	/** T37：見た目で比べると、「少し」「ふつう」でも親と同じ見た目の子がほとんど出ない（5% 未満）。 */
+	@Test
+	void childrenLookDifferentFromTheParent() {
+		Site site = new Site(9, 9, 12);
+		for (LayoutBuilder b : Layouts.all()) {
+			KindSpec spec = b.defaultSpec();
+			for (Change c : List.of(Change.SMALL, Change.NORMAL)) {
+				SplittableRandom r = new SplittableRandom(71);
+				LayoutAppearance look = new LayoutAppearance(b, site, MaterialLookup.NONE);
+				NextGeneration ng = new NextGeneration(new Settings(6, 0, 2, 3, 20), look);
+				int same = 0, total = 0;
+				for (int i = 0; i < 100; i++) {
+					Candidate p = new Candidate(spec, spec.random(r));
+					Generation g = made(ng.select(List.of(p), c, Set.of(), r));
+					for (int k = 1; k < g.size(); k++) {
+						total++;
+						if (look.difference(p.genome(), g.get(k).genome()) == 0) same++;
+					}
+				}
+				assertTrue(same * 20 < total, b.id() + " " + c + ": " + same + " / " + total);
+			}
+		}
 	}
 }

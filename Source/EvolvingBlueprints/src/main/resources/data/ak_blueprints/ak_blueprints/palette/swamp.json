@@ -7,14 +7,19 @@
 	"roles": {
 		"wall": [
 			"ak_blueprints:mangrove",
+			"ak_blueprints:stripped_mangrove",
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:oak",
+			"ak_blueprints:packed_mud",
 			"ak_blueprints:mud_bricks",
-			"ak_blueprints:mossy_cobblestone"
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:tuff"
 		],
 		"frame": [
 			"ak_blueprints:mangrove",
+			"ak_blueprints:stripped_mangrove",
 			"ak_blueprints:dark_oak",
+			"ak_blueprints:stripped_dark_oak",
 			"ak_blueprints:oak",
 			"ak_blueprints:spruce"
 		],
@@ -23,13 +28,16 @@
 			"ak_blueprints:mangrove",
 			"ak_blueprints:spruce",
 			"ak_blueprints:mud_bricks",
-			"ak_blueprints:mossy_cobblestone"
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:weathered_copper",
+			"ak_blueprints:oxidized_copper"
 		],
 		"floor": [
 			"ak_blueprints:mangrove",
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:oak",
-			"ak_blueprints:mossy_cobblestone"
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:tuff"
 		],
 		"glass": [
 			"ak_blueprints:glass",
@@ -40,6 +48,31 @@
 		"accent": [
 			"ak_blueprints:mossy_cobblestone",
 			"ak_blueprints:mud_bricks",
+			"ak_blueprints:mossy_stone_bricks",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:tuff"
+		],
+		"base_mat": [
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:packed_mud",
+			"ak_blueprints:tuff",
+			"ak_blueprints:polished_tuff",
+			"ak_blueprints:mossy_stone_bricks"
+		],
+		"trim_mat": [
+			"ak_blueprints:mangrove",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:mud_bricks"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:packed_mud",
+			"ak_blueprints:tuff",
 			"ak_blueprints:mossy_stone_bricks",
 			"ak_blueprints:cobblestone"
 		]

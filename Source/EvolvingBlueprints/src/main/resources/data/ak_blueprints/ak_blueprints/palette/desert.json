@@ -7,17 +7,24 @@
 	"roles": {
 		"wall": [
 			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:cut_sandstone",
 			"ak_blueprints:sandstone",
 			"ak_blueprints:white_terracotta",
+			"ak_blueprints:calcite",
 			"ak_blueprints:terracotta",
+			"ak_blueprints:orange_terracotta",
 			"ak_blueprints:smooth_red_sandstone",
 			"ak_blueprints:red_sandstone",
+			"ak_blueprints:packed_mud",
 			"ak_blueprints:mud_bricks"
 		],
 		"frame": [
 			"ak_blueprints:birch",
+			"ak_blueprints:stripped_birch",
 			"ak_blueprints:jungle",
+			"ak_blueprints:stripped_jungle",
 			"ak_blueprints:acacia",
+			"ak_blueprints:stripped_acacia",
 			"ak_blueprints:sandstone"
 		],
 		"roof_mat": [
@@ -25,13 +32,16 @@
 			"ak_blueprints:sandstone",
 			"ak_blueprints:smooth_red_sandstone",
 			"ak_blueprints:red_sandstone",
-			"ak_blueprints:mud_bricks"
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:granite"
 		],
 		"floor": [
 			"ak_blueprints:sandstone",
 			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:cut_sandstone",
 			"ak_blueprints:birch",
-			"ak_blueprints:jungle"
+			"ak_blueprints:jungle",
+			"ak_blueprints:polished_granite"
 		],
 		"glass": [
 			"ak_blueprints:glass",
@@ -43,6 +53,36 @@
 			"ak_blueprints:red_sandstone",
 			"ak_blueprints:sandstone",
 			"ak_blueprints:terracotta",
+			"ak_blueprints:orange_terracotta",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:granite"
+		],
+		"base_mat": [
+			"ak_blueprints:sandstone",
+			"ak_blueprints:cut_sandstone",
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:packed_mud",
+			"ak_blueprints:granite",
+			"ak_blueprints:polished_granite"
+		],
+		"trim_mat": [
+			"ak_blueprints:birch",
+			"ak_blueprints:jungle",
+			"ak_blueprints:acacia",
+			"ak_blueprints:sandstone",
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:mud_bricks"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:sandstone",
+			"ak_blueprints:cut_sandstone",
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:terracotta",
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:packed_mud",
 			"ak_blueprints:mud_bricks"
 		]
 	}

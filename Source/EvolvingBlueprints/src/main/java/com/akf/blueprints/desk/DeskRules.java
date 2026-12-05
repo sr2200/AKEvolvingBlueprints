@@ -9,10 +9,10 @@ import com.akf.blueprints.data.KindDef;
  * 机の数（design.md 2.6・5章）。設定で変えられる数は、使うたびに設定（{@link ModConfig#get()}）から読む。
  */
 public final class DeskRules {
-	/** 1つの世代の案の数（Q2。設定では変えない）。 */
-	public static final int COUNT = NextGeneration.Settings.DEFAULT.count();
-	/** 枠に入れた設計図を選ぶ時の番号（案の後ろ）。 */
-	public static final int INPUT_SLOT = COUNT;
+	/** 1つの世代の案の数の最大（設定 {@code candidate_count} の大きい方。R38）。 */
+	public static final int MAX_COUNT = 9;
+	/** 枠に入れた設計図を選ぶ時の番号（案の番号とぶつからない数。2026-12-05 に 4 から変えた）。 */
+	public static final int INPUT_SLOT = 99;
 	/** 設計図の名前の長さの上。 */
 	public static final int NAME_LIMIT = 50;
 	/** 親の記録の数（2代前まで）。 */
@@ -23,11 +23,12 @@ public final class DeskRules {
 	private DeskRules() {
 	}
 
-	/** 次の4案の作り方（{@code wild_candidate_chance}・{@code min_difference}）。 */
+	/** 次の世代の作り方（{@code candidate_count}・{@code wild_candidate_chance}・{@code min_difference}・{@code min_visible_difference}）。 */
 	public static NextGeneration.Settings settings() {
 		ModConfig c = ModConfig.get();
 		NextGeneration.Settings d = NextGeneration.Settings.DEFAULT;
-		return new NextGeneration.Settings(d.count(), c.wildCandidateChance, c.minDifference, d.maxRetries());
+		return new NextGeneration.Settings(ModConfig.nearestCandidateCount(c.candidateCount), c.wildCandidateChance, c.minDifference,
+				c.minVisibleDifference, d.maxRetries());
 	}
 
 	/** 机が覚える世代の数（{@code history_limit}）。 */

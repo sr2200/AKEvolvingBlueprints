@@ -23,10 +23,16 @@ import java.nio.file.Path;
  * Docs/design.md の「設定」、{@code src/dist/README.txt}。
  */
 public final class ModConfig {
+	/** 1つの世代の案の数に選べる数（R38）。 */
+	public static final int[] CANDIDATE_COUNTS = {4, 6, 9};
+	public static final int DEFAULT_CANDIDATE_COUNT = 6;
 	public static final double DEFAULT_WILD_CANDIDATE_CHANCE = 0.10;
 	public static final int DEFAULT_MIN_DIFFERENCE = 2;
 	public static final int MIN_MIN_DIFFERENCE = 0;
 	public static final int MAX_MIN_DIFFERENCE = 10;
+	public static final int DEFAULT_MIN_VISIBLE_DIFFERENCE = 3;
+	public static final int MIN_MIN_VISIBLE_DIFFERENCE = 0;
+	public static final int MAX_MIN_VISIBLE_DIFFERENCE = 30;
 	public static final int DEFAULT_HISTORY_LIMIT = 50;
 	public static final int MIN_HISTORY_LIMIT = 0;
 	public static final int MAX_HISTORY_LIMIT = 200;
@@ -63,10 +69,14 @@ public final class ModConfig {
 
 	private static volatile ModConfig current = new ModConfig();
 
-	/** 4案のうち1つが野生の案になる確率（0〜1。0 で切る。R9）。 */
+	/** 1つの世代の案の数（4・6・9。R38）。 */
+	public int candidateCount = DEFAULT_CANDIDATE_COUNT;
+	/** 案のうち1つが野生の案になる確率（0〜1。0 で切る。R9）。 */
 	public double wildCandidateChance = DEFAULT_WILD_CANDIDATE_CHANCE;
-	/** 4案どうしの違いの最小（R10）。 */
+	/** 案どうしの違いの最小（値の違う遺伝子の数。R10）。 */
 	public int minDifference = DEFAULT_MIN_DIFFERENCE;
+	/** 案どうしの見た目の違いの最小（違うマスの百分率。0 で切る。R39）。 */
+	public int minVisibleDifference = DEFAULT_MIN_VISIBLE_DIFFERENCE;
 	/** 机が覚える世代の数（戻る。R7）。 */
 	public int historyLimit = DEFAULT_HISTORY_LIMIT;
 	/** 敷地の上限の最大（幅）。種類の {@code max_site} と小さい方を使う（R1、Q3）。 */
@@ -150,8 +160,10 @@ public final class ModConfig {
 
 	/** 範囲の外の値を収める。数でない値（NaN）は既定の値にする。 */
 	public ModConfig clamp() {
+		candidateCount = nearestCandidateCount(candidateCount);
 		wildCandidateChance = Ranges.clamp(wildCandidateChance, 0.0, 1.0, DEFAULT_WILD_CANDIDATE_CHANCE);
 		minDifference = Ranges.clamp(minDifference, MIN_MIN_DIFFERENCE, MAX_MIN_DIFFERENCE);
+		minVisibleDifference = Ranges.clamp(minVisibleDifference, MIN_MIN_VISIBLE_DIFFERENCE, MAX_MIN_VISIBLE_DIFFERENCE);
 		historyLimit = Ranges.clamp(historyLimit, MIN_HISTORY_LIMIT, MAX_HISTORY_LIMIT);
 		maxWidth = Ranges.clamp(maxWidth, MIN_MAX_SIDE, MAX_MAX_SIDE);
 		maxDepth = Ranges.clamp(maxDepth, MIN_MAX_SIDE, MAX_MAX_SIDE);
@@ -163,6 +175,15 @@ public final class ModConfig {
 		ghostOpacity = Ranges.clamp(ghostOpacity, MIN_GHOST_OPACITY, MAX_GHOST_OPACITY, DEFAULT_GHOST_OPACITY);
 		ghostDistance = Ranges.clamp(ghostDistance, MIN_GHOST_DISTANCE, MAX_GHOST_DISTANCE);
 		return this;
+	}
+
+	/** 選べる案の数（{@link #CANDIDATE_COUNTS}）のうち、いちばん近い数。同じだけ近ければ大きい方。 */
+	public static int nearestCandidateCount(int n) {
+		int best = CANDIDATE_COUNTS[0];
+		for (int c : CANDIDATE_COUNTS) {
+			if (Math.abs(c - n) <= Math.abs(best - n)) best = c;
+		}
+		return best;
 	}
 
 	private static void write(Path file, ModConfig config) {

@@ -9,32 +9,46 @@
 	"roles": {
 		"wall": [
 			"ak_blueprints:birch",
+			"ak_blueprints:stripped_birch",
 			"ak_blueprints:oak",
+			"ak_blueprints:stripped_oak",
 			"ak_blueprints:spruce",
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:bricks",
 			"ak_blueprints:cobblestone",
-			"ak_blueprints:stone_bricks"
+			"ak_blueprints:andesite",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:polished_andesite"
 		],
 		"frame": [
 			"ak_blueprints:oak",
+			"ak_blueprints:stripped_oak",
 			"ak_blueprints:spruce",
+			"ak_blueprints:stripped_spruce",
 			"ak_blueprints:dark_oak",
+			"ak_blueprints:stripped_dark_oak",
 			"ak_blueprints:birch"
 		],
 		"roof_mat": [
 			"ak_blueprints:spruce",
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:oak",
+			"ak_blueprints:bricks",
 			"ak_blueprints:cobblestone",
 			"ak_blueprints:stone_bricks",
-			"ak_blueprints:deepslate_tiles"
+			"ak_blueprints:deepslate_tiles",
+			"ak_blueprints:copper",
+			"ak_blueprints:exposed_copper",
+			"ak_blueprints:weathered_copper",
+			"ak_blueprints:oxidized_copper",
+			"ak_blueprints:dark_prismarine"
 		],
 		"floor": [
 			"ak_blueprints:oak",
 			"ak_blueprints:spruce",
 			"ak_blueprints:birch",
-			"ak_blueprints:cobblestone"
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:polished_andesite"
 		],
 		"glass": [
 			"ak_blueprints:glass",
@@ -47,7 +61,35 @@
 			"ak_blueprints:mossy_cobblestone",
 			"ak_blueprints:stone_bricks",
 			"ak_blueprints:stone",
+			"ak_blueprints:andesite",
+			"ak_blueprints:polished_andesite",
 			"ak_blueprints:smooth_stone"
+		],
+		"base_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:andesite",
+			"ak_blueprints:stone",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:polished_andesite",
+			"ak_blueprints:tuff"
+		],
+		"trim_mat": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:oak",
+			"ak_blueprints:birch",
+			"ak_blueprints:bricks",
+			"ak_blueprints:stone_bricks"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:andesite",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:bricks"
 		]
 	}
 }

@@ -64,6 +64,11 @@ class DefinitionsTest {
 		Definitions.Loaded r = build(Map.of(), p, oak(), Map.of());
 		Definitions d = r.definitions();
 		assertEquals(1, d.palette(id("good")).orElseThrow().count("wall"), "unknown material is dropped");
+		// T38：2026-12-05 に足した役割は省ける（accent・frame・wall の候補を使う）
+		PaletteDef good = d.palette(id("good")).orElseThrow();
+		assertEquals(good.roles().get("accent"), good.roles().get("base_mat"));
+		assertEquals(good.roles().get("frame"), good.roles().get("trim_mat"));
+		assertEquals(good.roles().get("wall"), good.roles().get("wall_mix_mat"));
 		assertTrue(d.palette(id("short")).isEmpty(), "palette without all roles is skipped");
 		assertTrue(d.palette(id("empty_role")).isEmpty(), "palette with an empty role is skipped");
 		assertSame(DecorationDef.NONE, d.palette(id("bad_deco")).orElseThrow().decoration());

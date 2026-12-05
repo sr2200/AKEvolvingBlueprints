@@ -5,6 +5,7 @@ import com.akf.blueprints.core.evolve.Change;
 import com.akf.blueprints.core.evolve.Generation;
 import com.akf.blueprints.core.evolve.History;
 import com.akf.blueprints.core.evolve.NextGeneration;
+import com.akf.blueprints.core.layout.LayoutAppearance;
 import com.akf.blueprints.core.layout.BuildingPlan;
 import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.core.shared.gene.Genome;
@@ -106,9 +107,9 @@ public final class DeskState {
 		}
 	}
 
-	/** 次の4案の作り方（設定をその時に読む）。 */
-	private static NextGeneration next() {
-		return new NextGeneration(DeskRules.settings());
+	/** 次の世代の作り方（設定をその時に読む）。見た目は、その世代の種類・材料の組・敷地で組み立てて比べる（R39）。 */
+	private static NextGeneration next(Resolved r, Site site) {
+		return new NextGeneration(DeskRules.settings(), new LayoutAppearance(r.kind().builder(), site, r.palette().lookup()));
 	}
 
 	private @Nullable Snapshot current;
@@ -163,9 +164,9 @@ public final class DeskState {
 	/** 最初の世代を作る（机を最初に開いた時・種類を変えた時）。敷地は種類の既定、記録は消す。 */
 	public void start(KindDef kind, PaletteDef palette, RandomGenerator random) {
 		Resolved r = Resolved.of(kind, palette);
-		Generation g = next().first(r.spec(), random);
-		current = snapshot(r, 0, g);
 		site = DeskRules.clampSite(kind, kind.defaultSite().width(), kind.defaultSite().depth(), kind.defaultSite().height());
+		Generation g = next(r, site).first(r.spec(), random);
+		current = snapshot(r, 0, g);
 		history.clear();
 		lineage = List.of();
 	}
@@ -226,7 +227,9 @@ public final class DeskState {
 				parents.add(new Candidate(spec, spec.normalize(g, false)));
 			}
 		}
-		NextGeneration.Result result = next().select(parents, change, locks, random);
+		Site nextSite = inputFirst ? DeskRules.clampSite(target.kind(), input.site().width(), input.site().depth(), input.site().height())
+				: DeskRules.clampSite(target.kind(), site.width(), site.depth(), site.height());
+		NextGeneration.Result result = next(target, nextSite).select(parents, change, locks, random);
 		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
 		Generation g = ((NextGeneration.Result.Made) result).generation();
 
@@ -235,8 +238,7 @@ public final class DeskState {
 		if (usedInput) number = Math.max(current.generation(), input.generation()) + 1;
 		history.push(current.withSelected(sel));
 		current = snapshot(target, number, g);
-		if (inputFirst) site = DeskRules.clampSite(target.kind(), input.site().width(), input.site().depth(), input.site().height());
-		else site = DeskRules.clampSite(target.kind(), site.width(), site.depth(), site.height());
+		site = nextSite;
 		if (usedInput) {
 			List<Parent> l = new ArrayList<>();
 			l.add(new Parent(input.name(), input.author().map(BlueprintComponent.Author::name).orElse("")));
@@ -251,7 +253,7 @@ public final class DeskState {
 		Optional<Resolved> desk = resolve(defs);
 		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
 		Resolved r = desk.get();
-		NextGeneration.Result result = next().reject(generation(r), locks, random);
+		NextGeneration.Result result = next(r, site).reject(generation(r), locks, random);
 		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
 		history.push(current);
 		current = snapshot(r, current.generation(), ((NextGeneration.Result.Made) result).generation());

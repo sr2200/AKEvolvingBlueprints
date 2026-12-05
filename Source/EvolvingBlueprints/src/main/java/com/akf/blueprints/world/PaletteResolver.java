@@ -44,7 +44,8 @@ public final class PaletteResolver {
 		for (String role : BuildingPlan.MATERIAL_GENES) {
 			int index = genes.getOrDefault(role, 0);
 			materials.put(role, palette.material(role, index));
-			sum += index;
+			// 飾りの選び方は、2026-12-05 より前の6つの材料だけで決める（土台などを変えても飾りは変わらない）
+			if (!BuildingPlan.MATERIAL_FALLBACK.containsKey(role)) sum += index;
 		}
 		this.wall = materials.get("wall");
 		DecorationDef decoration = palette.decoration();
@@ -58,17 +59,19 @@ public final class PaletteResolver {
 		return switch (role) {
 			case AIR -> Blocks.AIR.defaultBlockState();
 			case KEEP -> null;
-			case FOUNDATION, ACCENT -> block("accent", Shape.BLOCK);
+			case FOUNDATION -> block("base_mat", Shape.BLOCK);
+			case ACCENT -> block("accent", Shape.BLOCK);
 			case FLOOR -> block("floor", Shape.BLOCK);
 			case WALL -> block("wall", Shape.BLOCK);
+			case WALL_MIX -> block("wall_mix_mat", Shape.BLOCK);
 			case FRAME -> block("frame", Shape.PILLAR); // 原木の向きは既定の縦
 			case ROOF -> stairs("roof_mat", facing, cell.corner());
 			case ROOF_EDGE -> block("roof_mat", Shape.SLAB);
 			case ROOF_TOP -> block("roof_mat", Shape.BLOCK);
-			case ROOF_TRIM -> stairs("frame", facing, cell.corner());
-			case ROOF_TRIM_EDGE -> block("frame", Shape.SLAB);
-			case ROOF_TRIM_TOP -> block("frame", Shape.BLOCK);
-			case BRACKET -> stairs("frame", facing, Corner.STRAIGHT).trySetValue(BlockStateProperties.HALF, Half.TOP);
+			case ROOF_TRIM -> stairs("trim_mat", facing, cell.corner());
+			case ROOF_TRIM_EDGE -> block("trim_mat", Shape.SLAB);
+			case ROOF_TRIM_TOP -> block("trim_mat", Shape.BLOCK);
+			case BRACKET -> stairs("trim_mat", facing, Corner.STRAIGHT).trySetValue(BlockStateProperties.HALF, Half.TOP);
 			case WINDOW -> block("glass", Shape.PANE);
 			case DOOR_LOWER -> door(facing, DoubleBlockHalf.LOWER);
 			case DOOR_UPPER -> door(facing, DoubleBlockHalf.UPPER);

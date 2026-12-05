@@ -147,6 +147,15 @@
 		"accent": {
 			"group": "materials"
 		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"wall_mix_mat": {
+			"group": "materials"
+		},
 		"porch": {
 			"group": "decoration",
 			"min": 0,
@@ -190,6 +199,12 @@
 			"default": 0
 		},
 		"lower_wall": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"wall_mix": {
 			"group": "decoration",
 			"min": 0,
 			"max": 2,

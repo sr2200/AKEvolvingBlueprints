@@ -50,7 +50,7 @@ class DeskStateTest {
 	void startMakesFirstGeneration() {
 		DeskState.Snapshot s = desk.current();
 		assertNotNull(s);
-		assertEquals(DeskRules.COUNT, s.candidates().size());
+		assertEquals(DeskRules.settings().count(), s.candidates().size());
 		assertEquals(0, s.generation());
 		assertEquals(COTTAGE, s.kind());
 		assertEquals(kind(COTTAGE).defaultSite(), desk.site());

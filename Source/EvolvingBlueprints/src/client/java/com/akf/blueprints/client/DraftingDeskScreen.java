@@ -47,6 +47,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private static final int CARDS_TOP = TOP2 + ROW_H + 5;
 	private static final int BOTTOM_ROWS = 2 * (ROW_H + 3) + 12;
 	private static final int SELECT_H = 14;
+	/** 閉じるボタン（2段目の右端）の幅。 */
+	private static final int CLOSE_W = 16;
 	/** 案を見下ろす角度（度）。 */
 	private static final float PITCH = 25.0F;
 	private static final List<String> SITE_AXES = List.of("width", "depth", "height");
@@ -59,6 +61,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 	private @Nullable DeskView shown;
 	private @Nullable Identifier pendingKind;
+	/** 「最初へ」を押して、確かめを待っているか（種類を変える確かめと同じ所に出す）。 */
+	private boolean pendingFirst;
 	private int zoomed = -1;
 	private final float[] yawOffset = new float[DeskRules.COUNT];
 	private int dragging = -1;
@@ -74,6 +78,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private Button nextButton;
 	private Button rejectButton;
 	private Button backButton;
+	private Button firstButton;
+	private Button bookButton;
 	private Button inputSelectButton;
 	private Button inputTakeButton;
 	private Button kindConfirm;
@@ -137,9 +143,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			x += 24 + valueW + 4;
 		}
 
-		// 2段目：変化の大きさ・止める
+		// 2段目：変化の大きさ・止める・閉じる（右端）
+		addRenderableWidget(Button.builder(Component.literal("×"), b -> onClose()).bounds(width - M - CLOSE_W, TOP2, CLOSE_W, ROW_H)
+				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.close.tooltip"))).build());
 		int groups = 5;
-		int bw = (avail - 8 - (Change.values().length + groups - 2) * 2) / (Change.values().length + groups);
+		int bw = (avail - CLOSE_W - 4 - 8 -(Change.values().length + groups - 2) * 2) / (Change.values().length + groups);
 		x = M;
 		for (Change c : Change.values()) {
 			changeButtons.add(addRenderableWidget(Button.builder(Component.empty(), b -> send("change", c.id(), 0, 0, 0))
@@ -175,9 +183,15 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		Component backText = Component.translatable("screen.ak_blueprints.desk.back");
 		backButton = addRenderableWidget(Button.builder(backText, b -> send("back", "", 0, 0, 0))
 				.bounds(x, y1, fit(backText, 36), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.back.tooltip"))).build());
-		x += backButton.getWidth() + 6;
+		x += backButton.getWidth() + 2;
+		Component firstText = Component.translatable("screen.ak_blueprints.desk.first");
+		firstButton = addRenderableWidget(Button.builder(firstText, b -> {
+			pendingKind = null;
+			pendingFirst = true;
+		}).bounds(x, y1, fit(firstText, 36), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.first.tooltip"))).build());
+		x += firstButton.getWidth() + 6;
 		Component bookText = Component.translatable("screen.ak_blueprints.desk.book");
-		addRenderableWidget(Button.builder(bookText, b -> ClientPlayNetworking.send(new BookActionC2S("open", 0)))
+		bookButton = addRenderableWidget(Button.builder(bookText, b -> ClientPlayNetworking.send(new BookActionC2S("open", 0)))
 				.bounds(x, y1, fit(bookText, 50), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.book.tooltip"))).build());
 		int inputRight = width - M;
 		inputTakeButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.input.take"), b -> send("take_input", "", 0, 0, 0))
@@ -199,9 +213,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		exportButton = addRenderableWidget(Button.builder(exportText, b -> export())
 				.bounds(makeButton.getX() + makeButton.getWidth() + 2, y2, fit(exportText, 60), ROW_H)
 				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.export.tooltip"))).build());
-		kindConfirm = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.kind.confirm"), b -> confirmKind())
-				.bounds(width - M - 44 - 2 - 44, y2, 44, ROW_H).build());
-		kindCancel = addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> pendingKind = null)
+		// 確かめ（種類を変える・最初へ）。文字は containerTick で変える
+		int confirmW = Math.max(fit(Component.translatable("screen.ak_blueprints.desk.kind.confirm"), 44), fit(Component.translatable("screen.ak_blueprints.desk.first.confirm"), 44));
+		kindConfirm = addRenderableWidget(Button.builder(Component.empty(), b -> confirmPending())
+				.bounds(width - M - 44 - 2 - confirmW, y2, confirmW, ROW_H).build());
+		kindCancel = addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> cancelPending())
 				.bounds(width - M - 44, y2, 44, ROW_H).build());
 
 		shown = null;
@@ -246,11 +262,19 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		Identifier from = pendingKind != null ? pendingKind : v.kind();
 		Identifier next = step(kinds, from, shift() ? -1 : 1);
 		pendingKind = next.equals(v.kind()) ? null : next;
+		pendingFirst = false;
 	}
 
-	private void confirmKind() {
+	/** 確かめの「変える」「戻す」。 */
+	private void confirmPending() {
 		if (pendingKind != null) send("kind", pendingKind.toString(), 0, 0, 0);
+		else if (pendingFirst) send("first", "", 0, 0, 0);
+		cancelPending();
+	}
+
+	private void cancelPending() {
 		pendingKind = null;
+		pendingFirst = false;
 	}
 
 	private void cyclePalette() {
@@ -285,8 +309,14 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			refresh();
 		}
 		boolean kindPending = pendingKind != null;
-		kindConfirm.visible = kindPending;
-		kindCancel.visible = kindPending;
+		boolean asking = kindPending || pendingFirst;
+		kindConfirm.visible = asking;
+		kindCancel.visible = asking;
+		nameBox.visible = !asking;
+		if (asking && nameBox.isFocused()) setFocused(null);
+		makeButton.visible = !asking;
+		exportButton.visible = !asking;
+		kindConfirm.setMessage(Component.translatable(kindPending ? "screen.ak_blueprints.desk.kind.confirm" : "screen.ak_blueprints.desk.first.confirm"));
 		Identifier kindShown = kindPending ? pendingKind : shown == null ? null : shown.kind();
 		if (kindShown != null) kindButton.setMessage(Component.translatable("screen.ak_blueprints.desk.kind", BlueprintItem.kindName(kindShown)));
 	}
@@ -337,6 +367,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			Component name = Component.translatable("group.ak_blueprints." + g);
 			b.setMessage(locked ? Component.literal("■").append(name).withStyle(ChatFormatting.YELLOW) : Component.literal("□").append(name));
 		}
+		layoutRow2();
 
 		for (int i = 0; i < selectButtons.size(); i++) {
 			Button b = selectButtons.get(i);
@@ -354,6 +385,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		nextButton.setTooltip(Tooltip.create(Component.translatable(count == 0 ? "screen.ak_blueprints.desk.next.none"
 				: count == 1 ? "screen.ak_blueprints.desk.next.one" : "screen.ak_blueprints.desk.next.two")));
 		backButton.active = v.canBack();
+		firstButton.active = v.canBack();
+		if (!v.canBack()) pendingFirst = false;
 
 		boolean hasInput = !v.input().isEmpty();
 		inputSelectButton.visible = hasInput;
@@ -371,6 +404,37 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				: "screen.ak_blueprints.desk.make.none")));
 	}
 
+	/**
+	 * 2段目（変化の大きさ・止める）の幅を、文字の長さに合わせて決め直す。どのボタンにも文字が入る幅をとり、残りは同じだけ足す。
+	 * 選んだ・止めた時の印（●・■）が付いても幅が変わらないように、印を付けた長さで測る。入りきらない時は、長さの割合で縮める。
+	 */
+	private void layoutRow2() {
+		List<Button> row = new ArrayList<>();
+		List<Integer> need = new ArrayList<>();
+		Change[] changes = Change.values();
+		for (int i = 0; i < changes.length; i++) {
+			row.add(changeButtons.get(i));
+			need.add(font.width(Component.literal("● ").append(Component.translatable("change.ak_blueprints." + changes[i].id()))) + 8);
+		}
+		int changeCount = row.size();
+		for (int i = 0; i < lockButtons.size() && i < lockGroups.size(); i++) {
+			Component name = Component.translatable("group.ak_blueprints." + lockGroups.get(i));
+			row.add(lockButtons.get(i));
+			need.add(Math.max(font.width(Component.literal("■").append(name)), font.width(Component.literal("□").append(name))) + 8);
+		}
+		int space = width - 2 * M - CLOSE_W - 4 - 2 * (row.size() - 1) - 6;
+		int sum = need.stream().mapToInt(Integer::intValue).sum();
+		int extra = Math.max(0, space - sum) / row.size();
+		int x = M;
+		for (int i = 0; i < row.size(); i++) {
+			if (i == changeCount) x += 6;
+			int w = sum <= space ? need.get(i) + extra : need.get(i) * space / sum;
+			row.get(i).setX(x);
+			row.get(i).setWidth(w);
+			x += w + 2;
+		}
+	}
+
 	private List<Button> allButtons() {
 		List<Button> out = new ArrayList<>();
 		out.add(kindButton);
@@ -383,6 +447,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		out.add(nextButton);
 		out.add(rejectButton);
 		out.add(backButton);
+		out.add(firstButton);
 		out.add(inputSelectButton);
 		out.add(inputTakeButton);
 		out.add(makeButton);
@@ -432,17 +497,14 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				g.text(font, wild, x1 - 3 - font.width(wild), y0 + 3, 0xFF90E090);
 			}
 		}
-		// 下の段の文字：世代と枠
-		Component gen = Component.translatable("screen.ak_blueprints.desk.generation", v.generation());
-		int genX = backButton.getX() + backButton.getWidth() + 6;
-		g.text(font, gen, genX, bottom1() + 4, TEXT);
-		int inputLeft = genX + font.width(gen) + 10;
+		// 下の段の文字：枠
+		int inputLeft = bookButton.getX() + bookButton.getWidth() + 10;
 		BlueprintComponent input = v.inputBlueprint();
 		if (input != null) {
 			int right = inputSelectButton.getX() - 4;
 			int textLeft = inputLeft + 18;
+			if (right - inputLeft >= 16) g.item(v.input(), inputLeft, bottom1());
 			if (right - textLeft > 10) {
-				g.item(v.input(), inputLeft, bottom1());
 				g.text(font, font.plainSubstrByWidth(v.input().getHoverName().getString(), right - textLeft), textLeft, bottom1() + 4, TEXT);
 			}
 		} else {
@@ -453,11 +515,15 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				g.setTooltipForNextFrame(font, Tooltip.splitTooltip(minecraft, Component.translatable("screen.ak_blueprints.desk.input.empty.tooltip")), mouseX, mouseY);
 			}
 		}
-		// 知らせ・種類を変える確かめ
+		// 知らせ・確かめ（種類を変える・最初へ）・世代（いちばん下の右）
 		int noticeY = bottom2() + ROW_H + 3;
-		if (pendingKind != null) {
-			Component ask = Component.translatable("screen.ak_blueprints.desk.kind.ask", BlueprintItem.kindName(pendingKind));
-			g.text(font, ask, kindConfirm.getX() - 4 - font.width(ask), bottom2() + 4, 0xFFFFC060);
+		Component gen = Component.translatable("screen.ak_blueprints.desk.generation", v.generation());
+		g.text(font, gen, width - M - font.width(gen), noticeY, TEXT);
+		Component ask = pendingKind != null ? Component.translatable("screen.ak_blueprints.desk.kind.ask", BlueprintItem.kindName(pendingKind))
+				: pendingFirst ? Component.translatable("screen.ak_blueprints.desk.first.ask") : null;
+		if (ask != null) {
+			// 確かめている間は、名前・設計図にする・書き出すを隠して、その段に出す（containerTick）
+			g.text(font, font.plainSubstrByWidth(ask.getString(), kindConfirm.getX() - 4 - M), M, bottom2() + 4, 0xFFFFC060);
 		}
 		if (!v.notice().isEmpty()) {
 			boolean good = v.notice().endsWith(".made");

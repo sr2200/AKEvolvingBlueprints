@@ -180,6 +180,14 @@ class NextGenerationTest {
 		assertFalse(history.canGoBack());
 		assertTrue(history.back().isEmpty());
 
+		// 最初へ：覚えている中でいちばん前に戻り、覚えは空になる
+		history.push(g1);
+		history.push(g2);
+		history.push(g3);
+		assertEquals(g2, history.first().orElseThrow(), "捨てたものより前には戻らない");
+		assertFalse(history.canGoBack());
+		assertTrue(history.first().isEmpty());
+
 		History<Generation> none = new History<>(0);
 		none.push(g1);
 		assertFalse(none.canGoBack(), "0 なら戻れない");

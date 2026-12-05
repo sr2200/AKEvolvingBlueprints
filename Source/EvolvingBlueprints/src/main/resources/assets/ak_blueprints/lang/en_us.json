@@ -140,7 +140,7 @@
 	"message.ak_blueprints.marker.blocked": "The marker spot is blocked (just outside the front-left corner)",
 	"message.ak_blueprints.marker.unknown_kind": "The kind of this blueprint was not found",
 	"message.ak_blueprints.marker.complete": "%s is complete!",
-	"tooltip.ak_blueprints.blueprint.use": "Use on the ground to place a build marker. Use in the air to turn it",
+	"tooltip.ak_blueprints.blueprint.use": "Use on the ground to place a build marker. Use in the air, or sneak and scroll, to turn it",
 	"screen.ak_blueprints.marker.counting": "Counting...",
 	"screen.ak_blueprints.marker.progress": "%s%% complete (%s / %s)",
 	"screen.ak_blueprints.marker.layer.all": "Show: All",

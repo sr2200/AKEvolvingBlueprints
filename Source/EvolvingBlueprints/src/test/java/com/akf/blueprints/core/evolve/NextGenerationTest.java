@@ -241,4 +241,42 @@ class NextGenerationTest {
 			}
 		}
 	}
+
+	@Test
+	void resizeAddsChildrenOfTheParentOrWildOnes() {
+		SplittableRandom r = new SplittableRandom(21);
+		NextGeneration four = new NextGeneration(new Settings(4, 0, 2, 20));
+		NextGeneration nine = new NextGeneration(new Settings(9, 0, 2, 20));
+		for (int i = 0; i < 100; i++) {
+			// 親のいる世代：今の4案は残り、足した5案は親を変えた案（止めたまとまりは親のまま）
+			Candidate p = cottage(r);
+			Generation g = made(four.select(List.of(p), Change.NORMAL, Set.of(), r));
+			NextGeneration.Resized grown = nine.resize(g, Change.NORMAL, Set.of("shape"), List.of(), r);
+			assertEquals(9, grown.generation().size());
+			assertEquals(g.candidates(), grown.generation().candidates().subList(0, 4));
+			assertEquals(List.of(0, 1, 2, 3, -1, -1, -1, -1, -1), grown.from());
+			assertEquals(p, grown.generation().parent());
+			for (int k = 4; k < 9; k++) assertSameGroups(p.genome(), grown.generation().get(k).genome(), Set.of("shape"));
+			assertDistinct(grown.generation(), 2);
+
+			// 最初の世代：足すのは野生の案
+			Generation first = four.first(COTTAGE, r);
+			Generation firstNine = nine.resize(first, Change.NORMAL, Set.of(), List.of(), r).generation();
+			assertEquals(9, firstNine.size());
+			assertNull(firstNine.parent());
+		}
+	}
+
+	@Test
+	void resizeKeepsSelectedSlotsWhenShrinking() {
+		SplittableRandom r = new SplittableRandom(22);
+		NextGeneration nine = new NextGeneration(new Settings(9, 0, 2, 20));
+		NextGeneration four = new NextGeneration(new Settings(4, 0, 2, 20));
+		Generation g = nine.first(COTTAGE, r);
+		NextGeneration.Resized shrunk = four.resize(g, Change.NORMAL, Set.of(), List.of(8, 5), r);
+		assertEquals(List.of(0, 1, 5, 8), shrunk.from());
+		assertEquals(List.of(g.get(0), g.get(1), g.get(5), g.get(8)), shrunk.generation().candidates());
+		// 同じ数なら、そのまま
+		assertEquals(g.candidates(), nine.resize(g, Change.NORMAL, Set.of(), List.of(), r).generation().candidates());
+	}
 }

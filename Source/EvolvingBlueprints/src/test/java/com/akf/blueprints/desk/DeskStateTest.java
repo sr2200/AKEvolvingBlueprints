@@ -19,7 +19,7 @@ import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** T23：机の記録と操作（design.md 2.6）。選ぶ・次の世代へ・どれもいや・戻る・材料の組・種類・枠の設計図・設計図にする・保存。 */
+/** T23：机の記録と操作（design.md 2.6）。T37：案の数を設定にそろえる（R38）。選ぶ・次の世代へ・どれもいや・戻る・材料の組・種類・枠の設計図・設計図にする・保存。 */
 class DeskStateTest {
 	private static final Identifier COTTAGE = Identifier.fromNamespaceAndPath("ak_blueprints", "cottage");
 	private static final Identifier TOWER = Identifier.fromNamespaceAndPath("ak_blueprints", "tower");
@@ -235,6 +235,46 @@ class DeskStateTest {
 				if (inTarget) assertEquals(id, to.material(gene, j).id(), gene + " " + i);
 				else assertEquals(i, j, "kept when the target has no such material");
 			}
+		}
+	}
+
+	@Test
+	void fitCountFollowsTheSetting() {
+		com.akf.blueprints.config.ModConfig config = com.akf.blueprints.config.ModConfig.get();
+		int saved = config.candidateCount;
+		try {
+			// 4案の世代を作ってから、設定を 9 に：開くと 9案になり、今の案・番号・選び方は残る
+			config.candidateCount = 4;
+			desk.select(0, false);
+			desk.next(defs, null, random);
+			desk.select(2, false);
+			DeskState.Snapshot before = desk.current();
+			assertEquals(4, before.candidates().size());
+			assertFalse(desk.fitCount(defs, random), "same count: nothing to do");
+
+			config.candidateCount = 9;
+			assertTrue(desk.fitCount(defs, random));
+			DeskState.Snapshot nine = desk.current();
+			assertEquals(9, nine.candidates().size());
+			assertEquals(before.candidates(), nine.candidates().subList(0, 4));
+			assertEquals(before.generation(), nine.generation());
+			assertEquals(before.parent(), nine.parent());
+			assertEquals(List.of(2), nine.selected());
+			assertTrue(desk.canGoBack(), "history is kept");
+
+			// 9 から 4 へ：選んだ案は残り、選び方は新しい番号になる
+			desk.select(2, false);
+			desk.select(7, false);
+			Genome chosen = nine.candidates().get(7);
+			config.candidateCount = 4;
+			assertTrue(desk.fitCount(defs, random));
+			DeskState.Snapshot four = desk.current();
+			assertEquals(4, four.candidates().size());
+			assertEquals(nine.candidates().subList(0, 3), four.candidates().subList(0, 3));
+			assertEquals(chosen, four.candidates().get(3));
+			assertEquals(List.of(3), four.selected());
+		} finally {
+			config.candidateCount = saved;
 		}
 	}
 

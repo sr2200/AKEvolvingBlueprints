@@ -171,6 +171,29 @@ public final class DeskState {
 		lineage = List.of();
 	}
 
+	/**
+	 * 今の世代の案の数を、設定 {@code candidate_count} にそろえる（R38。机を開いた時、design.md 2.14）。
+	 * 世代の番号・選び方（残った枠）・「戻る」の記録はそのまま。
+	 *
+	 * @return 変えたか
+	 */
+	public boolean fitCount(Definitions defs, RandomGenerator random) {
+		if (current == null || current.candidates().size() == DeskRules.settings().count()) return false;
+		Optional<Resolved> desk = resolve(defs);
+		if (desk.isEmpty()) return false;
+		Resolved r = desk.get();
+		NextGeneration.Resized resized = next(r, site).resize(generation(r), change, locks, current.selected(), random);
+		List<Integer> from = resized.from();
+		List<Integer> sel = current.selected().stream()
+				.map(s -> s == DeskRules.INPUT_SLOT ? s : from.indexOf(s))
+				.filter(s -> s >= 0)
+				.toList();
+		Generation g = resized.generation();
+		current = new Snapshot(current.kind(), current.palette(), current.generation(), g.candidates().stream().map(Candidate::genome).toList(),
+				g.parentIfAny().map(Candidate::genome), g.wildSlot(), sel);
+		return true;
+	}
+
 	/** 枠を選ぶ・外す（design.md 4.1）。2つを超えると、いちばん前に選んだものが外れる。 */
 	public Optional<Notice> select(int slot, boolean hasInput) {
 		if (current == null) return Optional.of(Notice.NO_KIND);

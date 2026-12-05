@@ -29,7 +29,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * T17・T29：設計図帳の画面も開く。T17：設計図を持った時の半透明の表示、印を置いた後のまわりの表示、印の画面が、落ちずに出る。
+ * T17・T29・T33：設計図帳の画面も開く。T33：しゃがんでホイールで向きが変わる。T17：設計図を持った時の半透明の表示、印を置いた後のまわりの表示、印の画面が、落ちずに出る。
  * スクリーンショット {@code build_ghost}・{@code build_marker}・{@code marker_screen}・{@code build_done}。
  * {@code runClientGameTestMinimal} でも同じように動く。
  */
@@ -64,6 +64,26 @@ public class BuildClientGameTest implements FabricClientGameTest {
 			});
 			context.takeScreenshot("build_ghost");
 
+			// T33：しゃがんでホイールで向きが変わり、ホットバーは変わらない。しゃがまなければホットバーが変わる
+			int slot = context.computeOnClient(c -> c.player.getInventory().getSelectedSlot());
+			int turns = context.computeOnClient(c -> BuildGhosts.INSTANCE.turns());
+			context.getInput().holdKey(o -> o.keyShift);
+			context.waitTicks(2);
+			context.getInput().scroll(1);
+			context.waitTicks(1);
+			assertScroll(context, Math.floorMod(turns + 1, 4), slot, "sneak + scroll up");
+			context.getInput().scroll(-1);
+			context.waitTicks(1);
+			assertScroll(context, turns, slot, "sneak + scroll down");
+			context.getInput().releaseKey(o -> o.keyShift);
+			context.waitTicks(2);
+			context.getInput().scroll(-1);
+			context.waitTicks(1);
+			assertScroll(context, turns, Math.floorMod(slot + 1, 9), "scroll without sneaking");
+			context.getInput().scroll(1);
+			context.waitTicks(1);
+			assertScroll(context, turns, slot, "scroll back without sneaking");
+
 			// 印を置く
 			context.runOnClient(c -> {
 				if (!(c.hitResult instanceof BlockHitResult hit)) throw new AssertionError("not looking at a block");
@@ -80,6 +100,19 @@ public class BuildClientGameTest implements FabricClientGameTest {
 				if (GhostRenderer.build().isEmpty()) throw new AssertionError("no ghost around the marker");
 			});
 			context.takeScreenshot("build_marker");
+
+			// T33：設計図を持っていなければ、しゃがんでもホットバーが変わる
+			int emptySlot = context.computeOnClient(c -> c.player.getInventory().getSelectedSlot());
+			int emptyTurns = context.computeOnClient(c -> BuildGhosts.INSTANCE.turns());
+			context.getInput().holdKey(o -> o.keyShift);
+			context.waitTicks(2);
+			context.getInput().scroll(-1);
+			context.waitTicks(1);
+			assertScroll(context, emptyTurns, Math.floorMod(emptySlot + 1, 9), "sneak + scroll without a blueprint");
+			context.getInput().scroll(1);
+			context.waitTicks(1);
+			context.getInput().releaseKey(o -> o.keyShift);
+			context.waitTicks(2);
 
 			// 印の画面
 			BlockPos markerPos = context.computeOnClient(c -> BuildMarkerBlockEntity.clientMarkers().iterator().next().getBlockPos());
@@ -127,5 +160,16 @@ public class BuildClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("book_screen");
 			context.setScreen(() -> null);
 		}
+	}
+
+	/** T33：向きとホットバーの選択が、思ったとおりか。 */
+	private static void assertScroll(ClientGameTestContext context, int turns, int slot, String what) {
+		context.runOnClient(c -> {
+			int t = BuildGhosts.INSTANCE.turns();
+			int s = c.player.getInventory().getSelectedSlot();
+			if (t != turns || s != slot) {
+				throw new AssertionError(what + ": turns " + t + " (expected " + turns + "), slot " + s + " (expected " + slot + ")");
+			}
+		});
 	}
 }

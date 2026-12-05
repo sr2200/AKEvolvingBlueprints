@@ -75,9 +75,10 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		return true;
 	}
 
-	/** 画面を開く。初めてなら最初の世代を作る。 */
+	/** 画面を開く。初めてなら最初の世代を作る。案の数が設定と違えば、そろえる（R38）。 */
 	public void open(ServerPlayer player) {
 		ensureStarted();
+		if (state.fitCount(Definitions.current(), random())) setChanged();
 		player.openMenu(this);
 		if (player.containerMenu instanceof DeskMenu menu && menu.pos().equals(worldPosition)) {
 			user = player.getUUID();

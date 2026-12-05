@@ -15,14 +15,20 @@
 	"roles": {
 		"wall": [
 			"ak_blueprints:spruce",
+			"ak_blueprints:stripped_spruce",
 			"ak_blueprints:dark_oak",
+			"ak_blueprints:calcite",
+			"ak_blueprints:polished_diorite",
 			"ak_blueprints:cobblestone",
 			"ak_blueprints:stone_bricks",
-			"ak_blueprints:deepslate_bricks"
+			"ak_blueprints:deepslate_bricks",
+			"ak_blueprints:polished_deepslate"
 		],
 		"frame": [
 			"ak_blueprints:spruce",
+			"ak_blueprints:stripped_spruce",
 			"ak_blueprints:dark_oak",
+			"ak_blueprints:stripped_dark_oak",
 			"ak_blueprints:oak"
 		],
 		"roof_mat": [
@@ -30,13 +36,16 @@
 			"ak_blueprints:spruce",
 			"ak_blueprints:deepslate_tiles",
 			"ak_blueprints:cobbled_deepslate",
-			"ak_blueprints:stone_bricks"
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:polished_deepslate",
+			"ak_blueprints:oxidized_copper"
 		],
 		"floor": [
 			"ak_blueprints:spruce",
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:cobblestone",
-			"ak_blueprints:stone_bricks"
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:polished_deepslate"
 		],
 		"glass": [
 			"ak_blueprints:glass",
@@ -49,7 +58,34 @@
 			"ak_blueprints:stone_bricks",
 			"ak_blueprints:cobblestone",
 			"ak_blueprints:deepslate_bricks",
-			"ak_blueprints:cobbled_deepslate"
+			"ak_blueprints:cobbled_deepslate",
+			"ak_blueprints:polished_diorite"
+		],
+		"base_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:cobbled_deepslate",
+			"ak_blueprints:deepslate_bricks",
+			"ak_blueprints:polished_deepslate",
+			"ak_blueprints:tuff",
+			"ak_blueprints:polished_tuff"
+		],
+		"trim_mat": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:oak",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:deepslate_bricks",
+			"ak_blueprints:polished_diorite"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:diorite",
+			"ak_blueprints:polished_diorite",
+			"ak_blueprints:calcite",
+			"ak_blueprints:cobbled_deepslate",
+			"ak_blueprints:deepslate_bricks"
 		]
 	}
 }

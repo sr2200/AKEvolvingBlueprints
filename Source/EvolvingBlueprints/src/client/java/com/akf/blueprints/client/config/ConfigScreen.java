@@ -5,12 +5,14 @@ import dev.isxander.yacl3.api.ConfigCategory;
 import dev.isxander.yacl3.api.Option;
 import dev.isxander.yacl3.api.OptionDescription;
 import dev.isxander.yacl3.api.YetAnotherConfigLib;
+import dev.isxander.yacl3.api.controller.CyclingListControllerBuilder;
 import dev.isxander.yacl3.api.controller.DoubleSliderControllerBuilder;
 import dev.isxander.yacl3.api.controller.IntegerSliderControllerBuilder;
 import dev.isxander.yacl3.api.controller.TickBoxControllerBuilder;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.Arrays;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -30,10 +32,20 @@ public final class ConfigScreen {
 				.title(Component.translatable(KEY + "title"))
 				.category(ConfigCategory.createBuilder()
 						.name(Component.translatable(KEY + "category.desk"))
+						.option(Option.<Integer>createBuilder()
+								.name(Component.translatable(KEY + "candidate_count"))
+								.description(OptionDescription.of(Component.translatable(KEY + "candidate_count.description")))
+								.binding(ModConfig.DEFAULT_CANDIDATE_COUNT, () -> e.candidateCount, v -> e.candidateCount = v)
+								.controller(option -> CyclingListControllerBuilder.create(option)
+										.values(Arrays.stream(ModConfig.CANDIDATE_COUNTS).boxed().toList())
+										.formatValue(v -> Component.literal(String.valueOf(v))))
+								.build())
 						.option(doubleSlider("wild_candidate_chance", ModConfig.DEFAULT_WILD_CANDIDATE_CHANCE,
 								() -> e.wildCandidateChance, v -> e.wildCandidateChance = v, 0.0, 1.0, 0.01))
 						.option(intSlider("min_difference", ModConfig.DEFAULT_MIN_DIFFERENCE, () -> e.minDifference, v -> e.minDifference = v,
 								ModConfig.MIN_MIN_DIFFERENCE, ModConfig.MAX_MIN_DIFFERENCE))
+						.option(intSlider("min_visible_difference", ModConfig.DEFAULT_MIN_VISIBLE_DIFFERENCE, () -> e.minVisibleDifference,
+								v -> e.minVisibleDifference = v, ModConfig.MIN_MIN_VISIBLE_DIFFERENCE, ModConfig.MAX_MIN_VISIBLE_DIFFERENCE))
 						.option(intSlider("history_limit", ModConfig.DEFAULT_HISTORY_LIMIT, () -> e.historyLimit, v -> e.historyLimit = v,
 								ModConfig.MIN_HISTORY_LIMIT, ModConfig.MAX_HISTORY_LIMIT))
 						.option(intSlider("max_width", ModConfig.DEFAULT_MAX_SIDE, () -> e.maxWidth, v -> e.maxWidth = v,

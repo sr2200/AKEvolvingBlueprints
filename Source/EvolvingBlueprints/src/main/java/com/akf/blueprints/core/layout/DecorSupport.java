@@ -16,7 +16,7 @@ public final class DecorSupport {
 	/** はり付く飾り。 */
 	static final Set<BuildingRole> HANGING = EnumSet.of(BuildingRole.DECOR_LIGHT, BuildingRole.DECOR_BANNER);
 	/** はり付ける後ろになれる役割（全部のブロックになるもの）。 */
-	static final Set<BuildingRole> SUPPORT = EnumSet.of(BuildingRole.FOUNDATION, BuildingRole.FLOOR, BuildingRole.WALL,
+	static final Set<BuildingRole> SUPPORT = EnumSet.of(BuildingRole.FOUNDATION, BuildingRole.FLOOR, BuildingRole.WALL, BuildingRole.WALL_MIX,
 			BuildingRole.FRAME, BuildingRole.ROOF_TOP, BuildingRole.ROOF_TRIM_TOP, BuildingRole.ACCENT, BuildingRole.DECOR_CHIMNEY);
 
 	private DecorSupport() {

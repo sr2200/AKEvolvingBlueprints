@@ -22,7 +22,8 @@ import net.minecraft.world.level.biome.Biome;
  * @param biomes     最初の材料の組に選ぶバイオーム（ID か、{@code #} を付けたタグ）
  * @param priority   合う組が2つ以上の時、大きい方を選ぶ
  * @param decoration 使う飾り（無ければ {@link DecorationDef#NONE}）
- * @param roles      材料の遺伝子の名前（{@link BuildingPlan#MATERIAL_GENES}）→ 材料の候補（見た目の近い順。空でない）
+ * @param roles      材料の遺伝子の名前（{@link BuildingPlan#MATERIAL_GENES}）→ 材料の候補（見た目の近い順。空でない）。
+ *                   {@link BuildingPlan#MATERIAL_FALLBACK} の役割は省ける（代わりの役割の候補を使う）
  */
 public record PaletteDef(Identifier id, List<String> biomes, int priority, DecorationDef decoration, Map<String, List<MaterialDef>> roles) {
 	public PaletteDef {
@@ -30,6 +31,7 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 		Map<String, List<MaterialDef>> copy = new LinkedHashMap<>();
 		for (String role : BuildingPlan.MATERIAL_GENES) {
 			List<MaterialDef> list = roles.get(role);
+			if ((list == null || list.isEmpty()) && BuildingPlan.MATERIAL_FALLBACK.containsKey(role)) list = copy.get(BuildingPlan.MATERIAL_FALLBACK.get(role));
 			if (list == null || list.isEmpty()) throw new IllegalArgumentException("palette " + id + " has no " + role);
 			copy.put(role, List.copyOf(list));
 		}

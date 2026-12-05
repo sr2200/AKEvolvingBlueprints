@@ -67,7 +67,7 @@ public class DeskServerTests {
 		helper.assertTrue(DeskMenu.openDesk(player, id + 1) == null, "a wrong menu number is accepted");
 		DeskState state = desk.state();
 		helper.assertTrue(state.started(), "first generation was not made");
-		helper.assertValueEqual(state.current().candidates().size(), DeskRules.COUNT, "candidates");
+		helper.assertValueEqual(state.current().candidates().size(), DeskRules.settings().count(), "candidates");
 
 		// 次の世代へ・戻る
 		var first = state.current().candidates();

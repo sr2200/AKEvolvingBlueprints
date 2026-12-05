@@ -6,27 +6,35 @@
 	"roles": {
 		"wall": [
 			"ak_blueprints:acacia",
+			"ak_blueprints:stripped_acacia",
 			"ak_blueprints:terracotta",
+			"ak_blueprints:orange_terracotta",
+			"ak_blueprints:brown_terracotta",
+			"ak_blueprints:packed_mud",
 			"ak_blueprints:mud_bricks",
 			"ak_blueprints:smooth_red_sandstone",
 			"ak_blueprints:oak"
 		],
 		"frame": [
 			"ak_blueprints:acacia",
+			"ak_blueprints:stripped_acacia",
 			"ak_blueprints:dark_oak",
+			"ak_blueprints:stripped_dark_oak",
 			"ak_blueprints:oak"
 		],
 		"roof_mat": [
 			"ak_blueprints:acacia",
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:mud_bricks",
-			"ak_blueprints:red_sandstone"
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:granite"
 		],
 		"floor": [
 			"ak_blueprints:acacia",
 			"ak_blueprints:oak",
 			"ak_blueprints:mud_bricks",
-			"ak_blueprints:cobblestone"
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:polished_granite"
 		],
 		"glass": [
 			"ak_blueprints:glass",
@@ -38,7 +46,34 @@
 			"ak_blueprints:cobblestone",
 			"ak_blueprints:terracotta",
 			"ak_blueprints:mud_bricks",
-			"ak_blueprints:red_sandstone"
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:granite"
+		],
+		"base_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:granite",
+			"ak_blueprints:polished_granite",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:packed_mud",
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:terracotta"
+		],
+		"trim_mat": [
+			"ak_blueprints:acacia",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:oak",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:red_sandstone",
+			"ak_blueprints:granite"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:terracotta",
+			"ak_blueprints:orange_terracotta",
+			"ak_blueprints:brown_terracotta",
+			"ak_blueprints:packed_mud",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:granite",
+			"ak_blueprints:cobblestone"
 		]
 	}
 }

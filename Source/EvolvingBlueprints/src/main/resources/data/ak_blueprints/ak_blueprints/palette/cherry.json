@@ -7,13 +7,19 @@
 	"roles": {
 		"wall": [
 			"ak_blueprints:cherry",
+			"ak_blueprints:stripped_cherry",
 			"ak_blueprints:pale_oak",
+			"ak_blueprints:stripped_pale_oak",
 			"ak_blueprints:birch",
 			"ak_blueprints:oak",
-			"ak_blueprints:quartz"
+			"ak_blueprints:calcite",
+			"ak_blueprints:polished_diorite",
+			"ak_blueprints:quartz",
+			"ak_blueprints:smooth_quartz"
 		],
 		"frame": [
 			"ak_blueprints:cherry",
+			"ak_blueprints:stripped_cherry",
 			"ak_blueprints:birch",
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:oak"
@@ -22,13 +28,15 @@
 			"ak_blueprints:cherry",
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:spruce",
-			"ak_blueprints:deepslate_tiles"
+			"ak_blueprints:deepslate_tiles",
+			"ak_blueprints:resin_bricks"
 		],
 		"floor": [
 			"ak_blueprints:cherry",
 			"ak_blueprints:birch",
 			"ak_blueprints:oak",
-			"ak_blueprints:stone_bricks"
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:polished_diorite"
 		],
 		"glass": [
 			"ak_blueprints:glass",
@@ -40,7 +48,33 @@
 			"ak_blueprints:stone_bricks",
 			"ak_blueprints:tuff_bricks",
 			"ak_blueprints:cobblestone",
+			"ak_blueprints:quartz",
+			"ak_blueprints:polished_diorite"
+		],
+		"base_mat": [
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:tuff_bricks",
+			"ak_blueprints:polished_tuff",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:polished_diorite",
 			"ak_blueprints:quartz"
+		],
+		"trim_mat": [
+			"ak_blueprints:cherry",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:birch",
+			"ak_blueprints:oak",
+			"ak_blueprints:quartz",
+			"ak_blueprints:resin_bricks"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:pale_oak",
+			"ak_blueprints:birch",
+			"ak_blueprints:cherry",
+			"ak_blueprints:calcite",
+			"ak_blueprints:polished_diorite",
+			"ak_blueprints:quartz",
+			"ak_blueprints:tuff_bricks"
 		]
 	}
 }

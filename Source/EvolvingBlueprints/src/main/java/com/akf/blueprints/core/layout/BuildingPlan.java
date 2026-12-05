@@ -8,7 +8,10 @@ import java.util.TreeMap;
 /** 組み立ての途中の、数で表した建物（小屋・塔の共通）。直す決まりはこれを変える。 */
 public abstract class BuildingPlan {
 	/** 材料の遺伝子の名前（材料の組の役割）。 */
-	public static final List<String> MATERIAL_GENES = List.of("wall", "frame", "roof_mat", "floor", "glass", "accent");
+	/** 材料の遺伝子（材料の組の役割の名前）。後ろの3つは 2026-12-05 に足した（R41・R42。design.md 2.14）。 */
+	public static final List<String> MATERIAL_GENES = List.of("wall", "frame", "roof_mat", "floor", "glass", "accent", "base_mat", "trim_mat", "wall_mix_mat");
+	/** 材料の組に無くてもよい材料の遺伝子 → 代わりに使う候補の役割（前の版のデータパックも読めるように）。 */
+	public static final Map<String, String> MATERIAL_FALLBACK = Map.of("base_mat", "accent", "trim_mat", "frame", "wall_mix_mat", "wall");
 
 	public final Site site;
 	public final MaterialLookup lookup;
@@ -16,11 +19,14 @@ public abstract class BuildingPlan {
 	public final Map<String, Integer> materials = new TreeMap<>();
 	/** 土台の高さ。 */
 	public int foundation;
+	/** 壁の混ぜ方（{@link WallMix}。範囲の外は 0 と同じ）。 */
+	public final int wallMix;
 
 	protected BuildingPlan(Genome genome, Site site, MaterialLookup lookup) {
 		this.site = site;
 		this.lookup = lookup;
 		for (String m : MATERIAL_GENES) materials.put(m, Math.max(0, genome.get(m, 0)));
+		this.wallMix = genome.get(WallMix.GENE, WallMix.NONE);
 	}
 
 	protected static int gene(Genome g, String name, int fallback, int min, int max) {

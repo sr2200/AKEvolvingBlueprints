@@ -6,6 +6,7 @@ import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.data.KindDef;
 import com.akf.blueprints.data.PaletteDef;
+import com.akf.blueprints.config.ModConfig;
 import com.akf.blueprints.desk.DeskRules;
 import com.akf.blueprints.desk.DeskView;
 import com.akf.blueprints.item.BlueprintComponent;
@@ -37,8 +38,12 @@ import org.jspecify.annotations.Nullable;
  * 操作はすべて {@link DeskActionC2S}・{@link MakeBlueprintC2S} で送り、結果を待って表示を変える。
  */
 public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
-	/** GLFW の番号（左ボタン・Esc）。 */
-	private static final int MOUSE_LEFT = 0;
+	/**
+	 * 左ボタンの番号。26.x の Minecraft は GLFW の番号に 1 を足して渡す（左 = 1。{@code InputConstants.MOUSE_BUTTON_LEFT}）。
+	 * 0 にすると、ドラッグで回す・ダブルクリックで大きくするが効かない。
+	 */
+	private static final int MOUSE_LEFT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+	/** GLFW のキーの番号（Esc）。 */
 	private static final int KEY_ESCAPE = 256;
 	private static final int M = 4;
 	private static final int ROW_H = 16;
@@ -64,7 +69,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	/** 「最初へ」を押して、確かめを待っているか（種類を変える確かめと同じ所に出す）。 */
 	private boolean pendingFirst;
 	private int zoomed = -1;
-	private final float[] yawOffset = new float[DeskRules.COUNT];
+	private final float[] yawOffset = new float[DeskRules.MAX_COUNT];
 	private int dragging = -1;
 
 	private Button kindButton;
@@ -94,12 +99,43 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 	// ---- 配置 ----
 
+	/** 並べる案の数：受け取った世代の案の数（R38。サーバーの設定で決まる）。まだ届いていなければ、この PC の設定。 */
+	private int shownCount() {
+		DeskView v = shown != null ? shown : menu.view();
+		int n = v == null ? 0 : Math.min(DeskRules.MAX_COUNT, v.candidates().size());
+		return n > 0 ? n : ModConfig.nearestCandidateCount(ModConfig.get().candidateCount);
+	}
+
+	/** 列の数：4つ以下は横1列、6・9は3列（design.md 4.1・2.14）。 */
+	private int columns() {
+		int n = shownCount();
+		return n <= 4 ? Math.max(1, n) : 3;
+	}
+
+	private int rows() {
+		return (shownCount() + columns() - 1) / columns();
+	}
+
 	private int cardWidth() {
-		return (width - M * (DeskRules.COUNT + 1)) / DeskRules.COUNT;
+		return (width - M * (columns() + 1)) / columns();
+	}
+
+	/** 案の欄の高さ（立体と「選ぶ」）。 */
+	private int cardHeight() {
+		return (cardsBottom() - CARDS_TOP - M * (rows() - 1)) / rows();
 	}
 
 	private int cardX(int i) {
-		return M + i * (cardWidth() + M);
+		return M + (i % columns()) * (cardWidth() + M);
+	}
+
+	private int cardY(int i) {
+		return CARDS_TOP + (i / columns()) * (cardHeight() + M);
+	}
+
+	/** 案の立体の下の端（「選ぶ」の上）。 */
+	private int pictureBottom(int i) {
+		return zoomed == i ? cardsBottom() - SELECT_H - 1 : cardY(i) + cardHeight() - SELECT_H - 1;
 	}
 
 	private int cardsBottom() {
@@ -163,11 +199,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			x += bw + 2;
 		}
 
-		// 案の「選ぶ」
-		for (int i = 0; i < DeskRules.COUNT; i++) {
+		// 案の「選ぶ」（場所と幅は refresh で、案の数に合わせて決める）
+		for (int i = 0; i < DeskRules.MAX_COUNT; i++) {
 			int slot = i;
 			selectButtons.add(addRenderableWidget(Button.builder(Component.empty(), b -> send("select", "", slot, 0, 0))
-					.bounds(cardX(i), cardsBottom() - SELECT_H, cardWidth(), SELECT_H).build()));
+					.bounds(cardX(i), cardY(i) + cardHeight() - SELECT_H, cardWidth(), SELECT_H).build()));
 		}
 
 		// 下の1段目：次の世代へ・どれもいや・戻る・枠
@@ -375,8 +411,13 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			int order = v.selected().indexOf(i);
 			b.setMessage(order < 0 ? Component.translatable("screen.ak_blueprints.desk.select")
 					: Component.translatable("screen.ak_blueprints.desk.selected", order + 1).withStyle(order == 0 ? ChatFormatting.YELLOW : ChatFormatting.AQUA));
-			if (zoomed >= 0 && zoomed == i) b.setX(M);
-			else b.setX(cardX(i));
+			if (zoomed >= 0 && zoomed == i) {
+				b.setX(M);
+				b.setY(cardsBottom() - SELECT_H);
+			} else {
+				b.setX(cardX(i));
+				b.setY(cardY(i) + cardHeight() - SELECT_H);
+			}
 			b.setWidth(zoomed == i ? width - 2 * M : cardWidth());
 		}
 
@@ -473,12 +514,12 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		}
 		// 案
 		float spin = (Util.getMillis() % 72000L) / 72000.0F * 360.0F;
-		for (int i = 0; i < v.candidates().size() && i < DeskRules.COUNT; i++) {
+		for (int i = 0; i < v.candidates().size() && i < DeskRules.MAX_COUNT; i++) {
 			if (zoomed >= 0 && zoomed != i) continue;
 			int x0 = zoomed == i ? M : cardX(i);
 			int x1 = zoomed == i ? width - M : x0 + cardWidth();
-			int y0 = CARDS_TOP;
-			int y1 = cardsBottom() - SELECT_H - 1;
+			int y0 = zoomed == i ? CARDS_TOP : cardY(i);
+			int y1 = pictureBottom(i);
 			g.fill(x0, y0, x1, y1, CARD_BG);
 			int order = v.selected().indexOf(i);
 			if (order >= 0) g.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, order == 0 ? FIRST : SECOND);
@@ -559,10 +600,10 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	/** マウスの下の案の番号（立体の所だけ）。無ければ -1。 */
 	private int cardAt(double mx, double my) {
 		DeskView v = menu.view();
-		if (v == null || my < CARDS_TOP || my >= cardsBottom() - SELECT_H - 1) return -1;
-		if (zoomed >= 0) return mx >= M && mx < width - M ? zoomed : -1;
-		for (int i = 0; i < Math.min(DeskRules.COUNT, v.candidates().size()); i++) {
-			if (mx >= cardX(i) && mx < cardX(i) + cardWidth()) return i;
+		if (v == null) return -1;
+		if (zoomed >= 0) return mx >= M && mx < width - M && my >= CARDS_TOP && my < pictureBottom(zoomed) ? zoomed : -1;
+		for (int i = 0; i < Math.min(DeskRules.MAX_COUNT, v.candidates().size()); i++) {
+			if (mx >= cardX(i) && mx < cardX(i) + cardWidth() && my >= cardY(i) && my < pictureBottom(i)) return i;
 		}
 		return -1;
 	}

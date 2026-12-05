@@ -6,21 +6,28 @@
 	"roles": {
 		"wall": [
 			"ak_blueprints:crimson",
+			"ak_blueprints:stripped_crimson",
 			"ak_blueprints:nether_bricks",
 			"ak_blueprints:red_nether_bricks",
 			"ak_blueprints:polished_blackstone_bricks",
+			"ak_blueprints:polished_blackstone",
 			"ak_blueprints:blackstone",
+			"ak_blueprints:stripped_warped",
 			"ak_blueprints:warped"
 		],
 		"frame": [
 			"ak_blueprints:crimson",
+			"ak_blueprints:stripped_crimson",
 			"ak_blueprints:warped",
-			"ak_blueprints:polished_blackstone_bricks"
+			"ak_blueprints:stripped_warped",
+			"ak_blueprints:polished_blackstone_bricks",
+			"ak_blueprints:polished_basalt"
 		],
 		"roof_mat": [
 			"ak_blueprints:nether_bricks",
 			"ak_blueprints:red_nether_bricks",
 			"ak_blueprints:polished_blackstone_bricks",
+			"ak_blueprints:polished_blackstone",
 			"ak_blueprints:blackstone",
 			"ak_blueprints:crimson",
 			"ak_blueprints:warped"
@@ -29,7 +36,8 @@
 			"ak_blueprints:crimson",
 			"ak_blueprints:warped",
 			"ak_blueprints:nether_bricks",
-			"ak_blueprints:blackstone"
+			"ak_blueprints:blackstone",
+			"ak_blueprints:polished_blackstone"
 		],
 		"glass": [
 			"ak_blueprints:glass",
@@ -40,8 +48,34 @@
 		],
 		"accent": [
 			"ak_blueprints:blackstone",
+			"ak_blueprints:polished_blackstone",
 			"ak_blueprints:polished_blackstone_bricks",
 			"ak_blueprints:nether_bricks",
+			"ak_blueprints:quartz",
+			"ak_blueprints:smooth_quartz"
+		],
+		"base_mat": [
+			"ak_blueprints:blackstone",
+			"ak_blueprints:polished_blackstone",
+			"ak_blueprints:polished_blackstone_bricks",
+			"ak_blueprints:polished_basalt",
+			"ak_blueprints:nether_bricks",
+			"ak_blueprints:red_nether_bricks"
+		],
+		"trim_mat": [
+			"ak_blueprints:crimson",
+			"ak_blueprints:warped",
+			"ak_blueprints:nether_bricks",
+			"ak_blueprints:red_nether_bricks",
+			"ak_blueprints:polished_blackstone_bricks",
+			"ak_blueprints:quartz"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:nether_bricks",
+			"ak_blueprints:red_nether_bricks",
+			"ak_blueprints:blackstone",
+			"ak_blueprints:polished_blackstone",
+			"ak_blueprints:polished_blackstone_bricks",
 			"ak_blueprints:quartz"
 		]
 	}

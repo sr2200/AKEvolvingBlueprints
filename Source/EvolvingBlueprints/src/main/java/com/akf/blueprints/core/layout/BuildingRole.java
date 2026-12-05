@@ -14,6 +14,8 @@ public enum BuildingRole implements Role {
 	FOUNDATION(true, false, true, false),
 	FLOOR(true, false, true, false),
 	WALL(true, false, true, false),
+	/** 壁に混ぜた2つ目の材料（R42。組み立ての最後に {@link #WALL} の一部を置きかえる。{@link WallMix}）。 */
+	WALL_MIX(true, false, true, false),
 	/** 柱と梁。 */
 	FRAME(true, false, true, false),
 	/** 屋根の階段。向きは高い方。 */
@@ -76,6 +78,25 @@ public enum BuildingRole implements Role {
 	@Override
 	public boolean climbable() {
 		return climbable;
+	}
+
+	/**
+	 * 使う材料の遺伝子の名前（{@link BuildingPlan#MATERIAL_GENES}）。材料の組を使わない役割（空気・飾りなど）は null。
+	 * {@code PaletteResolver} の置き換えと同じ対応（見た目の比べ方 {@link LayoutAppearance} が使う。design.md 2.5・2.14）。
+	 */
+	public String materialGene() {
+		return switch (this) {
+			case FOUNDATION -> "base_mat";
+			case FLOOR, STAIR -> "floor";
+			case WALL -> "wall";
+			case WALL_MIX -> "wall_mix_mat";
+			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER -> "frame";
+			case ROOF, ROOF_EDGE, ROOF_TOP -> "roof_mat";
+			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET -> "trim_mat";
+			case WINDOW -> "glass";
+			case ACCENT -> "accent";
+			default -> null;
+		};
 	}
 
 	/** ブロックを置かない所（空気・残す所）。 */

@@ -9,6 +9,8 @@ import net.minecraft.client.input.KeyEvent;
 import com.akf.blueprints.client.ClientDefinitions;
 import com.akf.blueprints.client.DeskMeshes;
 import com.akf.blueprints.client.DraftingDeskScreen;
+import com.akf.blueprints.config.ModConfig;
+import com.akf.blueprints.desk.DeskRules;
 import com.akf.blueprints.desk.DeskView;
 import com.akf.blueprints.menu.DeskMenu;
 import com.akf.blueprints.net.DeskActionC2S;
@@ -21,7 +23,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * T16：机の画面が開き、4案が描かれ（落ちない）、スクリーンショットを撮る（{@code desk_screen}・{@code desk_screen_next}・{@code desk_screen_zoom}）。
+ * T16：机の画面が開き、案が描かれ（落ちない）、スクリーンショットを撮る（{@code desk_screen}・{@code desk_screen_next}・{@code desk_screen_nine} など）。
+ * 案の上を左ボタンでドラッグすると回る（2026-12-05 に直した不具合）。案の数を 9 にすると 9案が3列に並ぶ（R38、T37）。
  * {@code runClientGameTestMinimal} でも同じように動く。
  */
 public class DeskClientGameTest implements FabricClientGameTest {
@@ -45,12 +48,33 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.runOnClient(c -> {
 				DeskView v = ((DeskMenu) c.player.containerMenu).view();
-				if (v.candidates().size() != 4) throw new AssertionError("candidates: " + v.candidates().size());
+				if (v.candidates().size() != DeskRules.settings().count()) throw new AssertionError("candidates: " + v.candidates().size());
 				for (var g : v.candidates()) {
 					if (DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), g).isEmpty()) throw new AssertionError("no mesh for " + g);
 				}
 			});
 			context.takeScreenshot("desk_screen");
+
+			// 1つ目の案の上を左ボタンでドラッグすると回る
+			double[] at = context.computeOnClient(c -> {
+				Screen screen = c.gui.screen();
+				double scale = c.getWindow().getGuiScale();
+				int x = (int) call(screen, "cardX", 0) + (int) call(screen, "cardWidth") / 2;
+				int y = ((int) call(screen, "cardY", 0) + (int) call(screen, "pictureBottom", 0)) / 2;
+				return new double[] {x * scale, y * scale, scale};
+			});
+			context.getInput().setCursorPos(at[0], at[1]);
+			context.waitTicks(1);
+			context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			context.waitTicks(1);
+			context.getInput().moveCursor(30 * at[2], 0);
+			context.waitTicks(2);
+			context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			context.waitTicks(1);
+			context.runOnClient(c -> {
+				float yaw = yawOffset(c.gui.screen())[0];
+				if (yaw == 0) throw new AssertionError("dragging did not turn the design");
+			});
 
 			// 2つ選んで次の世代へ
 			int id = context.computeOnClient(c -> c.player.containerMenu.containerId);
@@ -72,6 +96,14 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.first.confirm").getString()));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().generation() == 0 && !m.view().canBack(), 100);
 
+			// 案の数を 9 にして「どれもいや」：9案が3列に並ぶ（R38）
+			context.runOnClient(c -> ModConfig.get().candidateCount = 9);
+			context.runOnClient(c -> ClientPlayNetworking.send(DeskActionC2S.of(id, "reject")));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().candidates().size() == 9, 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_nine");
+			context.runOnClient(c -> ModConfig.get().candidateCount = ModConfig.DEFAULT_CANDIDATE_COUNT);
+
 			// 塔に変える
 			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:tower", 0, 0, 0)));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("tower"), 100);
@@ -82,6 +114,30 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.runOnClient(c -> press(c.gui.screen(), "×"));
 			context.waitFor(c -> c.gui.screen() == null && !(c.player.containerMenu instanceof DeskMenu), 100);
 			context.waitTicks(2);
+		}
+	}
+
+	/** 画面の private なメソッドを呼ぶ（案の欄の場所を知るため）。 */
+	private static Object call(Screen screen, String name, int... args) {
+		try {
+			Class<?>[] types = new Class<?>[args.length];
+			java.util.Arrays.fill(types, int.class);
+			var m = DraftingDeskScreen.class.getDeclaredMethod(name, types);
+			m.setAccessible(true);
+			Object[] values = java.util.Arrays.stream(args).boxed().toArray();
+			return m.invoke(screen, values);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static float[] yawOffset(Screen screen) {
+		try {
+			var f = DraftingDeskScreen.class.getDeclaredField("yawOffset");
+			f.setAccessible(true);
+			return (float[]) f.get(screen);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
 		}
 	}
 

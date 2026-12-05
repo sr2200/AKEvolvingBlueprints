@@ -13,15 +13,16 @@ import java.util.function.IntFunction;
 import java.util.random.RandomGenerator;
 
 /**
- * 次の4案の作り方（design.md 2.2、R3〜R10）。机の遊び方に合わせた所。乱数は外から渡す。
+ * 次の世代の案の作り方（design.md 2.2・2.14、R3〜R10・R38・R39）。机の遊び方に合わせた所。乱数は外から渡す。
  *
  * <ul>
  * <li>1つ選ぶ：選んだ案そのもの（1枠目）＋ 変えた案</li>
  * <li>2つ選ぶ：2つを掛け合わせた子 ＋ 1つ目の案を変えた案（最後の枠）</li>
  * <li>どれもいや：前の世代の親を「大きく」で変えた案（親が無ければ野生の案）</li>
  * </ul>
- * 作り直した案のうち1つを、確率 {@link Settings#wildChance()} で野生の案にする。4案のどの2つも、違いが
- * {@link Settings#minDifference()} 以上になるよう、足りない案を作り直す（最大 {@link Settings#maxRetries()} 回）。
+ * 作り直した案のうち1つを、確率 {@link Settings#wildChance()} で野生の案にする。案のどの2つも、遺伝子の違いが
+ * {@link Settings#minDifference()} 以上、見た目の違い（{@link Appearance}）が {@link Settings#minVisible()}% 以上になるよう、
+ * 足りない案を作り直す（最大 {@link Settings#maxRetries()} 回）。
  */
 public final class NextGeneration {
 	/** 材料のまとまり。番号の近い材料は見た目が近い。 */
@@ -32,18 +33,25 @@ public final class NextGeneration {
 	public static final Similarity SIMILARITY = new Similarity(Set.of(MATERIALS), 2);
 
 	/**
-	 * @param count         1つの世代の案の数（今は4。Q2）
+	 * @param count         1つの世代の案の数（設定 {@code candidate_count}。R38）
 	 * @param wildChance    野生の案が出る確率（設定 {@code wild_candidate_chance}）。0 で切る
-	 * @param minDifference 案どうしの違いの最小（設定 {@code min_difference}）
+	 * @param minDifference 案どうしの違いの最小（値の違う遺伝子の数。設定 {@code min_difference}）
+	 * @param minVisible    案どうしの見た目の違いの最小（百分率。設定 {@code min_visible_difference}）。0 で比べない
 	 * @param maxRetries    違いが足りない案を作り直す回数の上
 	 */
-	public record Settings(int count, double wildChance, int minDifference, int maxRetries) {
-		public static final Settings DEFAULT = new Settings(4, 0.10, 2, 20);
+	public record Settings(int count, double wildChance, int minDifference, int minVisible, int maxRetries) {
+		public static final Settings DEFAULT = new Settings(6, 0.10, 2, 3, 20);
+
+		/** 見た目を比べない時の作り方（2026-12-05 より前と同じ）。 */
+		public Settings(int count, double wildChance, int minDifference, int maxRetries) {
+			this(count, wildChance, minDifference, 0, maxRetries);
+		}
 
 		public Settings {
 			if (count < 2) throw new IllegalArgumentException("count < 2");
 			if (!(wildChance >= 0 && wildChance <= 1)) throw new IllegalArgumentException("wildChance out of range");
 			if (minDifference < 0) throw new IllegalArgumentException("minDifference < 0");
+			if (minVisible < 0 || minVisible > 100) throw new IllegalArgumentException("minVisible out of range");
 			if (maxRetries < 0) throw new IllegalArgumentException("maxRetries < 0");
 		}
 	}
@@ -70,9 +78,16 @@ public final class NextGeneration {
 	}
 
 	private final Settings settings;
+	private final Appearance appearance;
 
 	public NextGeneration(Settings settings) {
+		this(settings, Appearance.NONE);
+	}
+
+	/** @param appearance 見た目の比べ方（R39）。{@link Settings#minVisible()} が 0 なら使わない */
+	public NextGeneration(Settings settings, Appearance appearance) {
 		this.settings = settings;
+		this.appearance = appearance;
 	}
 
 	public Settings settings() {
@@ -158,19 +173,35 @@ public final class NextGeneration {
 			final int slot = i;
 			IntFunction<Genome> make = slot == wildSlot ? s -> wild(kind, wildBase.apply(s), locked, random) : maker;
 			Genome best = null;
-			int bestDiff = -1;
+			long bestScore = -1;
 			for (int t = 0; t <= settings.maxRetries(); t++) {
 				Genome g = make.apply(slot);
 				int d = SIMILARITY.minDifference(kind, g, out);
-				if (d > bestDiff) {
+				int v = minVisible(g, out);
+				boolean geneOk = d >= settings.minDifference();
+				boolean visibleOk = v >= settings.minVisible();
+				// 見た目の違いが足りている案を先に、次に遺伝子の違いが足りている案、その中で違いの大きい案
+				long score = (visibleOk ? 4_000_000L : 0) + (geneOk ? 2_000_000L : 0) + v * 10_000L + Math.min(d, 9_999);
+				if (score > bestScore) {
 					best = g;
-					bestDiff = d;
+					bestScore = score;
 				}
-				if (d >= settings.minDifference()) break;
+				if (geneOk && visibleOk) break;
 			}
 			out.add(best);
 		}
 		return out;
+	}
+
+	/** 前の案のどれとも比べた、見た目の違いのいちばん小さい値（前の案が無ければ 100）。比べない設定なら 100。 */
+	private int minVisible(Genome g, List<Genome> others) {
+		if (settings.minVisible() <= 0) return 100;
+		int min = 100;
+		for (Genome o : others) {
+			min = Math.min(min, appearance.difference(g, o));
+			if (min == 0) break;
+		}
+		return min;
 	}
 
 	private static List<Candidate> wrap(KindSpec kind, List<Genome> genomes) {

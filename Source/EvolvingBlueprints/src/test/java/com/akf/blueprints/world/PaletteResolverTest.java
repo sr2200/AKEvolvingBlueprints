@@ -143,4 +143,24 @@ class PaletteResolverTest {
 		assertEquals(Blocks.OAK_TRAPDOOR, r.state(Cell.of(BuildingRole.DECOR_SHUTTER, Dir.SOUTH)).getBlock(), "trapdoor: frame → wall → oak");
 		assertEquals(Slot.CHIMNEY.fallback(), r.state(Cell.of(BuildingRole.DECOR_CHIMNEY)).getBlock(), "no decoration → fixed blocks");
 	}
+
+	/** T38：土台・屋根の縁取りと腕木・壁に混ぜる所は、それぞれの材料の遺伝子を使う（design.md 2.5・2.14）。 */
+	@Test
+	void newMaterialGenesAreUsed() {
+		Map<String, Integer> genes = zeros();
+		genes.put("base_mat", plains.count("base_mat") - 1);
+		genes.put("trim_mat", plains.count("trim_mat") - 1);
+		genes.put("wall_mix_mat", plains.count("wall_mix_mat") - 1);
+		PaletteResolver r = new PaletteResolver(plains, genes);
+		assertEquals(plains.material("base_mat", genes.get("base_mat")).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK),
+				r.state(Cell.of(BuildingRole.FOUNDATION)).getBlock());
+		assertEquals(plains.material("wall_mix_mat", genes.get("wall_mix_mat")).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK),
+				r.state(Cell.of(BuildingRole.WALL_MIX)).getBlock());
+		assertEquals(plains.material("trim_mat", genes.get("trim_mat")).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.SLAB),
+				r.state(Cell.of(BuildingRole.ROOF_TRIM_EDGE)).getBlock());
+		assertEquals(plains.material("trim_mat", genes.get("trim_mat")).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.STAIRS),
+				r.state(new Cell(BuildingRole.BRACKET, Dir.NORTH, Corner.STRAIGHT)).getBlock());
+		assertEquals(plains.material("accent", 0).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK),
+				r.state(Cell.of(BuildingRole.ACCENT)).getBlock(), "差し色は accent のまま");
+	}
 }

@@ -9,11 +9,23 @@ class ModConfigTest {
 	@Test
 	void namesAreSnakeCase() {
 		String json = new ModConfig().toJson();
-		for (String key : new String[] {"wild_candidate_chance", "min_difference", "history_limit", "max_width", "max_depth", "max_height", "paper_cost",
+		for (String key : new String[] {"candidate_count", "wild_candidate_chance", "min_difference", "min_visible_difference", "history_limit", "max_width", "max_depth", "max_height", "paper_cost",
 				"completion_ratio", "keep_marker_after_complete", "allow_instant_build", "favorite_limit", "sample_loot_chance", "ghost_opacity", "ghost_distance"}) {
 			assertTrue(json.contains("\"" + key + "\""), key + " in " + json);
 		}
 		assertFalse(json.contains("example"), json);
+	}
+
+	/** T37：案の数は 4・6・9 のどれかに直る（同じだけ近ければ大きい方）。 */
+	@Test
+	void candidateCountSnapsToAllowedValues() {
+		assertEquals(6, new ModConfig().candidateCount);
+		int[][] cases = {{0, 4}, {4, 4}, {5, 6}, {6, 6}, {7, 6}, {8, 9}, {9, 9}, {100, 9}, {-3, 4}};
+		for (int[] c : cases) {
+			assertEquals(c[1], ModConfig.parse("{\"candidate_count\": " + c[0] + "}").candidateCount, "candidate_count " + c[0]);
+		}
+		assertEquals(ModConfig.MAX_MIN_VISIBLE_DIFFERENCE, ModConfig.parse("{\"min_visible_difference\": 99}").minVisibleDifference);
+		assertEquals(0, ModConfig.parse("{\"min_visible_difference\": -1}").minVisibleDifference);
 	}
 
 	@Test

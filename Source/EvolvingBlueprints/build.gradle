@@ -36,6 +36,11 @@ version = "${modVersion}+${project.minecraft_version}"
 repositories {
 	maven { url = "https://maven.isxander.dev/releases" } // YetAnotherConfigLib (config screen, Docs/design.md)
 	maven { url = "https://maven.terraformersmc.com/releases" } // Mod Menu
+	// Litematica and MaLiLib, only to check exported .litematic files by hand or in the client game test (-Plitematica)
+	exclusiveContent {
+		forRepository { maven { url = "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
 }
 
 loom {
@@ -118,6 +123,12 @@ dependencies {
 	gametestCompileOnly "dev.isxander:yet-another-config-lib:${project.yacl_version}"
 	localRuntime "dev.isxander:yet-another-config-lib:${project.yacl_version}"
 	localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
+	// Litematica (Docs/design.md 2.10): never compiled against and never in the jar. With -Plitematica, runClient and
+	// runClientGameTest load it, and the client game test reads the exported file with Litematica itself (T19).
+	if (project.hasProperty("litematica")) {
+		localRuntime "maven.modrinth:litematica:${project.litematica_version}"
+		localRuntime "maven.modrinth:malilib:${project.malilib_version}"
+	}
 
 	// Unit tests for the Minecraft-independent code (core/, config, language files).
 	testImplementation platform("org.junit:junit-bom:5.12.2")

@@ -22,5 +22,6 @@
 - 見本の設計図：村の家・地図製作者の家・難破船・要塞の図書室・森の洋館の宝箱に、ときどき見本の設計図が入る（6種類。机ではふつう出ない形も持つ）。データパックで足せる（`data/<名前空間>/ak_blueprints/sample/`）
 - 設計図帳：机の画面の「設計図帳」ボタンか `/ak_blueprints book` で開く。作った設計図・建てた設計図の一覧と、お気に入り（手に持った設計図を入れる。机のそばなら紙なしで何度でも設計図にできる）。管理者は `/ak_blueprints book <プレイヤー>` でほかの人の設計図帳を見られる
 - 進捗：「育つ設計図」「はじめての設計図」「十代目」「棟上げ」「わが家」「だれかの設計図」
+- Litematica に書き出す：机の画面の「書き出す」、設計図帳のお気に入りの「書き出す」、`/ak_blueprints_client export`（手に持った設計図）で、建物を Litematica の設計図ファイル（`.minecraft/schematics/ak_blueprints/` の `.litematic`）にする。紙は要らない。Litematica が無くても書き出せる
 - Mod のアイコン
 - 管理者用のコマンド `/ak_blueprints give <種類> [乱数の種]`（設計図をもらう）・`/ak_blueprints build <座標> [向き]`（手に持った設計図を一度に建てる）・`/ak_blueprints check`（組み立ての確かめの結果を見る）

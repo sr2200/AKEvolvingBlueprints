@@ -10,7 +10,12 @@ import com.akf.blueprints.net.DefinitionsS2C;
 import com.akf.blueprints.net.DeskStateS2C;
 import com.akf.blueprints.net.MarkerStateS2C;
 import com.akf.blueprints.registry.ModMenus;
+import com.akf.blueprints.item.BlueprintComponent;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -44,6 +49,19 @@ public class AkBlueprintsClient implements ClientModInitializer {
 				mc.gui.setScreen(new BookScreen(payload.view(), parent));
 			}
 		});
+		// クライアントのコマンド：手に持った設計図を .litematic に書き出す（design.md 2.10）
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(ClientCommands.literal("ak_blueprints_client")
+				.then(ClientCommands.literal("export").executes(c -> {
+					BlueprintComponent bp = null;
+					for (InteractionHand hand : InteractionHand.values()) {
+						if (bp == null) bp = BlueprintItem.blueprint(c.getSource().getPlayer().getItemInHand(hand));
+					}
+					if (bp == null) {
+						c.getSource().sendError(Component.translatable("message.ak_blueprints.export.no_blueprint"));
+						return 0;
+					}
+					return LitematicExport.exportAndReport(bp).isPresent() ? 1 : 0;
+				}))));
 		// 設計図を使った時の向き・印を置く働きと、建てる時の半透明の表示
 		BlueprintItem.clientUse = BuildGhosts.INSTANCE;
 		ClientTickEvents.END_CLIENT_TICK.register(BuildGhosts.INSTANCE::tick);

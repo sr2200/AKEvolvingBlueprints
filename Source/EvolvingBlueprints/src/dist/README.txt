@@ -14,6 +14,7 @@
  - Fabric API（必須）
  - Java 25 以上（Minecraft のランチャーに含まれています）
  - Mod Menu と YetAnotherConfigLib（YACL）（任意。入れるとゲーム内の設定画面が使えます）
+ - Litematica（任意。この Mod で書き出した設計図ファイル .litematic を読み込めます。書き出すだけなら要りません）
  - シングルプレイ・マルチプレイ（サーバーとクライアントの両方に入れてください）
 
 

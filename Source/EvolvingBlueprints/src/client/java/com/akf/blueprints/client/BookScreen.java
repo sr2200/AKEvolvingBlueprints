@@ -45,6 +45,7 @@ public class BookScreen extends Screen {
 	private final List<Button> tabs = new ArrayList<>();
 	private final List<Button> makeButtons = new ArrayList<>();
 	private final List<Button> removeButtons = new ArrayList<>();
+	private final List<Button> exportButtons = new ArrayList<>();
 	private Button addButton;
 
 	public BookScreen(BookView view, @Nullable Screen parent) {
@@ -80,6 +81,7 @@ public class BookScreen extends Screen {
 		tabs.clear();
 		makeButtons.clear();
 		removeButtons.clear();
+		exportButtons.clear();
 		int x = left() + 8;
 		int y = top() + 24;
 		int tabW = (W - 16 - 4) / 3;
@@ -96,6 +98,10 @@ public class BookScreen extends Screen {
 			makeButtons.add(addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.book.make"),
 					b -> ClientPlayNetworking.send(new BookActionC2S("favorite_make", scroll + row)))
 					.bounds(left() + W - 8 - 30 - 2 - 64, ry, 64, ROW_H).build()));
+			exportButtons.add(addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.book.export"),
+					b -> exportFavorite(scroll + row))
+					.bounds(left() + W - 8 - 30 - 2 - 64 - 2 - 40, ry, 40, ROW_H)
+					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.book.export.tooltip"))).build()));
 			removeButtons.add(addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.book.remove"),
 					b -> ClientPlayNetworking.send(new BookActionC2S("favorite_remove", scroll + row)))
 					.bounds(left() + W - 8 - 30, ry, 30, ROW_H).build()));
@@ -105,6 +111,11 @@ public class BookScreen extends Screen {
 				.bounds(left() + 8, top() + H - 8 - ROW_H, 150, ROW_H)
 				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.book.add.tooltip"))).build());
 		refresh();
+	}
+
+	/** お気に入りを Litematica の設計図ファイルに書き出す（ほかの人の設計図帳でもできる。design.md 2.10）。 */
+	private void exportFavorite(int index) {
+		if (index >= 0 && index < view.favorites().size()) LitematicExport.exportAndReport(view.favorites().get(index));
 	}
 
 	private int size() {
@@ -128,6 +139,7 @@ public class BookScreen extends Screen {
 			make.setTooltip(Tooltip.create(Component.translatable(view.nearDesk() ? "screen.ak_blueprints.book.make.tooltip"
 					: "screen.ak_blueprints.book.notice.no_desk")));
 			removeButtons.get(i).visible = has && view.editable();
+			exportButtons.get(i).visible = has;
 		}
 		addButton.visible = fav && view.editable();
 		addButton.active = view.favorites().size() < view.favoriteLimit();
@@ -159,7 +171,7 @@ public class BookScreen extends Screen {
 			g.centeredText(font, Component.translatable("screen.ak_blueprints.book.empty." + page.name().toLowerCase()), x0 + W / 2,
 					y0 + LIST_TOP + 20, MUTED);
 		}
-		int textW = page == Page.FAVORITES && view.editable() ? W - 16 - 100 : W - 16;
+		int textW = page == Page.FAVORITES ? W - 16 - 142 : W - 16;
 		for (int i = 0; i < ROWS && scroll + i < n; i++) {
 			int index = scroll + i;
 			int ry = y0 + LIST_TOP + i * LIST_ROW;

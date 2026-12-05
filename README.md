@@ -23,6 +23,7 @@
 | Fabric API | 0.167.0+26.3 以上 |
 | Java | 25 以上 |
 | Mod Menu・YACL | 任意（設定画面用。両方入っていると Mod Menu の「設定」から開ける） |
+| Litematica | 任意（書き出した `.litematic` を読み込める。書き出すだけなら要らない） |
 
 ## できること
 

@@ -192,5 +192,15 @@
 	"advancements.ak_blueprints.my_house.title": "Home Sweet Home",
 	"advancements.ak_blueprints.my_house.description": "Finish a building from a blueprint",
 	"advancements.ak_blueprints.found_sample.title": "Someone Else's Plan",
-	"advancements.ak_blueprints.found_sample.description": "Find a sample blueprint in a chest"
+	"advancements.ak_blueprints.found_sample.description": "Find a sample blueprint in a chest",
+	"screen.ak_blueprints.desk.export": "Export",
+	"screen.ak_blueprints.desk.export.tooltip": "Save the chosen design to your computer as a Litematica schematic (.litematic). No paper needed",
+	"screen.ak_blueprints.book.export": "Export",
+	"screen.ak_blueprints.book.export.tooltip": "Save this to your computer as a Litematica schematic (.litematic)",
+	"message.ak_blueprints.export.done": "Exported as a Litematica schematic: %s",
+	"message.ak_blueprints.export.open_folder": "Click to open the folder",
+	"message.ak_blueprints.export.failed": "Could not export: %s",
+	"message.ak_blueprints.export.unknown_kind": "Cannot export: this blueprint's kind was not found",
+	"message.ak_blueprints.export.no_blueprint": "Hold a blueprint in your hand",
+	"message.ak_blueprints.export.description": "AK Evolving Blueprints: %s, generation %s"
 }

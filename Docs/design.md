@@ -28,7 +28,7 @@
 | `core/layout` | `BuildingRole`・`HousePlan`・`HouseLayout`・`TowerPlan`・`TowerLayout`・`Roof`・`LayoutBuilder`・`Layouts`・`Layout`・`Site`・`BuildingChecks`・`MaterialGenes` | 建物の役割（`Role` を実装する）と、遺伝子 → 数で表した建物（`*Plan`）→ 直す → 役割の格子（2.3）。材料の遺伝子の範囲を材料の組に合わせる（2.5） |
 | `core/layout/fix` | 小屋・塔の直す決まり（2.4） | `FixRule` を実装する。`*Plan` を変える |
 | `core/build` | `MaterialCount`・`Progress`・`BlockLookup` | 要る材料の数え方、完成の判定（ブロックは ID の文字で受け取る） |
-| `core/export` | `PackedIndexArray` | `.litematic` のブロックの並び（番号を決まったビット数で `long` に詰める）（段階8、2.10） |
+| `core/export` | `PackedIndexArray` | `.litematic` のブロックの並び（番号を決まったビット数で `long` に詰める）（2.10） |
 
 - 乱数は外から渡す（`java.util.random.RandomGenerator`）。同じ乱数の種なら、同じ案になる
 - 組み立て（`core/layout`）は乱数を使わない（R12）
@@ -56,7 +56,8 @@
 | `world` | `ModAdvancements` | 進捗を付ける（2.11） |
 | `net` | パケット（4.4） | 机の操作・状態、設計図にする、印を置く、一度に建てる、設計図帳 |
 | `command` | `BlueprintsCommand` | `/ak_blueprints`（3.4） |
-| `export` | `LitematicWriter` | ブロックの状態の並びから `.litematic` の NBT を作って書く（段階8、2.10）。バニラの NBT の読み書きだけを使い、Litematica には依存しない |
+| `world` | `BlueprintStates` | 組み立ての結果を、ブロックの状態の並び（向きを変えない形。ガラス板はつなぐ）にする。机の画面の立体と書き出しで使う（2.10） |
+| `export` | `LitematicWriter` | ブロックの状態の並びから `.litematic` の NBT を作って書く（2.10）。バニラの NBT の読み書きだけを使い、Litematica には依存しない |
 
 ### 1.3 `src/client` に置くもの
 
@@ -71,7 +72,7 @@
 | `BuildGhosts` | 建てる時の半透明の表示（設計図を持った時・印のまわり）を毎 tick 作って `GhostRenderer` に入れる。設計図を使った時の向き・印を置く働き（2.8） |
 | `MarkerScreen` | 建築の印の画面（材料の一覧・表示する高さ・一度に建てる） |
 | `BookScreen` | 設計図帳（4.3） |
-| `LitematicExport` | 設計図を手元で組み立てて、`LitematicWriter` で自分の PC に書き出す（段階8、2.10） |
+| `LitematicExport` | 設計図を手元で組み立てて、`LitematicWriter` で自分の PC に書き出す（2.10） |
 
 ### 1.4 ほかの Mod で使い回す部分（Q17、2026-12-04 に決めた）
 
@@ -503,11 +504,11 @@
 
 ### 2.10 Litematica に書き出す（R33、段階8）
 
-2026-12-05 に、段階7の次の段階8で作り、最初の公開（0.1.0）に入れることにした（tasks.md）。やり方は下のとおり。
+2026-12-05 に、段階7の次の段階8で作り、最初の公開（0.1.0）に入れることにした（tasks.md）。同じ日に作った（下の「作ってみて決めたこと」）。
 
 **ねらい**：育てた建物を、Litematica の設計図ファイル（`.litematic`）にする。Litematica の「置いた設計図の表示」「材料の一覧」「合っていない所の表示」が使えるので、ほかのサーバーや、この Mod を入れていない人にも、建物をファイルで渡せる。
 
-| 決めること | 決め方（案） |
+| 決めること | 決め方 |
 | --- | --- |
 | どこで作るか | **クライアント**。設計図の遺伝子と、受け取った定義（4.4 `DefinitionsS2C`）で組み立てる（R12 で、サーバーと同じ建物になる）。ファイルは遊ぶ人の PC に書く。サーバーへの問い合わせは要らない |
 | どこに書くか | `.minecraft/schematics/ak_blueprints/<設計図の名前>.litematic`（Litematica が設計図を探すフォルダの下）。名前に使えない文字は `_` にする。同じ名前があれば `_2`・`_3`… を付け、上書きしない |
@@ -516,16 +517,29 @@
 | 中身 | 1つの領域（region）。名前は設計図の名前。大きさは敷地の大きさ。ブロックの状態は `PaletteResolver`（2.5）の結果そのまま（階段の向き・角の形も入る） |
 | 付ける情報 | `Metadata` の `Name`（設計図の名前）・`Author`（作った人の名前）・`Description`（「AK Evolving Blueprints：小屋・第 12 世代」など。翻訳キーで作った文字を書く）・`TimeCreated`・`TimeModified`・ブロックの数・大きさ。絵（`PreviewImageData`）は付けない |
 | 付けない物 | ブロックエンティティの中身（箱の中身など。最初は無い）、エンティティ、予定された tick |
-| `KEEP`・`AIR`（Q19） | どちらも空気で書く（今の案）。`KEEP` の所を「何でもよい」にできる書き方が Litematica にあれば、そちらにする（確かめる） |
+| `KEEP`・`AIR`（Q19） | どちらも空気で書く（2026-12-05 に決めた）。Litematica には「何でもよい」の書き方が無い。`KEEP` の所にブロックがあると、Litematica は「余分なブロック」と出す |
 
-**ファイルの形**（Q18、26.3 向けの Litematica で確かめる）：
+**ファイルの形**（Q18。2026-12-05 に Litematica 0.29.2（26.3 向け）で確かめた。`Version` 7・`SubVersion` 1）：
 
 - gzip した NBT。根に `Version`・`SubVersion`・`MinecraftDataVersion`・`Metadata`・`Regions`
 - 領域ごとに `Position`・`Size`・`BlockStatePalette`（ブロックの状態の一覧。0 番は空気）・`BlockStates`（一覧の番号の並び）・`TileEntities`・`Entities`・`PendingBlockTicks`・`PendingFluidTicks`
 - `BlockStates` は、番号を `max(2, 一覧の数を表せるビット数)` ビットずつ `long` の並びに詰める。1つの番号が2つの `long` にまたがってよい（バニラのチャンクの詰め方とは違う）。並ぶ順は x → z → y（`(y × 奥行き + z) × 幅 + x`）
 - 詰め方は `core/export/PackedIndexArray`（純粋な計算）に置き、単体テストで確かめる（T18）
+- `Metadata` には `Name`・`Author`・`Description`・`RegionCount`・`TotalVolume`・`TotalBlocks`・`TimeCreated`・`TimeModified`・`EnclosingSize` を書く
 
-**Litematica への依存**：無い。バニラの NBT の読み書き（`NbtIo`）だけで書く。開発中に読めるかを確かめる時だけ、Litematica（と MaLiLib）を `localRuntime` に入れる（jar には入れない。`fabric.mod.json` にも書かない）。
+**Litematica への依存**：無い。バニラの NBT の読み書き（`NbtIo`）だけで書く。開発中に読めるかを確かめる時だけ、Litematica（と MaLiLib）を `localRuntime` に入れる（jar には入れない。`fabric.mod.json` にも書かない）。Gradle に `-Plitematica` を付けた時だけ入る（Modrinth の Maven から取る。版は `gradle.properties`）。
+
+作ってみて決めたこと（2026-12-05、段階8）：
+
+| 所 | 決めたこと |
+| --- | --- |
+| 机の画面 | 下の2段目の「設計図にする」の右に「書き出す」。選んだ1つ目の案を、名前の入力欄の名前・自分を作った人として書き出す。案を選んでいなければ押せない |
+| 設計図帳 | お気に入りの行ごとに「書き出す」。ほかの人の設計図帳（見るだけ）でも書き出せる（自分の PC に書くだけなので）。作った・建てた設計図の行は、遺伝子を持たないので書き出せない |
+| コマンド | `/ak_blueprints_client export`：利き手か、もう片方の手の設計図を書き出す |
+| 知らせ | チャットに「書き出しました：<ファイル名>」。ファイル名を押すと、書き出したフォルダが開く。書けなかった時は訳を赤で出す |
+| 名前 | 設計図の表示名（名前が無ければ「名前のない小屋」など。見本は訳した名前）。ファイル名は 64 文字まで。Windows で使えない名前（`CON` など）・先頭の `.` は `_` を付ける |
+| ガラス板 | 世界に置いた時と同じように、並びの中のまわりを見てつなぐ（Litematica の「状態が違う」を出さないため） |
+| サーバーのフォルダへ書くコマンド（Q20） | 作らない。管理者も、自分のクライアントで書き出せる |
 
 **後で広げられること**：同じ組み立ての結果から、バニラの構造物ファイル（`.nbt`、ストラクチャーブロックの形）も書ける。AK Trade Expansion の「村の建物を、育てた設計図の見た目で建てる」（8章）の足がかりになる。
 
@@ -604,7 +618,7 @@
 │  [選ぶ]   │  [選ぶ]   │  [選ぶ]   │  [選ぶ]   │
 ├──────────┴──────────┴──────────┴──────────┤
 │ [次の世代へ] [どれもいや] [戻る]  世代 12          │
-│ 名前[        ] [設計図にする（紙 1）]  [設計図を入れる枠]   │
+│ 名前[        ] [設計図にする（紙 1）][書き出す]  [設計図を入れる枠] │
 └─────────────────────────────────────────────┘
 ```
 
@@ -882,7 +896,7 @@
 | Mod | 入っている時 | 入っていない時 |
 | --- | --- | --- |
 | Mod Menu・YACL | 設定画面が使える | 設定ファイルを直接書きかえる |
-| Litematica（段階8、R33） | 書き出した `.litematic` をそのまま読み込める | 書き出しは使える（ファイルを作るだけ。Litematica のクラスは使わない） |
+| Litematica（R33） | 書き出した `.litematic` をそのまま読み込める | 書き出しは使える（ファイルを作るだけ。Litematica のクラスは使わない） |
 | AK Trade Expansion（後で、R26） | 見本の設計図を商人が売る。村に「設計士の事務所」を建てられる | 何もしない |
 
 AK Trade Expansion との連携（R26）は、その設計書（`../AkTradeExpansionMod/docs/trade-mod-design.md`）を確かめて書いた：
@@ -923,8 +937,8 @@ AK Trade Expansion との連携（R26）は、その設計書（`../AkTradeExpan
 | T15 | 設計図の付加情報が、アイテムごと保存して読み直しても同じ（`BlueprintServerTests`） | サーバー | R16 |
 | T16 | 机の画面が開き、定義が届いていて、4案が描かれ（落ちない）、2つ選んで次の世代へ・塔に変えるが画面に出る。スクリーンショット `desk_screen`・`desk_screen_selected`・`desk_screen_next`・`desk_screen_tower`（`DeskClientGameTest`） | クライアント | R2 |
 | T17 | 設計図を持った時の半透明の表示、印を置いた後のまわりの表示、印の画面、クリエイティブで一度に建てると印が消えることが、落ちずに動く。スクリーンショット `build_ghost`・`build_marker`・`marker_screen`・`build_done`（`BuildClientGameTest`） | クライアント | R19〜R22 |
-| T18 | `.litematic` の詰め方：一覧の数ごとのビット数（2・3・5…）、`long` にまたがる番号、詰めて読み戻すと元に戻る（段階8） | 単体 | R33 |
-| T19 | 設計図を書き出すと、ファイルができ、読み直した NBT の大きさ・ブロックの数・一覧が組み立ての結果と合う。同じ名前で2回書くと上書きしない（段階8） | クライアント | R33 |
+| T18 | `.litematic` の詰め方：一覧の数ごとのビット数（2・3・5…）、`long` にまたがる番号、詰めて読み戻すと元に戻る。NBT の形（`Version` 7・`SubVersion` 1・領域・一覧の 0 番が空気）を読み戻すと、組み立ての結果と同じブロックの状態が並ぶ。ファイル名の直し方と、上書きしないこと（`PackedIndexArrayTest`・`LitematicWriterTest`） | 単体 | R33 |
+| T19 | `/ak_blueprints_client export` で書き出すと、ファイルができ、読み直した NBT の大きさ・ブロックの並びが組み立ての結果と合う。同じ名前で2回書くと上書きしない。`-Plitematica` の時は、Litematica 自身で読み、全部のブロックが合う（`ExportClientGameTest`） | クライアント | R33 |
 | T20 | `core/shared/` のソースが、`core/shared/` の外の `com.akf.blueprints` のクラスと `net.minecraft` を使っていない（ソースの `import` を読んで確かめる。`java.` 以外の外のものも使わない。`SharedIndependenceTest`） | 単体 | （Q17） |
 | T21 | 表示の確かめ（`probe/RenderProbeTest`）：画面に回る建物を 4つ・9つ・高さ 30 で描き、世界に半透明（ふつう・赤）で描く。落ちないこと・面が空でないことを確かめ、時間を `probe-results.txt` に書く。スクリーンショット `probe_*` | クライアント | （Q11・Q12） |
 | T22 | 役割 → ブロック（`PaletteResolverTest`）：階段の向き・角の形（4方向 × 5つの形）、扉・はしご・よろい戸の向き、形が無い材料の代わり、番号が候補の外、飾りの選び方、葉が消えない。世界に建てた屋根の階段の形が、バニラがまわりから決める形と同じ（サーバーのテスト `roofStairsMatchVanilla`、Q13） | 単体・サーバー | R14（Q13） |

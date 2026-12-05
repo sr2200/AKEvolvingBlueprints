@@ -21,12 +21,15 @@ public abstract class BuildingPlan {
 	public int foundation;
 	/** 壁の混ぜ方（{@link WallMix}。範囲の外は 0 と同じ）。 */
 	public final int wallMix;
+	/** 古び具合（{@link Weathering}。範囲の外は近い端）。 */
+	public final int weathering;
 
 	protected BuildingPlan(Genome genome, Site site, MaterialLookup lookup) {
 		this.site = site;
 		this.lookup = lookup;
 		for (String m : MATERIAL_GENES) materials.put(m, Math.max(0, genome.get(m, 0)));
 		this.wallMix = genome.get(WallMix.GENE, WallMix.NONE);
+		this.weathering = genome.get(Weathering.GENE, 0);
 	}
 
 	protected static int gene(Genome g, String name, int fallback, int min, int max) {

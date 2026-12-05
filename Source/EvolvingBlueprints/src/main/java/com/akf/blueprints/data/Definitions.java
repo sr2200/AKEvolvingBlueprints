@@ -184,6 +184,25 @@ public final class Definitions {
 	}
 
 	private static final Codec<Map<String, Identifier>> MATERIAL_CODEC = Codec.unboundedMap(Codec.STRING, Identifier.CODEC);
+	/** 材料の一式の、古びた時の材料の項目（R37）。 */
+	private static final String WEATHERED = "weathered";
+
+	/** 材料の一式1つ（weathered を除いた形の一覧）を読む。 */
+	private static void parseMaterial(Identifier id, JsonElement json, Function<Identifier, Block> blocks, Map<Identifier, MaterialDef> materials,
+			List<String> warnings) {
+		parse("material", id, MATERIAL_CODEC, json, warnings).ifPresent(map -> {
+			EnumMap<Shape, Block> shapes = new EnumMap<>(Shape.class);
+			map.forEach((key, blockId) -> {
+				Optional<Shape> shape = Shape.byKey(key);
+				Block block = blocks.apply(blockId);
+				if (shape.isEmpty()) warnings.add("material " + id + ": unknown shape " + key);
+				else if (block == null) warnings.add("material " + id + ": unknown block " + blockId);
+				else shapes.put(shape.get(), block);
+			});
+			if (!shapes.containsKey(Shape.BLOCK)) warnings.add("material " + id + ": no usable block, skipped");
+			else materials.put(id, new MaterialDef(id, shapes));
+		});
+	}
 	private static final Codec<Map<String, List<Identifier>>> DECORATION_CODEC = Codec.unboundedMap(Codec.STRING, Identifier.CODEC.listOf());
 
 	/**
@@ -196,18 +215,31 @@ public final class Definitions {
 		List<String> warnings = new ArrayList<>();
 
 		Map<Identifier, MaterialDef> materials = new LinkedHashMap<>();
-		sorted(materialJson).forEach((id, json) -> parse("material", id, MATERIAL_CODEC, json, warnings).ifPresent(map -> {
-			EnumMap<Shape, Block> shapes = new EnumMap<>(Shape.class);
-			map.forEach((key, blockId) -> {
-				Optional<Shape> shape = Shape.byKey(key);
-				Block block = blocks.apply(blockId);
-				if (shape.isEmpty()) warnings.add("material " + id + ": unknown shape " + key);
-				else if (block == null) warnings.add("material " + id + ": unknown block " + blockId);
-				else shapes.put(shape.get(), block);
-			});
-			if (!shapes.containsKey(Shape.BLOCK)) warnings.add("material " + id + ": no usable block, skipped");
-			else materials.put(id, new MaterialDef(id, shapes));
-		}));
+		Map<Identifier, List<Identifier>> weatheredIds = new LinkedHashMap<>();
+		sorted(materialJson).forEach((id, raw) -> {
+			// weathered（古びた時の材料の並び、R37）は形ではないので、分けて読む
+			JsonElement json = raw;
+			if (raw.isJsonObject() && raw.getAsJsonObject().has(WEATHERED)) {
+				JsonObject copy = raw.getAsJsonObject().deepCopy();
+				JsonElement w = copy.remove(WEATHERED);
+				Identifier.CODEC.listOf().parse(JsonOps.INSTANCE, w).resultOrPartial(e -> warnings.add("material " + id + ": weathered: " + e))
+						.ifPresent(list -> weatheredIds.put(id, list));
+				json = copy;
+			}
+			parseMaterial(id, json, blocks, materials, warnings);
+		});
+		// 2回目：weathered の ID を材料の一式にする（無い ID は飛ばす）
+		weatheredIds.forEach((id, list) -> {
+			MaterialDef m = materials.get(id);
+			if (m == null) return;
+			List<MaterialDef> found = new ArrayList<>();
+			for (Identifier w : list) {
+				MaterialDef d = materials.get(w);
+				if (d == null) warnings.add("material " + id + ": unknown weathered material " + w);
+				else found.add(d);
+			}
+			materials.put(id, new MaterialDef(id, m.blocks(), found));
+		});
 
 		Map<Identifier, DecorationDef> decorations = new LinkedHashMap<>();
 		sorted(decorationJson).forEach((id, json) -> parse("decoration", id, DECORATION_CODEC, json, warnings).ifPresent(map -> {

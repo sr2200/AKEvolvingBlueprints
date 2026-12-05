@@ -52,7 +52,8 @@ public final class TowerLayout implements LayoutBuilder {
 			GeneSpec.of("planters", "decoration", 0, 1, 0),
 			GeneSpec.of("lights", "decoration", 0, 1, 0),
 			GeneSpec.of("banner", "decoration", 0, 1, 0),
-			GeneSpec.of("wall_mix", "decoration", 0, 2, 0)));
+			GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
+			GeneSpec.of("weathering", "decoration", 0, 2, 0)));
 
 	@Override
 	public String id() {
@@ -227,7 +228,8 @@ public final class TowerLayout implements LayoutBuilder {
 			case 3 -> Rotation.COUNTERCLOCKWISE_90;
 			default -> Rotation.NONE;
 		};
-		WallMix.apply(g, p.wallMix, p.materials);
+		WallMix.apply(g, p.wallMix, p.materials, f + 1);
+		Weathering.apply(g, p.weathering, p.materials);
 		Layout local = new Layout(g, new Pos(cx, f + 1, front + 1), rooms, inside, p.materials, fixes).rotate(rot);
 		RoleGrid out = new RoleGrid(p.site.width(), p.site.height(), p.site.depth(), KEEP);
 		int ox = (p.site.width() - side) / 2, oz = (p.site.depth() - side) / 2;

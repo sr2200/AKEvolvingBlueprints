@@ -37,6 +37,7 @@ class BundledDataTest {
 		assertEquals(PALETTES, defs.palettes().stream().map(p -> p.id().getPath()).collect(Collectors.toSet()));
 		// 使われていない材料・飾りが無い（書き間違いの見落としを防ぐ）
 		Set<String> used = defs.palettes().stream().flatMap(p -> p.roles().values().stream()).flatMap(List::stream)
+				.flatMap(m -> java.util.stream.Stream.concat(java.util.stream.Stream.of(m), m.weathered().stream())) // 古びた時の材料（R37）も使う
 				.map(m -> m.id().toString()).collect(Collectors.toSet());
 		assertEquals(defs.materials().keySet().stream().map(Object::toString).collect(Collectors.toSet()), used);
 		assertEquals(PALETTES, defs.decorations().keySet().stream().map(id -> id.getPath()).collect(Collectors.toSet()));

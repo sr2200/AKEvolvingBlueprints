@@ -225,6 +225,12 @@
 		"wall_mix": {
 			"group": "decoration",
 			"min": 0,
+			"max": 3,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
 			"max": 2,
 			"default": 0
 		}

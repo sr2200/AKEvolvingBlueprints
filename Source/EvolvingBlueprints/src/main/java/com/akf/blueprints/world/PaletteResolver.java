@@ -83,6 +83,11 @@ public final class PaletteResolver {
 			case DECOR_LIGHT -> decoration(Slot.LIGHT, facing);
 			case DECOR_BANNER -> decoration(Slot.BANNER, facing);
 			case DECOR_CHIMNEY -> decoration(Slot.CHIMNEY, facing);
+			// 古びたマス（R37）：向きの番号で、材料の一式の weathered から選ぶ。無ければ元の材料
+			case WALL_AGED -> aged("wall", cell.facing());
+			case WALL_MIX_AGED -> aged("wall_mix_mat", cell.facing());
+			case FOUNDATION_AGED -> aged("base_mat", cell.facing());
+			case ACCENT_AGED -> aged("accent", cell.facing());
 		};
 	}
 
@@ -119,6 +124,10 @@ public final class PaletteResolver {
 			case OUTER_LEFT -> StairsShape.OUTER_LEFT;
 			case OUTER_RIGHT -> StairsShape.OUTER_RIGHT;
 		};
+	}
+
+	private BlockState aged(String role, Dir variant) {
+		return materials.get(role).aged(variant.ordinal()).getOrBlock(Shape.BLOCK).defaultBlockState();
 	}
 
 	private BlockState block(String role, Shape shape) {

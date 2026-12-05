@@ -80,7 +80,8 @@ public final class HouseLayout implements LayoutBuilder {
 			GeneSpec.of("lights", "decoration", 0, 1, 0),
 			GeneSpec.of("banner", "decoration", 0, 1, 0),
 			GeneSpec.of("lower_wall", "decoration", 0, 2, 0),
-			GeneSpec.of("wall_mix", "decoration", 0, 2, 0)));
+			GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
+			GeneSpec.of("weathering", "decoration", 0, 2, 0)));
 
 	@Override
 	public String id() {
@@ -278,7 +279,8 @@ public final class HouseLayout implements LayoutBuilder {
 			rooms.add(room);
 		}
 		List<Pos> inside = rooms.stream().flatMap(List::stream).toList();
-		WallMix.apply(g, p.wallMix, p.materials);
+		WallMix.apply(g, p.wallMix, p.materials, f + 1);
+		Weathering.apply(g, p.weathering, p.materials);
 		return new Layout(g, new Pos(dx, f + 1, z1 + 1), rooms, inside, p.materials, fixes);
 	}
 

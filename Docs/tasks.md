@@ -155,15 +155,18 @@
 
 ### R37 古び具合（design.md 2.13・7.3）
 
-- [ ] `core/layout/Weathering`（場所の決め方）と、種類の `weathering` 遺伝子
-- [ ] 材料の一式に `weathered` を足す（読み込み・`DefinitionsS2C` で送る・同梱の石の材料に書く。ひび割れたブロックの一式を足す）
-- [ ] `PaletteResolver` で古びたマスの材料を選ぶ
-- [ ] テスト T36。似すぎの判定の扱いを、机で見て決める（2.13）
+- [x] `core/layout/Weathering`（場所の決め方）と、種類の `weathering` 遺伝子。古びたマスは役割（`*_AGED`）にした（2026-12-05。design.md 2.13）
+- [x] 材料の一式に `weathered` を足す（読み込み。`DefinitionsS2C` は JSON をそのまま送る。同梱の石の材料に書き、ひび割れたブロックの一式を5つ足した。2026-12-05）
+- [x] `PaletteResolver` で古びたマスの材料を選ぶ（2026-12-05）
+- [x] テスト T36（`WeatheringTest`・`PaletteResolverTest`・`BundledDataTest`。2026-12-05）
+- [x] 似すぎの判定の扱い：見た目の違いでは古び具合を数えない（2026-12-05。design.md 2.13）
+- [ ] 机で、古び具合の割合（15%・35%）と苔・ひびの見え方を見る
 
 ### R46 高さのグラデーション（design.md 2.15。R37 といっしょに）
 
-- [ ] `WallMix` に 3（グラデーション）を足し、`kind/cottage.json`・`kind/tower.json` の `wall_mix` を 0〜3 にする
-- [ ] テスト T43。割合（60%・15% ずつ）を机で見て直す
+- [x] `WallMix` に 3（グラデーション）を足し、`kind/cottage.json`・`kind/tower.json` の `wall_mix` を 0〜3 にする（2026-12-05）
+- [x] テスト T43（`WallMixTest`。2026-12-05）
+- [ ] 割合（60%・15% ずつ）を机で見て直す
 
 ### R47 細かい形（design.md 2.15）
 

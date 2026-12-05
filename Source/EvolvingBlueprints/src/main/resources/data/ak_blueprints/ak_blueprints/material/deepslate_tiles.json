@@ -1,5 +1,6 @@
 {
 	"block": "minecraft:deepslate_tiles",
 	"stairs": "minecraft:deepslate_tile_stairs",
-	"slab": "minecraft:deepslate_tile_slab"
+	"slab": "minecraft:deepslate_tile_slab",
+	"weathered": ["ak_blueprints:cracked_deepslate_tiles"]
 }

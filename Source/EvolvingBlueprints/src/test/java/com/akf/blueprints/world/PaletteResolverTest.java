@@ -163,4 +163,34 @@ class PaletteResolverTest {
 		assertEquals(plains.material("accent", 0).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK),
 				r.state(Cell.of(BuildingRole.ACCENT)).getBlock(), "差し色は accent のまま");
 	}
+
+	/** T36：古びたマスは、材料の一式の weathered から選ぶ。weathered の無い材料は変わらない（R37）。 */
+	@Test
+	void agedCellsUseWeatheredMaterials() {
+		Definitions defs = TestDefinitions.bundled().definitions();
+		boolean found = false;
+		for (PaletteDef p : defs.palettes()) {
+			var walls = p.roles().get("wall");
+			for (int i = 0; i < walls.size(); i++) {
+				var m = walls.get(i);
+				Map<String, Integer> genes = zeros();
+				genes.put("wall", i);
+				PaletteResolver r = new PaletteResolver(p, genes);
+				for (Dir d : Dir.values()) {
+					var block = r.state(Cell.of(BuildingRole.WALL_AGED, d)).getBlock();
+					if (m.weathered().isEmpty()) assertEquals(m.getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK), block, m.id().toString());
+					else {
+						found = true;
+						assertEquals(m.weathered().get(d.ordinal() % m.weathered().size()).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK), block);
+					}
+				}
+			}
+		}
+		assertTrue(found, "同梱の材料の組に、古びる壁の材料がある");
+		var stone = defs.materials().get(Identifier.fromNamespaceAndPath("ak_blueprints", "stone_bricks"));
+		assertEquals(java.util.List.of("ak_blueprints:mossy_stone_bricks", "ak_blueprints:cracked_stone_bricks"),
+				stone.weathered().stream().map(m -> m.id().toString()).toList(), "同梱の weathered の ID がそろっている");
+		assertEquals(Blocks.CRACKED_STONE_BRICKS, stone.aged(1).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK));
+		assertTrue(stone.aged(1).get(com.akf.blueprints.data.MaterialDef.Shape.STAIRS).isEmpty(), "ひび割れた石レンガには階段が無い（古びるのは全部のブロックのマスだけ）");
+	}
 }

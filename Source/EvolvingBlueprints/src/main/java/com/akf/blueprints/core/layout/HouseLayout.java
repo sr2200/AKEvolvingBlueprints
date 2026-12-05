@@ -42,20 +42,20 @@ public final class HouseLayout implements LayoutBuilder {
 			new DoorFront(), new FloorAccess(), new ChimneyClear(), new WindowsAvoid(), new WindowSpacing(), new DistinctMaterials()));
 
 	private static final KindSpec SPEC = new KindSpec(ID, List.of(
-			GeneSpec.of("width", "shape", 5, 13, 7),
-			GeneSpec.of("depth", "shape", 5, 13, 7),
-			GeneSpec.of("floors", "shape", 1, 3, 1),
+			GeneSpec.of("width", "shape", 5, 29, 7),
+			GeneSpec.of("depth", "shape", 5, 29, 7),
+			GeneSpec.of("floors", "shape", 1, 4, 1),
 			GeneSpec.of("floor_height", "shape", 3, 5, 3),
 			GeneSpec.of("wing_count", "shape", 0, 2, 0),
 			GeneSpec.of("wing1_side", "shape", 0, 2, 0),
 			GeneSpec.of("wing2_side", "shape", 0, 2, 1),
 			GeneSpec.of("wing1_size", "shape", 0, 2, 1),
 			GeneSpec.of("wing2_size", "shape", 0, 2, 1),
-			GeneSpec.of("foundation", "shape", 0, 2, 0),
+			new GeneSpec("foundation", "shape", 0, 2, 0, false, List.of(1, 2, 2)),
 			GeneSpec.of("jetty", "shape", 0, 1, 0),
-			new GeneSpec("roof_shape", "roof", 0, 4, 0, true),
+			new GeneSpec("roof_shape", "roof", 0, 8, 0, true),
 			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
-			GeneSpec.of("eaves", "roof", 0, 1, 1),
+			new GeneSpec("eaves", "roof", 0, 2, 1, false, List.of(1, 3, 3)),
 			new GeneSpec("ridge_dir", "roof", 0, 1, 0, true),
 			GeneSpec.of("dormers", "roof", 0, 2, 0),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
@@ -229,7 +229,7 @@ public final class HouseLayout implements LayoutBuilder {
 					for (int y = c + 1; y <= c + level; y++) g.set(x, y, z, edge ? WALL : AIR);
 				}
 			}
-			Roof.place(g, x0 - e, z0 - e, lv, c + 1);
+			Roof.place(g, x0 - e, z0 - e, lv, c + 1, p.roof);
 			dormers(g, p, lv);
 			if (p.roofTrim) Roof.trim(g, x0 - e, z0 - e, lv, c + 1);
 		}
@@ -366,7 +366,7 @@ public final class HouseLayout implements LayoutBuilder {
 
 	/** 屋根の窓：正面側の斜面の、いちばん外の1段目に窓を入れ、上にハーフブロックをかぶせる。 */
 	private static void dormers(RoleGrid g, HousePlan p, int[][] lv) {
-		boolean frontSlope = p.roof == RoofShape.HIP || p.ridgeAlongX;
+		boolean frontSlope = p.roof == RoofShape.HIP || p.roof == RoofShape.HIP_GABLE || p.roof == RoofShape.MANSARD || p.ridgeAlongX;
 		if (p.dormers <= 0 || !frontSlope || Roof.max(lv) < 2) return;
 		int e = p.eavesOut(), base = p.roofBase(), rd = lv[0].length;
 		for (int i = 1; i <= p.dormers; i++) {

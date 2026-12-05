@@ -71,7 +71,7 @@ class BlueprintComponentTest {
 		BuiltBlueprint b = BuiltBlueprint.build(bp, defs).orElseThrow();
 		Genome g = b.genome();
 		assertFalse(g.has("porch_color"), "unknown genes are dropped");
-		assertEquals(13, g.get("width", -1), "out-of-range values are clamped");
+		assertEquals(b.kind().spec().gene("width").orElseThrow().max(), g.get("width", -1), "out-of-range values are clamped");
 		assertEquals(b.palette().count("wall") - 1, g.get("wall", -1), "material genes are clamped to the palette");
 		assertEquals(b.kind().spec().genes().size(), g.names().size(), "missing genes get the default");
 		assertEquals(5, b.site().width());

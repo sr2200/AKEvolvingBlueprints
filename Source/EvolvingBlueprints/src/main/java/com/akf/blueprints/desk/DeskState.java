@@ -7,6 +7,8 @@ import com.akf.blueprints.core.evolve.History;
 import com.akf.blueprints.core.evolve.NextGeneration;
 import com.akf.blueprints.core.layout.LayoutAppearance;
 import com.akf.blueprints.core.layout.BuildingPlan;
+import com.akf.blueprints.core.layout.DistinctRoles;
+import com.akf.blueprints.core.layout.MaterialLookup;
 import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.gene.KindSpec;
@@ -107,9 +109,13 @@ public final class DeskState {
 		}
 	}
 
-	/** 次の世代の作り方（設定をその時に読む）。見た目は、その世代の種類・材料の組・敷地で組み立てて比べる（R39）。 */
+	/**
+	 * 次の世代の作り方（設定をその時に読む）。見た目は、その世代の種類・材料の組・敷地で組み立てて比べる（R39）。
+	 * 新しい案は、壁と柱・梁・縁取りを違う材料にする（R44）。
+	 */
 	private static NextGeneration next(Resolved r, Site site) {
-		return new NextGeneration(DeskRules.settings(), new LayoutAppearance(r.kind().builder(), site, r.palette().lookup()));
+		return new NextGeneration(DeskRules.settings(), new LayoutAppearance(r.kind().builder(), site, r.palette().lookup()),
+				(kind, genome, locked) -> DistinctRoles.apply(kind, genome, r.palette().lookup(), locked));
 	}
 
 	private @Nullable Snapshot current;
@@ -165,7 +171,7 @@ public final class DeskState {
 	public void start(KindDef kind, PaletteDef palette, RandomGenerator random) {
 		Resolved r = Resolved.of(kind, palette);
 		site = DeskRules.clampSite(kind, kind.defaultSite().width(), kind.defaultSite().depth(), kind.defaultSite().height());
-		Generation g = next(r, site).first(r.spec(), random);
+		Generation g = next(r, site).first(r.kind().fitToSite(r.spec(), site), random);
 		current = snapshot(r, 0, g);
 		history.clear();
 		lineage = List.of();
@@ -182,7 +188,7 @@ public final class DeskState {
 		Optional<Resolved> desk = resolve(defs);
 		if (desk.isEmpty()) return false;
 		Resolved r = desk.get();
-		NextGeneration.Resized resized = next(r, site).resize(generation(r), change, locks, current.selected(), random);
+		NextGeneration.Resized resized = next(r, site).resize(generation(r, site), change, locks, current.selected(), random);
 		List<Integer> from = resized.from();
 		List<Integer> sel = current.selected().stream()
 				.map(s -> s == DeskRules.INPUT_SLOT ? s : from.indexOf(s))
@@ -235,6 +241,9 @@ public final class DeskState {
 			if (k.isEmpty() || p.isEmpty()) return Optional.of(Notice.INPUT_UNKNOWN_KIND);
 			target = Resolved.of(k.get(), p.get());
 		}
+		Site nextSite = inputFirst ? DeskRules.clampSite(target.kind(), input.site().width(), input.site().depth(), input.site().height())
+				: DeskRules.clampSite(target.kind(), site.width(), site.depth(), site.height());
+		// 新しい案は、遺伝子の範囲の上を次の敷地に合わせて作る（fit_site。親の遺伝子はそのまま）
 		List<Candidate> parents = new ArrayList<>();
 		for (int slot : sel) {
 			if (slot == DeskRules.INPUT_SLOT) {
@@ -243,15 +252,13 @@ public final class DeskState {
 				if (k.isEmpty() || p.isEmpty()) return Optional.of(Notice.INPUT_UNKNOWN_KIND);
 				KindSpec spec = target.palette().specFor(k.get().spec());
 				Genome g = remapMaterials(input.genes(), p.get(), target.palette());
-				parents.add(new Candidate(spec, spec.normalize(g, input.sample())));
+				parents.add(new Candidate(k.get().fitToSite(spec, nextSite), spec.normalize(g, input.sample())));
 			} else {
 				KindSpec spec = target.palette().specFor(r.kind().spec());
 				Genome g = remapMaterials(current.candidates().get(slot), r.palette(), target.palette());
-				parents.add(new Candidate(spec, spec.normalize(g, false)));
+				parents.add(new Candidate(r.kind().fitToSite(spec, nextSite), spec.normalize(g, false)));
 			}
 		}
-		Site nextSite = inputFirst ? DeskRules.clampSite(target.kind(), input.site().width(), input.site().depth(), input.site().height())
-				: DeskRules.clampSite(target.kind(), site.width(), site.depth(), site.height());
 		NextGeneration.Result result = next(target, nextSite).select(parents, change, locks, random);
 		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
 		Generation g = ((NextGeneration.Result.Made) result).generation();
@@ -276,7 +283,7 @@ public final class DeskState {
 		Optional<Resolved> desk = resolve(defs);
 		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
 		Resolved r = desk.get();
-		NextGeneration.Result result = next(r, site).reject(generation(r), locks, random);
+		NextGeneration.Result result = next(r, site).reject(generation(r, site), locks, random);
 		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
 		history.push(current);
 		current = snapshot(r, current.generation(), ((NextGeneration.Result.Made) result).generation());
@@ -324,15 +331,19 @@ public final class DeskState {
 		return Optional.empty();
 	}
 
-	/** 材料の組を変える：4案と親の材料の遺伝子を、新しい組の範囲に収める（形は変えない、design.md 2.5）。 */
+	/**
+	 * 材料の組を変える：案と親の材料の遺伝子を、新しい組の範囲に収める（形は変えない、design.md 2.5）。
+	 * 壁と柱・梁・縁取りが同じ材料になれば直す（R44。材料を止めていれば直さない）。
+	 */
 	public Optional<Notice> setPalette(Definitions defs, Identifier paletteId) {
 		Optional<Resolved> desk = resolve(defs);
 		Optional<PaletteDef> palette = defs.palette(paletteId);
 		if (desk.isEmpty() || palette.isEmpty()) return Optional.of(Notice.NO_KIND);
 		if (current.palette().equals(paletteId)) return Optional.empty();
 		KindSpec spec = palette.get().specFor(desk.get().kind().spec());
-		List<Genome> candidates = current.candidates().stream().map(g -> spec.normalize(g, false)).toList();
-		Optional<Genome> parent = current.parent().map(g -> spec.normalize(g, false));
+		MaterialLookup lookup = palette.get().lookup();
+		List<Genome> candidates = current.candidates().stream().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks)).toList();
+		Optional<Genome> parent = current.parent().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks));
 		current = new Snapshot(current.kind(), paletteId, current.generation(), candidates, parent, current.wildSlot(), current.selected());
 		return Optional.empty();
 	}
@@ -385,10 +396,13 @@ public final class DeskState {
 
 	// ---- 中で使う ----
 
-	/** 今の世代を、core の世代の形にする（種類は今の材料の組に合わせた一覧）。 */
-	private Generation generation(Resolved r) {
-		List<Candidate> cs = current.candidates().stream().map(g -> new Candidate(r.spec(), r.spec().normalize(g, false))).toList();
-		Candidate parent = current.parent().map(g -> new Candidate(r.spec(), r.spec().normalize(g, false))).orElse(null);
+	/**
+	 * 今の世代を、core の世代の形にする（種類は今の材料の組に合わせ、範囲の上を敷地に合わせた一覧。遺伝子は狭める前の範囲に収める）。
+	 */
+	private Generation generation(Resolved r, Site site) {
+		KindSpec fitted = r.kind().fitToSite(r.spec(), site);
+		List<Candidate> cs = current.candidates().stream().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).toList();
+		Candidate parent = current.parent().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).orElse(null);
 		int wild = current.wildSlot() < cs.size() ? current.wildSlot() : -1;
 		return new Generation(cs, parent, wild);
 	}

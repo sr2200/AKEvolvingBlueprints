@@ -1,5 +1,6 @@
 package com.akf.blueprints.data;
 
+import com.akf.blueprints.core.layout.Site;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.akf.blueprints.core.layout.BuildingPlan;
@@ -102,6 +103,28 @@ class BundledDataTest {
 		for (PaletteDef p : defs.palettes()) {
 			String key = "palette." + p.id().getNamespace() + "." + p.id().getPath();
 			assertTrue(en.has(key), key);
+		}
+	}
+
+	@Test
+	void fitSiteKeepsTheOldRangesOnOldSites() {
+		// T39：15 までの敷地（2026-12-05 までの最大）では、前と同じ範囲で案を作る。種類の max_site では範囲を全部使う
+		Definitions defs = TestDefinitions.bundled().definitions();
+		KindDef cottage = defs.kind(com.akf.blueprints.AkBlueprints.id("cottage")).orElseThrow();
+		KindSpec old = cottage.fitToSite(cottage.spec(), new Site(15, 15, 20));
+		assertEquals(13, old.gene("width").orElseThrow().max());
+		assertEquals(13, old.gene("depth").orElseThrow().max());
+		assertEquals(3, old.gene("floors").orElseThrow().max());
+		KindDef tower = defs.kind(com.akf.blueprints.AkBlueprints.id("tower")).orElseThrow();
+		KindSpec oldTower = tower.fitToSite(tower.spec(), new Site(15, 15, 30));
+		assertEquals(9, oldTower.gene("girth").orElseThrow().max());
+		assertEquals(30, oldTower.gene("height").orElseThrow().max());
+		for (KindDef kind : defs.kinds()) {
+			KindSpec full = kind.fitToSite(kind.spec(), kind.maxSite());
+			for (String gene : kind.siteFits().keySet()) {
+				assertEquals(kind.spec().gene(gene).orElseThrow().max(), full.gene(gene).orElseThrow().max(), kind.id() + " " + gene);
+			}
+			assertTrue(kind.maxSite().width() <= Site.MAX_SIDE && kind.maxSite().height() <= Site.MAX_HEIGHT, kind.id().toString());
 		}
 	}
 }

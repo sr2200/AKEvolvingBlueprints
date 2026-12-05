@@ -23,22 +23,51 @@ public final class Roof {
 	 */
 	public static int[][] levels(RoofShape shape, int rw, int rd, int pitch, boolean ridgeAlongX) {
 		int p = Math.max(1, pitch);
+		int alongLen = ridgeAlongX ? rw : rd, acrossLen = ridgeAlongX ? rd : rw;
+		// のこぎり屋根は、棟の向きが短ければ片流れ
+		if (shape == RoofShape.SAWTOOTH && alongLen < 2 * SAW_TOOTH) shape = RoofShape.SHED;
+		// 入母屋：棟のはしから k マス入った所で切妻になる
+		int k = Math.max(1, ((acrossLen + 1) / 2 + 1) / 2);
+		int r = Math.min(rw, rd) / 2;
 		int[][] lv = new int[rw][rd];
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
 				int dx = Math.min(i, rw - 1 - i), dz = Math.min(j, rd - 1 - j);
-				int across = ridgeAlongX ? dz : dx;
+				int across = ridgeAlongX ? dz : dx, along = ridgeAlongX ? dx : dz;
 				lv[i][j] = switch (shape) {
 					case GABLE -> across / p;
 					case HIP -> Math.min(dx, dz) / p;
 					case SHED -> (ridgeAlongX ? rd - 1 - j : rw - 1 - i) / p;
 					case FLAT -> 0;
-					case GAMBREL -> gambrel(across, ((ridgeAlongX ? rd : rw) + 1) / 2, p);
+					case GAMBREL -> gambrel(across, (acrossLen + 1) / 2, p);
 					case SPIRE -> 2 * Math.min(dx, dz) / p;
+					case HIP_GABLE -> (along >= k ? across : Math.min(across, along)) / p;
+					case MANSARD -> gambrel(Math.min(dx, dz), (Math.min(rw, rd) + 1) / 2, p);
+					case SAWTOOTH -> ((ridgeAlongX ? i : j) % SAW_TOOTH) / p;
+					case CURVED -> Math.max(0, across - 1) / p;
+					case DOME -> {
+						int c = Math.max(0, r - Math.min(dx, dz));
+						yield (int) Math.sqrt((double) (r * r - c * c)); // 整数の平方根（r は小さいので double で足りる）
+					}
 				};
 			}
 		}
 		return lv;
+	}
+
+	/** のこぎり屋根の1つの歯の長さ。 */
+	public static final int SAW_TOOTH = 4;
+
+	/**
+	 * 隣より2段以上高いマスの下を埋めるマス。{@code lower} は、いちばん低い隣の向き。
+	 * 入母屋の切妻の三角は壁、のこぎり屋根の落ちる面は窓、ほかは全部のブロック（{@link BuildingRole#ROOF_TOP}）。
+	 */
+	public static Cell fill(RoofShape shape, Dir lower) {
+		return switch (shape) {
+			case HIP_GABLE -> Cell.of(BuildingRole.WALL);
+			case SAWTOOTH -> Cell.of(BuildingRole.WINDOW, lower);
+			default -> Cell.of(BuildingRole.ROOF_TOP);
+		};
 	}
 
 	private static int gambrel(int d, int half, int p) {
@@ -75,6 +104,11 @@ public final class Roof {
 	 * 隣より2段以上高いマスは、下の隙間を全部のブロックで埋める（空気・残す所だけ）。
 	 */
 	public static void place(RoleGrid g, int rx0, int rz0, int[][] lv, int baseY) {
+		place(g, rx0, rz0, lv, baseY, RoofShape.GABLE);
+	}
+
+	/** {@link #place} と同じ。段の差を埋めるマスを、屋根の形で変える（{@link #fill}）。 */
+	public static void place(RoleGrid g, int rx0, int rz0, int[][] lv, int baseY, RoofShape shape) {
 		int rw = lv.length, rd = lv[0].length, max = max(lv);
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
@@ -82,12 +116,17 @@ public final class Roof {
 				int x = rx0 + i, z = rz0 + j;
 				g.set(x, baseY + level, z, cell(lv, i, j, max));
 				int low = level;
+				Dir lower = Dir.NORTH;
 				for (Dir d : Dir.values()) {
 					int ni = i + d.dx(), nj = j + d.dz();
-					if (ni >= 0 && nj >= 0 && ni < rw && nj < rd) low = Math.min(low, lv[ni][nj]);
+					if (ni >= 0 && nj >= 0 && ni < rw && nj < rd && lv[ni][nj] < low) {
+						low = lv[ni][nj];
+						lower = d;
+					}
 				}
+				Cell filler = fill(shape, lower);
 				for (int y = baseY + low + 1; y < baseY + level; y++) {
-					if (open(g, x, y, z)) g.set(x, y, z, BuildingRole.ROOF_TOP);
+					if (open(g, x, y, z)) g.set(x, y, z, filler);
 				}
 			}
 		}

@@ -1,7 +1,10 @@
 package com.akf.blueprints.core.shared.gene;
 
+import java.util.List;
+import java.util.random.RandomGenerator;
+
 /**
- * 遺伝子1つの決まり：名前・まとまり・範囲・既定の値。
+ * 遺伝子1つの決まり：名前・まとまり・範囲・既定の値・出やすさ。
  *
  * @param name         遺伝子の名前（例 {@code width}）
  * @param group        まとまりの ID（例 {@code shape}）。止める・掛け合わせるのはまとまりごと
@@ -9,17 +12,35 @@ package com.akf.blueprints.core.shared.gene;
  * @param max          範囲の上（含む）
  * @param defaultValue 既定の値（古いデータに無い時に使う）
  * @param swap         「入れ替え」の遺伝子か（屋根の形のように、数の近さに意味が無いもの）
+ * @param weights      値ごとの出やすさ（{@code min} から順。短ければ残りは最後の数。空ならどれも 1。0 は選ばない）。
+ *                     範囲の中から自由に選ぶ時（{@link #pick}・{@link #pickOther}）だけ使う
  */
-public record GeneSpec(String name, String group, int min, int max, int defaultValue, boolean swap) {
+public record GeneSpec(String name, String group, int min, int max, int defaultValue, boolean swap, List<Integer> weights) {
 	public GeneSpec {
 		if (name == null || name.isBlank()) throw new IllegalArgumentException("gene name is blank");
 		if (group == null || group.isBlank()) throw new IllegalArgumentException("gene group is blank: " + name);
 		if (min > max) throw new IllegalArgumentException("min > max: " + name);
 		if (defaultValue < min || defaultValue > max) throw new IllegalArgumentException("default out of range: " + name);
+		weights = weights == null ? List.of() : List.copyOf(weights);
+		int sum = 0;
+		for (int w : weights) {
+			if (w < 0) throw new IllegalArgumentException("negative weight: " + name);
+			sum += w;
+		}
+		if (!weights.isEmpty() && sum == 0) throw new IllegalArgumentException("all weights are 0: " + name);
+	}
+
+	public GeneSpec(String name, String group, int min, int max, int defaultValue, boolean swap) {
+		this(name, group, min, max, defaultValue, swap, List.of());
 	}
 
 	public static GeneSpec of(String name, String group, int min, int max, int defaultValue) {
 		return new GeneSpec(name, group, min, max, defaultValue, false);
+	}
+
+	/** 同じ決まりで、範囲と既定の値だけ変えたもの（出やすさは {@code min} からの番号のまま）。 */
+	public GeneSpec withRange(int newMin, int newMax, int newDefault) {
+		return new GeneSpec(name, group, newMin, newMax, newDefault, swap, newMin == min ? weights : List.of());
 	}
 
 	/** 値を範囲に収める。 */
@@ -30,5 +51,50 @@ public record GeneSpec(String name, String group, int min, int max, int defaultV
 	/** 値が範囲の中か。 */
 	public boolean contains(int value) {
 		return value >= min && value <= max;
+	}
+
+	/** 値の出やすさ（範囲の外は 0）。 */
+	public int weight(int value) {
+		if (!contains(value)) return 0;
+		if (weights.isEmpty()) return 1;
+		return weights.get(Math.min(value - min, weights.size() - 1));
+	}
+
+	/** 範囲の中から、出やすさに合わせて選ぶ。範囲の中がみな 0 なら、どれも同じに選ぶ。 */
+	public int pick(RandomGenerator random) {
+		return pickExcept(Integer.MIN_VALUE, random);
+	}
+
+	/**
+	 * 範囲の中の、{@code cur} でない値を、出やすさに合わせて選ぶ（{@code cur} が範囲の外なら、範囲の中のどれか）。
+	 * 範囲に値が1つしか無ければ、その値。
+	 */
+	public int pickOther(int cur, RandomGenerator random) {
+		if (!contains(cur)) return pick(random);
+		if (min == max) return min;
+		return pickExcept(cur, random);
+	}
+
+	private int pickExcept(int skip, RandomGenerator random) {
+		if (weights.isEmpty()) {
+			// 出やすさが無い時は、前と同じ乱数の使い方（同じ種から同じ案）
+			if (skip == Integer.MIN_VALUE) return random.nextInt(min, max + 1);
+			int v = random.nextInt(min, max); // 範囲の数 - 1 通り
+			return v >= skip ? v + 1 : v;
+		}
+		long total = 0;
+		for (int v = min; v <= max; v++) if (v != skip) total += weight(v);
+		if (total == 0) {
+			// 範囲を狭めて、出やすさが 0 の値だけ残った時
+			int v = random.nextInt(min, skip == Integer.MIN_VALUE ? max + 1 : max);
+			return skip != Integer.MIN_VALUE && v >= skip ? v + 1 : v;
+		}
+		long t = random.nextLong(total);
+		for (int v = min; v <= max; v++) {
+			if (v == skip) continue;
+			t -= weight(v);
+			if (t < 0) return v;
+		}
+		throw new IllegalStateException();
 	}
 }

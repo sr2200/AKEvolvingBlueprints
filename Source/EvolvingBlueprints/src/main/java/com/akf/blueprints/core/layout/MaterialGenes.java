@@ -31,7 +31,7 @@ public final class MaterialGenes {
 			}
 			int max = Math.max(1, candidates.applyAsInt(g.name())) - 1;
 			int def = Math.max(0, Math.min(max, g.defaultValue()));
-			genes.add(new GeneSpec(g.name(), g.group(), 0, max, def, g.swap()));
+			genes.add(g.withRange(0, max, def));
 		}
 		return new KindSpec(kind.id(), genes);
 	}

@@ -121,4 +121,50 @@ class DefinitionsTest {
 		assertEquals("ak_blueprints:desert", d.paletteOrFallback(Identifier.fromNamespaceAndPath("ak_blueprints", "desert")).orElseThrow().id().toString());
 		assertTrue(Definitions.EMPTY.paletteOrFallback(id("gone")).isEmpty());
 	}
+
+	@Test
+	void kindsReadFitSiteAndClampMaxSite() {
+		// T39：fit_site を読む。知らない axis はその種類を読まない。max_site は Mod 全体の最大まで
+		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
+		String big = "\"default_site\": {\"width\": 9, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 999, \"depth\": 20, \"height\": 999}";
+		k.putAll(TestDefinitions.one("fit", "{\"layout\": \"cottage\", \"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 29,"
+				+ " \"fit_site\": {\"axis\": \"width\", \"minus\": 2}}, \"floors\": {\"group\": \"shape\", \"min\": 1, \"max\": 4,"
+				+ " \"fit_site\": {\"axis\": \"height\", \"minus\": 4, \"per\": 9, \"at_least\": 3}}}, " + big + "}"));
+		k.putAll(TestDefinitions.one("bad_axis", "{\"layout\": \"cottage\", \"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 29,"
+				+ " \"fit_site\": {\"axis\": \"diagonal\"}}}, " + big + "}"));
+		Definitions.Loaded r = build(k, Map.of(), Map.of(), Map.of());
+		KindDef fit = r.definitions().kind(id("fit")).orElseThrow();
+		assertEquals(com.akf.blueprints.core.layout.Site.MAX_SIDE, fit.maxSite().width());
+		assertEquals(20, fit.maxSite().depth());
+		assertEquals(com.akf.blueprints.core.layout.Site.MAX_HEIGHT, fit.maxSite().height());
+		assertEquals(5, fit.siteFits().get("width").atLeast(), "at_least is min when omitted");
+		var small = fit.fitToSite(fit.spec(), new com.akf.blueprints.core.layout.Site(9, 9, 12));
+		assertEquals(7, small.gene("width").orElseThrow().max());
+		assertEquals(3, small.gene("floors").orElseThrow().max());
+		assertEquals(29, fit.spec().gene("width").orElseThrow().max(), "the kind's own range is unchanged");
+		assertTrue(r.definitions().kind(id("bad_axis")).isEmpty());
+		assertEquals(1, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
+	void kindsReadWeights() {
+		// T42：weights を読む。短い並びは最後の数を使う。全部 0・負の数はその種類を読まない
+		String site = "\"default_site\": {\"width\": 9, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";
+		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
+		k.putAll(TestDefinitions.one("weighted", "{\"layout\": \"cottage\", \"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 9,"
+				+ " \"weights\": [0, 1, 2]}}, " + site + "}"));
+		k.putAll(TestDefinitions.one("all_zero", "{\"layout\": \"cottage\", \"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 9,"
+				+ " \"weights\": [0, 0]}}, " + site + "}"));
+		k.putAll(TestDefinitions.one("negative", "{\"layout\": \"cottage\", \"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 9,"
+				+ " \"weights\": [1, -1]}}, " + site + "}"));
+		Definitions.Loaded r = build(k, Map.of(), Map.of(), Map.of());
+		var width = r.definitions().kind(id("weighted")).orElseThrow().spec().gene("width").orElseThrow();
+		assertEquals(List.of(0, 1, 2), width.weights());
+		assertEquals(0, width.weight(5), "0 は選ばない");
+		assertEquals(1, width.weight(6));
+		assertEquals(2, width.weight(9), "短い並びは最後の数");
+		assertTrue(r.definitions().kind(id("all_zero")).isEmpty());
+		assertTrue(r.definitions().kind(id("negative")).isEmpty());
+		assertEquals(2, r.warnings().size(), r.warnings().toString());
+	}
 }

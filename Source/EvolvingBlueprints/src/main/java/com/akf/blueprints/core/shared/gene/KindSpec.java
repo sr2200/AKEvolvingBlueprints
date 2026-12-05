@@ -56,10 +56,29 @@ public final class KindSpec {
 		return Genome.of(m);
 	}
 
-	/** 全部の遺伝子を範囲の中から新しく選んだ遺伝子（野生の案）。 */
+	/**
+	 * いくつかの遺伝子の範囲の上を狭めた一覧（同じ ID）。上は範囲の下より小さくせず、元の上より大きくしない。
+	 * 既定の値は新しい範囲に収める。{@code maxes} に無い遺伝子はそのまま。
+	 */
+	public KindSpec withMax(Map<String, Integer> maxes) {
+		if (maxes.isEmpty()) return this;
+		List<GeneSpec> out = new ArrayList<>();
+		for (GeneSpec g : genes) {
+			Integer m = maxes.get(g.name());
+			if (m == null) {
+				out.add(g);
+				continue;
+			}
+			int max = Math.max(g.min(), Math.min(g.max(), m));
+			out.add(g.withRange(g.min(), max, Math.min(max, g.defaultValue())));
+		}
+		return new KindSpec(id, out);
+	}
+
+	/** 全部の遺伝子を範囲の中から新しく選んだ遺伝子（野生の案）。出やすさ（{@link GeneSpec#weights()}）を使う。 */
 	public Genome random(RandomGenerator random) {
 		Map<String, Integer> m = new TreeMap<>();
-		for (GeneSpec g : genes) m.put(g.name(), random.nextInt(g.min(), g.max() + 1));
+		for (GeneSpec g : genes) m.put(g.name(), g.pick(random));
 		return Genome.of(m);
 	}
 

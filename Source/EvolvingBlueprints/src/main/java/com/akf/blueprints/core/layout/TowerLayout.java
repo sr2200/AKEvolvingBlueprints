@@ -30,12 +30,12 @@ public final class TowerLayout implements LayoutBuilder {
 
 	private static final KindSpec SPEC = new KindSpec(ID, List.of(
 			new GeneSpec("plan", "shape", 0, 2, 0, true),
-			GeneSpec.of("girth", "shape", 3, 9, 5),
-			GeneSpec.of("height", "shape", 8, 30, 14),
+			GeneSpec.of("girth", "shape", 3, 25, 5),
+			GeneSpec.of("height", "shape", 8, 60, 14),
 			GeneSpec.of("taper", "shape", 0, 2, 0),
 			GeneSpec.of("balcony", "shape", 0, 2, 0),
 			GeneSpec.of("foundation", "shape", 0, 2, 0),
-			new GeneSpec("roof_shape", "roof", 0, 2, 0, true),
+			new GeneSpec("roof_shape", "roof", 0, 3, 0, true),
 			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			new GeneSpec("door_pos", "openings", 0, 3, 0, true),
@@ -201,7 +201,7 @@ public final class TowerLayout implements LayoutBuilder {
 					for (int y = top + 1; y <= top + lv[x - r0][z - r0]; y++) g.set(x, y, z, last.edge(x, z) ? WALL : AIR);
 				}
 			}
-			Roof.place(g, r0, r0, lv, top + 1);
+			Roof.place(g, r0, r0, lv, top + 1, p.roof);
 			if (p.roofTrim) Roof.trim(g, r0, r0, lv, top + 1);
 		}
 

@@ -77,8 +77,17 @@ public final class NextGeneration {
 		}
 	}
 
+	/** 新しく作った案の遺伝子の仕上げ（材料の役割など、R44）。似すぎの判定より前に当てる。 */
+	@FunctionalInterface
+	public interface Polish {
+		Polish NONE = (kind, genome, locked) -> genome;
+
+		Genome apply(KindSpec kind, Genome genome, Set<String> locked);
+	}
+
 	private final Settings settings;
 	private final Appearance appearance;
+	private final Polish polish;
 
 	public NextGeneration(Settings settings) {
 		this(settings, Appearance.NONE);
@@ -86,8 +95,14 @@ public final class NextGeneration {
 
 	/** @param appearance 見た目の比べ方（R39）。{@link Settings#minVisible()} が 0 なら使わない */
 	public NextGeneration(Settings settings, Appearance appearance) {
+		this(settings, appearance, Polish.NONE);
+	}
+
+	/** @param polish 新しく作った案の仕上げ（R44）。残す案（選んだ案・今の案）には当てない */
+	public NextGeneration(Settings settings, Appearance appearance, Polish polish) {
 		this.settings = settings;
 		this.appearance = appearance;
+		this.polish = polish;
 	}
 
 	public Settings settings() {
@@ -137,7 +152,7 @@ public final class NextGeneration {
 		if (Mutation.selectable(kind, locked).isEmpty()) return new Result.Refused(Refusal.ALL_LOCKED);
 		if (parent == null) {
 			IntFunction<Genome> base = i -> current.get(Math.min(i, current.size() - 1)).genome();
-			List<Genome> genomes = fill(kind, List.of(), i -> wild(kind, base.apply(i), locked, random), -1, null, Set.of(), random);
+			List<Genome> genomes = fill(kind, List.of(), i -> wild(kind, base.apply(i), locked, random), -1, null, locked, random);
 			return new Result.Made(new Generation(wrap(kind, genomes), null, -1));
 		}
 		int wild = wildSlot(0, random);
@@ -176,7 +191,7 @@ public final class NextGeneration {
 		IntFunction<Genome> maker = parent != null
 				? i -> MUTATION.mutate(kind, parent.genome(), change.strength(), locked, random)
 				: i -> wild(kind, kept.get(i % kept.size()), locked, random);
-		List<Genome> genomes = fill(kind, kept, maker, -1, null, Set.of(), random);
+		List<Genome> genomes = fill(kind, kept, maker, -1, null, locked, random);
 		for (int i = 0; i < genomes.size(); i++) from.add(i < size ? i : -1);
 		List<Candidate> cs = new ArrayList<>(current.candidates());
 		for (int i = size; i < genomes.size(); i++) cs.add(new Candidate(kind, genomes.get(i)));
@@ -207,7 +222,7 @@ public final class NextGeneration {
 	 *
 	 * @param wildSlot 野生の案にする枠（-1 なら無し）
 	 * @param wildBase 野生の案の止めたまとまりの元（{@code wildSlot} が -1 なら使わない）
-	 * @param locked   止めたまとまり（野生の案で {@code wildBase} のままにする）
+	 * @param locked   止めたまとまり（野生の案で {@code wildBase} のままにする。仕上げにも渡す）
 	 */
 	private List<Genome> fill(KindSpec kind, List<Genome> kept, IntFunction<Genome> maker, int wildSlot, IntFunction<Genome> wildBase, Set<String> locked, RandomGenerator random) {
 		List<Genome> out = new ArrayList<>(kept);
@@ -217,7 +232,7 @@ public final class NextGeneration {
 			Genome best = null;
 			long bestScore = -1;
 			for (int t = 0; t <= settings.maxRetries(); t++) {
-				Genome g = make.apply(slot);
+				Genome g = polish.apply(kind, make.apply(slot), locked);
 				int d = SIMILARITY.minDifference(kind, g, out);
 				int v = minVisible(g, out);
 				boolean geneOk = d >= settings.minDifference();

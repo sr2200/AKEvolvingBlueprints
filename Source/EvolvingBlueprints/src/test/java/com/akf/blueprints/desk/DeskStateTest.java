@@ -142,6 +142,39 @@ class DeskStateTest {
 		assertTrue(desk.locks().contains("roof"));
 	}
 
+	/** T41：机で作った案は、壁と柱・梁・縁取りが同じ材料にならない（R44）。 */
+	@Test
+	void newCandidatesUseDistinctRoleMaterials() {
+		for (int round = 0; round < 20; round++) {
+			assertDistinctRoles("start");
+			desk.select(0, false);
+			desk.next(defs, null, random);
+			assertDistinctRoles("next");
+			desk.reject(defs, random);
+			assertDistinctRoles("reject");
+			desk.setPalette(defs, round % 2 == 0 ? DESERT : PLAINS);
+			assertDistinctRoles("palette");
+			desk.start(kind(round % 2 == 0 ? TOWER : COTTAGE), palette(round % 2 == 0 ? DESERT : PLAINS), random);
+		}
+	}
+
+	private void assertDistinctRoles(String when) {
+		DeskState.Resolved r = desk.resolve(defs).orElseThrow();
+		var lookup = r.palette().lookup();
+		List<Genome> all = desk.current().candidates();
+		for (int i = 0; i < all.size(); i++) {
+			Genome g = all.get(i);
+			if (when.equals("next") && i == 0) continue; // 選んだ案はそのまま残す
+			String wall = lookup.material("wall", g.get("wall", 0));
+			for (String other : List.of("frame", "trim_mat")) {
+				String m = lookup.material(other, g.get(other, 0));
+				boolean canDiffer = false;
+				for (int k = 0; k < r.palette().count(other); k++) canDiffer |= !wall.equals(lookup.material(other, k));
+				if (canDiffer) assertNotEquals(wall, m, when + " slot " + i + " " + other + " " + g);
+			}
+		}
+	}
+
 	@Test
 	void paletteChangeKeepsShape() {
 		Genome before = desk.current().candidates().get(0);
@@ -173,11 +206,24 @@ class DeskStateTest {
 
 	@Test
 	void siteIsClampedToKind() {
-		KindDef k = kind(COTTAGE);
+		// 種類の max_site と設定の max_* の小さい方まで
+		com.akf.blueprints.core.layout.Site max = DeskRules.maxSite(kind(COTTAGE));
 		desk.setSite(defs, 999, 1, 999);
-		assertEquals(k.maxSite().width(), desk.site().width());
+		assertEquals(max.width(), desk.site().width());
 		assertEquals(5, desk.site().depth());
-		assertEquals(k.maxSite().height(), desk.site().height());
+		assertEquals(max.height(), desk.site().height());
+	}
+
+	@Test
+	void newCandidatesFitTheGeneRangeToTheSite() {
+		// T39：机の既定の敷地（9×9×12）では、前と同じ範囲（幅・奥行き 13 まで、3階まで）で案を作る
+		for (int i = 0; i < 30; i++) {
+			desk.start(kind(COTTAGE), palette(PLAINS), random);
+			desk.reject(defs, random);
+			for (Genome g : desk.current().candidates()) {
+				assertTrue(g.get("width", 0) <= 13 && g.get("depth", 0) <= 13 && g.get("floors", 0) <= 3, g.toString());
+			}
+		}
 	}
 
 	@Test

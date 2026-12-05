@@ -116,8 +116,8 @@ public final class HousePlan extends BuildingPlan {
 
 	public static HousePlan fromGenome(Genome g, Site site, MaterialLookup lookup) {
 		HousePlan p = new HousePlan(g, site, lookup);
-		p.width = gene(g, "width", 7, MIN_BODY, 31);
-		p.depth = gene(g, "depth", 7, MIN_BODY, 31);
+		p.width = gene(g, "width", 7, MIN_BODY, Site.MAX_SIDE);
+		p.depth = gene(g, "depth", 7, MIN_BODY, Site.MAX_SIDE);
 		p.floors = gene(g, "floors", 1, 1, 4);
 		p.floorHeight = gene(g, "floor_height", 3, MIN_FLOOR_HEIGHT, 6);
 		p.foundation = gene(g, "foundation", 0, 0, 3);
@@ -136,6 +136,10 @@ public final class HousePlan extends BuildingPlan {
 			case 2 -> RoofShape.SHED;
 			case 3 -> RoofShape.FLAT;
 			case 4 -> RoofShape.GAMBREL;
+			case 5 -> RoofShape.HIP_GABLE;
+			case 6 -> RoofShape.MANSARD;
+			case 7 -> RoofShape.SAWTOOTH;
+			case 8 -> RoofShape.CURVED;
 			default -> RoofShape.GABLE;
 		};
 		p.pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);

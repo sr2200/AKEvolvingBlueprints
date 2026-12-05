@@ -18,6 +18,7 @@
 			"com.akf.blueprints.test.PostScreenshots",
 			"com.akf.blueprints.test.DeskClientGameTest",
 			"com.akf.blueprints.test.BuildClientGameTest",
+			"com.akf.blueprints.test.ExportClientGameTest",
 			"com.akf.blueprints.test.probe.RenderProbeTest"
 		]
 	},

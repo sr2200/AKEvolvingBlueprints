@@ -192,5 +192,15 @@
 	"advancements.ak_blueprints.my_house.title": "わが家",
 	"advancements.ak_blueprints.my_house.description": "設計図の建物を建て終える",
 	"advancements.ak_blueprints.found_sample.title": "だれかの設計図",
-	"advancements.ak_blueprints.found_sample.description": "宝箱で見本の設計図を見つける"
+	"advancements.ak_blueprints.found_sample.description": "宝箱で見本の設計図を見つける",
+	"screen.ak_blueprints.desk.export": "書き出す",
+	"screen.ak_blueprints.desk.export.tooltip": "選んだ案を、Litematica の設計図ファイル（.litematic）にして自分の PC に書き出します（紙は要りません）",
+	"screen.ak_blueprints.book.export": "書き出す",
+	"screen.ak_blueprints.book.export.tooltip": "Litematica の設計図ファイル（.litematic）にして自分の PC に書き出します",
+	"message.ak_blueprints.export.done": "Litematica の設計図ファイルに書き出しました：%s",
+	"message.ak_blueprints.export.open_folder": "押すと、書き出したフォルダを開きます",
+	"message.ak_blueprints.export.failed": "書き出せませんでした：%s",
+	"message.ak_blueprints.export.unknown_kind": "この設計図の種類が見つからないので、書き出せません",
+	"message.ak_blueprints.export.no_blueprint": "設計図を手に持ってください",
+	"message.ak_blueprints.export.description": "AK Evolving Blueprints：%s・第 %s 世代"
 }

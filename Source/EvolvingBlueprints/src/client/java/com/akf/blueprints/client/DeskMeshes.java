@@ -2,22 +2,15 @@ package com.akf.blueprints.client;
 
 import com.akf.blueprints.client.render.BlockMesh;
 import com.akf.blueprints.core.shared.gene.Genome;
-import com.akf.blueprints.core.shared.grid.RoleGrid;
 import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.data.KindDef;
 import com.akf.blueprints.data.PaletteDef;
+import com.akf.blueprints.world.BlueprintStates;
 import com.akf.blueprints.world.BuiltBlueprint;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.CrossCollisionBlock;
-import net.minecraft.world.level.block.IronBarsBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import org.jspecify.annotations.Nullable;
 
 /**
  * 案の遺伝子から、画面に出す立体（{@link BlockMesh}）を組み立てて覚えておく（design.md 4.1）。サーバーと同じ
@@ -59,54 +52,10 @@ public final class DeskMeshes {
 		Optional<PaletteDef> palette = defs.paletteOrFallback(key.palette());
 		if (kind.isEmpty() || palette.isEmpty()) return Optional.empty();
 		BuiltBlueprint b = BuiltBlueprint.build(kind.get(), palette.get(), key.genome(), key.width(), key.depth(), key.height(), false);
-		RoleGrid grid = b.layout().grid();
-		int w = grid.width(), h = grid.height(), d = grid.depth();
-		BlockState[] states = new BlockState[w * h * d];
-		for (int y = 0; y < h; y++) {
-			for (int z = 0; z < d; z++) {
-				for (int x = 0; x < w; x++) {
-					BlockState s = b.resolver().state(grid.get(x, y, z));
-					states[(y * d + z) * w + x] = s == null ? Blocks.AIR.defaultBlockState() : s;
-				}
-			}
-		}
-		connectPanes(states, w, h, d);
-		BlockMesh mesh = BlockMesh.build(w, h, d, (x, y, z) -> x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d
-				? Blocks.AIR.defaultBlockState() : states[(y * d + z) * w + x]);
+		BlueprintStates st = BlueprintStates.of(b);
+		int w = st.width(), h = st.height(), d = st.depth();
+		BlockMesh mesh = BlockMesh.build(w, h, d, st::get);
 		int blocks = b.requiredMaterials().values().stream().mapToInt(Integer::intValue).sum();
 		return Optional.of(new Built(mesh, w, d, h, blocks));
-	}
-
-	/** ガラス板を、格子の中のまわりを見てつなぐ（世界に置いた時と同じ見た目にする）。 */
-	static void connectPanes(BlockState[] states, int w, int h, int d) {
-		for (int y = 0; y < h; y++) {
-			for (int z = 0; z < d; z++) {
-				for (int x = 0; x < w; x++) {
-					int i = (y * d + z) * w + x;
-					BlockState s = states[i];
-					if (!(s.getBlock() instanceof IronBarsBlock bars)) continue;
-					for (Direction dir : Direction.Plane.HORIZONTAL) {
-						BlockState n = neighbor(states, w, h, d, x + dir.getStepX(), y, z + dir.getStepZ());
-						boolean connect = n != null && bars.attachsTo(n, n.isSolidRender());
-						s = s.setValue(property(dir), connect);
-					}
-					states[i] = s;
-				}
-			}
-		}
-	}
-
-	private static @Nullable BlockState neighbor(BlockState[] states, int w, int h, int d, int x, int y, int z) {
-		if (x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d) return null;
-		return states[(y * d + z) * w + x];
-	}
-
-	private static BooleanProperty property(Direction dir) {
-		return switch (dir) {
-			case NORTH -> CrossCollisionBlock.NORTH;
-			case SOUTH -> CrossCollisionBlock.SOUTH;
-			case EAST -> CrossCollisionBlock.EAST;
-			default -> CrossCollisionBlock.WEST;
-		};
 	}
 }

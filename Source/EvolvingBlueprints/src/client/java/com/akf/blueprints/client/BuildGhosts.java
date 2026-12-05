@@ -277,7 +277,7 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 				}
 			}
 		}
-		DeskMeshes.connectPanes(states, w, h, d);
+		com.akf.blueprints.world.BlueprintStates.connectPanes(states, w, h, d);
 		return BlockMesh.build(w, h, d, (x, y, z) -> x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d ? air : states[(y * d + z) * w + x],
 				red ? RED_INFLATE : GHOST_INFLATE);
 	}

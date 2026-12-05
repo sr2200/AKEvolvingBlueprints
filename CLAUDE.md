@@ -20,7 +20,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 
 ## 現在の状態
 
-- **作っている途中**。2026-12-04 に設計書3つの最初の版を書いた（`../NextMod案/案１５.md` から）。同日に段階1（表示の確かめ、design.md 1.5）、段階2（組み立て、`core/`。design.md 2.3・2.4）、段階3（進化、`core/`。design.md 2.2）、段階4（データとブロックへの置き換え。design.md 2.5・6.1・7章）、段階5（設計図の机。design.md 2.6・4.1・4.4）を終えた。2026-12-05 に段階0の残り（設定・アイコン）、段階6（建てる）、段階7（見本・設計図帳・進捗）を終えた。次は段階8（Litematica に書き出す）
+- **作っている途中**。2026-12-04 に設計書3つの最初の版を書いた（`../NextMod案/案１５.md` から）。同日に段階1（表示の確かめ、design.md 1.5）、段階2（組み立て、`core/`。design.md 2.3・2.4）、段階3（進化、`core/`。design.md 2.2）、段階4（データとブロックへの置き換え。design.md 2.5・6.1・7章）、段階5（設計図の机。design.md 2.6・4.1・4.4）を終えた。2026-12-05 に段階0の残り（設定・アイコン）、段階6（建てる）、段階7（見本・設計図帳・進捗）、段階8（Litematica に書き出す）を終えた。次は tasks.md の「最初の公開（0.1.0）」
 
 ## ディレクトリ構成
 
@@ -47,6 +47,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 | `gradlew runGameTest` | サーバーのゲーム内自動テスト（画面なし） |
 | `gradlew runClientGameTest` | クライアントのゲーム内自動テスト（ゲームの窓が開く。操作しない）。スクリーンショットは `build/run/clientGameTest/screenshots` |
 | `gradlew runClientGameTestMinimal` | Mod Menu・YACL を外したクライアントで同じテスト（無くても起動するかの確認） |
+| `gradlew runClientGameTest -Plitematica` | Litematica と MaLiLib を入れて同じテスト。書き出したファイルを Litematica 自身で読んで確かめる（T19）。`runClient -Plitematica` なら Litematica 入りで遊べる。ネットから取るので `--offline` は付けない（一度取れば付けてよい） |
 | `gradlew compileJava compileClientJava compileGametestJava` | コンパイルだけ確かめる |
 
 - Git Bash から .bat を実行するときは、フルパスで `cmd` に渡す。例：`cmd //c "$(cygpath -w "$PWD/build.bat") --offline -q"`。
@@ -119,6 +120,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 - 識別子は `Identifier`（`ResourceLocation` ではない）。作るときは `AkBlueprints.id("名前")`
 - Minecraft 26.x は難読化されていない。**名前は Mojang 公式名を使う**（Yarn の名前は使わない）。Mixin の refmap は無い（`-proc:none`）
 - 任意の依存：Mod Menu・YACL v3（`compileOnly` と `localRuntime`。jar に同梱しない。`fabric.mod.json` の `suggests`）
+- Litematica・MaLiLib は、`-Plitematica` の時だけ `localRuntime` に入る（コンパイルには使わない。書き出しは Litematica のクラスを使わない）
 
 ## 実装ルール（詳細は [Docs/design.md](Docs/design.md)）
 

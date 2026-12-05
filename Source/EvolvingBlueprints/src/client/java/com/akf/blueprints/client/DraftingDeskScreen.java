@@ -80,6 +80,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private Button kindCancel;
 	private EditBox nameBox;
 	private Button makeButton;
+	private Button exportButton;
 
 	public DraftingDeskScreen(DeskMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, 0, 0);
@@ -194,6 +195,10 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		int makeX = nameBox.getX() + nameBox.getWidth() + 4;
 		makeButton = addRenderableWidget(Button.builder(Component.empty(), b -> make())
 				.bounds(makeX, y2, fit(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()), 100), ROW_H).build());
+		Component exportText = Component.translatable("screen.ak_blueprints.desk.export");
+		exportButton = addRenderableWidget(Button.builder(exportText, b -> export())
+				.bounds(makeButton.getX() + makeButton.getWidth() + 2, y2, fit(exportText, 60), ROW_H)
+				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.export.tooltip"))).build());
 		kindConfirm = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.kind.confirm"), b -> confirmKind())
 				.bounds(width - M - 44 - 2 - 44, y2, 44, ROW_H).build());
 		kindCancel = addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> pendingKind = null)
@@ -217,6 +222,17 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private void make() {
 		ClientPlayNetworking.send(new MakeBlueprintC2S(menu.containerId, nameBox.getValue()));
 		nameBox.setValue("");
+	}
+
+	/** 選んだ1つ目の案を、Litematica の設計図ファイルに書き出す（紙は使わない。design.md 2.10）。 */
+	private void export() {
+		DeskView v = menu.view();
+		if (v == null || minecraft == null || minecraft.player == null || v.selected().isEmpty() || v.selected().getFirst() >= v.candidates().size()) return;
+		var player = minecraft.player;
+		BlueprintComponent bp = new BlueprintComponent(BlueprintComponent.DATA_VERSION, v.kind(), v.palette(), v.candidates().get(v.selected().getFirst()),
+				new BlueprintComponent.SiteSize(v.width(), v.depth(), v.height()), nameBox.getValue().strip(),
+				Optional.of(new BlueprintComponent.Author(player.getUUID(), player.getPlainTextName())), v.generation(), List.of(), false);
+		LitematicExport.exportAndReport(bp);
 	}
 
 	private boolean shift() {
@@ -285,6 +301,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			kindButton.setMessage(Component.translatable("screen.ak_blueprints.desk.loading"));
 			paletteButton.setMessage(Component.empty());
 			makeButton.setMessage(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()));
+			exportButton.active = false;
 			inputSelectButton.visible = false;
 			inputTakeButton.visible = false;
 			return;
@@ -347,6 +364,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 		boolean candidateFirst = !v.selected().isEmpty() && v.selected().getFirst() < v.candidates().size();
 		makeButton.active = candidateFirst;
+		exportButton.active = candidateFirst;
 		makeButton.setMessage(v.paperCost() > 0 ? Component.translatable("screen.ak_blueprints.desk.make", v.paperCost())
 				: Component.translatable("screen.ak_blueprints.desk.make.free"));
 		makeButton.setTooltip(Tooltip.create(Component.translatable(candidateFirst ? "screen.ak_blueprints.desk.make.tooltip"

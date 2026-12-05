@@ -74,16 +74,18 @@
 - [x] 机のレシピの解禁（製図台か本を持つと、レシピ本に出る。T30。2026-12-05 に足した）
 - 結果：見本は別のアイテムにせず、設計図の `sample` で分けた。同梱の見本は6つ。入る宝箱は村の家・地図製作者の家・難破船の地図・要塞の図書室・森の洋館（Q9）。設計図帳は机の画面のボタンと `/ak_blueprints book` で開く。進捗は6つ（design.md 2.9・2.11・4.3・6.3）
 
-## 段階8：Litematica に書き出す（R33、design.md 2.10）
+## 段階8：Litematica に書き出す（R33、design.md 2.10）（2026-12-05 に終えた）
 
 2026-12-05 に、段階7の次にし、最初の公開（0.1.0）に入れることにした。
 
-- [ ] 26.3 向けの Litematica の `.litematic` の形を確かめる（Q18）。`KEEP` の書き方を決める（Q19）
-- [ ] 詰め方（`core/export/PackedIndexArray`）と単体テスト T18
-- [ ] `LitematicWriter`（NBT を作って gzip で書く）
-- [ ] クライアントの書き出し（机の画面・設計図帳・`/ak_blueprints_client export`。Q20）と言語ファイル
-- [ ] Litematica を `localRuntime` に入れて、書き出したファイルが読めること・材料の一覧が合うことを手で確かめる
-- [ ] クライアントのテスト T19、README・`src/dist/README.txt` に書く
+- [x] 26.3 向けの Litematica の `.litematic` の形を確かめる（Q18）。`KEEP` の書き方を決める（Q19）
+- [x] 詰め方（`core/export/PackedIndexArray`）と単体テスト T18
+- [x] `LitematicWriter`（NBT を作って gzip で書く）
+- [x] クライアントの書き出し（机の画面・設計図帳・`/ak_blueprints_client export`。Q20）と言語ファイル
+- [x] Litematica を `localRuntime` に入れて、書き出したファイルが読めることを確かめる（`-Plitematica` の時の T19 で自動で確かめる）
+- [x] クライアントのテスト T19、README・`src/dist/README.txt` に書く
+- [ ] Litematica で書き出した設計図を置き、材料の一覧と「合っていない所」の表示を手で見る
+- 結果：Litematica 0.29.2 は `Version` 7・`SubVersion` 1 で、設計書の形のとおりだった。`KEEP` と `AIR` はどちらも空気。サーバーのフォルダへ書くコマンドは作らない。組み立ての結果をブロックの状態の並びにする所（`BlueprintStates`）を、机の画面と書き出しで共通にした
 
 ## 最初の公開（0.1.0）
 

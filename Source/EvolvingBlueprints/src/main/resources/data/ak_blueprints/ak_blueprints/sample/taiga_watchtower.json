@@ -1,0 +1,21 @@
+{
+	"kind": "ak_blueprints:tower",
+	"palette": "ak_blueprints:taiga",
+	"name": "sample.ak_blueprints.taiga_watchtower",
+	"genes": {
+		"girth": 7,
+		"height": 24,
+		"balcony": 2,
+		"taper": 1,
+		"roof_shape": 1,
+		"foundation": 1,
+		"lights": 1,
+		"banner": 1
+	},
+	"site": {
+		"width": 11,
+		"depth": 11,
+		"height": 30
+	},
+	"weight": 1
+}

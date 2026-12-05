@@ -1,0 +1,21 @@
+{
+	"kind": "ak_blueprints:cottage",
+	"palette": "ak_blueprints:desert",
+	"name": "sample.ak_blueprints.desert_courtyard",
+	"genes": {
+		"width": 9,
+		"depth": 9,
+		"floors": 2,
+		"foundation": 1,
+		"roof_shape": 3,
+		"window_size": 1,
+		"planters": 1,
+		"lights": 1
+	},
+	"site": {
+		"width": 13,
+		"depth": 13,
+		"height": 16
+	},
+	"weight": 2
+}

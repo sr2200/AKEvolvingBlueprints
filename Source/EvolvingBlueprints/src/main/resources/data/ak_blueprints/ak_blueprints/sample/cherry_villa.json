@@ -1,0 +1,24 @@
+{
+	"kind": "ak_blueprints:cottage",
+	"palette": "ak_blueprints:cherry",
+	"name": "sample.ak_blueprints.cherry_villa",
+	"genes": {
+		"width": 13,
+		"depth": 13,
+		"floors": 2,
+		"wing_count": 2,
+		"wing1_side": 0,
+		"wing2_side": 2,
+		"roof_shape": 2,
+		"dormers": 3,
+		"porch": 1,
+		"planters": 1,
+		"window_boxes": 1
+	},
+	"site": {
+		"width": 15,
+		"depth": 15,
+		"height": 20
+	},
+	"weight": 1
+}

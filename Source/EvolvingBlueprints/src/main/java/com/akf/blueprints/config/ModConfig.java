@@ -14,18 +14,46 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * 設定 {@code config/ak_blueprints.json}（Docs/design.md の「設定」）。Gson だけで読み書きし、YACL には依存しない。
- * ファイルの項目名は snake_case（フィールド {@code exampleEnabled} → {@code example_enabled}）。
+ * 設定 {@code config/ak_blueprints.json}（Docs/design.md 5章）。Gson だけで読み書きし、YACL には依存しない。
+ * ファイルの項目名は snake_case（フィールド {@code wildCandidateChance} → {@code wild_candidate_chance}）。
+ * <p>
+ * 遊びの結果を決める項目はサーバーの設定を使う。{@code ghost_*} はクライアントの設定を使う（表示だけ）。
  * <p>
  * 項目を足す時：ここのフィールド・{@link #clamp()}、{@code client/config/ConfigScreen}、言語ファイル 2つ、README の「設定」、
  * Docs/design.md の「設定」、{@code src/dist/README.txt}。
  */
 public final class ModConfig {
-	// TODO：見本の項目。本物に置きかえる
-	public static final boolean DEFAULT_EXAMPLE_ENABLED = true;
-	public static final int DEFAULT_EXAMPLE_VALUE = 10;
-	public static final int MIN_EXAMPLE_VALUE = 0;
-	public static final int MAX_EXAMPLE_VALUE = 100;
+	public static final double DEFAULT_WILD_CANDIDATE_CHANCE = 0.10;
+	public static final int DEFAULT_MIN_DIFFERENCE = 2;
+	public static final int MIN_MIN_DIFFERENCE = 0;
+	public static final int MAX_MIN_DIFFERENCE = 10;
+	public static final int DEFAULT_HISTORY_LIMIT = 50;
+	public static final int MIN_HISTORY_LIMIT = 0;
+	public static final int MAX_HISTORY_LIMIT = 200;
+	public static final int DEFAULT_MAX_SIDE = 15;
+	public static final int MIN_MAX_SIDE = 5;
+	public static final int MAX_MAX_SIDE = 31;
+	public static final int DEFAULT_MAX_HEIGHT = 30;
+	public static final int MIN_MAX_HEIGHT = 8;
+	public static final int MAX_MAX_HEIGHT = 64;
+	public static final int DEFAULT_PAPER_COST = 1;
+	public static final int MIN_PAPER_COST = 0;
+	public static final int MAX_PAPER_COST = 16;
+	public static final double DEFAULT_COMPLETION_RATIO = 1.0;
+	public static final double MIN_COMPLETION_RATIO = 0.5;
+	public static final double MAX_COMPLETION_RATIO = 1.0;
+	public static final boolean DEFAULT_KEEP_MARKER_AFTER_COMPLETE = false;
+	public static final boolean DEFAULT_ALLOW_INSTANT_BUILD = false;
+	public static final int DEFAULT_FAVORITE_LIMIT = 30;
+	public static final int MIN_FAVORITE_LIMIT = 0;
+	public static final int MAX_FAVORITE_LIMIT = 200;
+	public static final double DEFAULT_SAMPLE_LOOT_CHANCE = 0.15;
+	public static final double DEFAULT_GHOST_OPACITY = 0.5;
+	public static final double MIN_GHOST_OPACITY = 0.1;
+	public static final double MAX_GHOST_OPACITY = 1.0;
+	public static final int DEFAULT_GHOST_DISTANCE = 48;
+	public static final int MIN_GHOST_DISTANCE = 8;
+	public static final int MAX_GHOST_DISTANCE = 128;
 
 	private static final Gson GSON = new GsonBuilder()
 			.setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
@@ -35,10 +63,34 @@ public final class ModConfig {
 
 	private static volatile ModConfig current = new ModConfig();
 
-	/** 見本：機能を使うか。 */
-	public boolean exampleEnabled = DEFAULT_EXAMPLE_ENABLED;
-	/** 見本：数（{@link #MIN_EXAMPLE_VALUE}〜{@link #MAX_EXAMPLE_VALUE}）。 */
-	public int exampleValue = DEFAULT_EXAMPLE_VALUE;
+	/** 4案のうち1つが野生の案になる確率（0〜1。0 で切る。R9）。 */
+	public double wildCandidateChance = DEFAULT_WILD_CANDIDATE_CHANCE;
+	/** 4案どうしの違いの最小（R10）。 */
+	public int minDifference = DEFAULT_MIN_DIFFERENCE;
+	/** 机が覚える世代の数（戻る。R7）。 */
+	public int historyLimit = DEFAULT_HISTORY_LIMIT;
+	/** 敷地の上限の最大（幅）。種類の {@code max_site} と小さい方を使う（R1、Q3）。 */
+	public int maxWidth = DEFAULT_MAX_SIDE;
+	/** 敷地の上限の最大（奥行き）。 */
+	public int maxDepth = DEFAULT_MAX_SIDE;
+	/** 敷地の上限の最大（高さ）。 */
+	public int maxHeight = DEFAULT_MAX_HEIGHT;
+	/** 設計図にする時の紙の数（R16）。 */
+	public int paperCost = DEFAULT_PAPER_COST;
+	/** 完成とする、合っているブロックの割合（R21、Q5）。 */
+	public double completionRatio = DEFAULT_COMPLETION_RATIO;
+	/** 完成した後も印を残す（R21、Q6）。 */
+	public boolean keepMarkerAfterComplete = DEFAULT_KEEP_MARKER_AFTER_COMPLETE;
+	/** サバイバルでも「一度に建てる」を使える（材料は使う。R22）。 */
+	public boolean allowInstantBuild = DEFAULT_ALLOW_INSTANT_BUILD;
+	/** お気に入りの数（R24、Q15）。 */
+	public int favoriteLimit = DEFAULT_FAVORITE_LIMIT;
+	/** 宝箱に見本の設計図が入る確率（0〜1。0 で切る。R23）。 */
+	public double sampleLootChance = DEFAULT_SAMPLE_LOOT_CHANCE;
+	/** 半透明の濃さ（クライアントだけ。R19・R20）。 */
+	public double ghostOpacity = DEFAULT_GHOST_OPACITY;
+	/** 半透明の形を描く距離（ブロック。クライアントだけ。R20）。 */
+	public int ghostDistance = DEFAULT_GHOST_DISTANCE;
 
 	/** 使っている設定。 */
 	public static ModConfig get() {
@@ -96,9 +148,20 @@ public final class ModConfig {
 		return GSON.fromJson(toJson(), ModConfig.class);
 	}
 
-	/** 範囲の外の値を収める。 */
+	/** 範囲の外の値を収める。数でない値（NaN）は既定の値にする。 */
 	public ModConfig clamp() {
-		exampleValue = Ranges.clamp(exampleValue, MIN_EXAMPLE_VALUE, MAX_EXAMPLE_VALUE);
+		wildCandidateChance = Ranges.clamp(wildCandidateChance, 0.0, 1.0, DEFAULT_WILD_CANDIDATE_CHANCE);
+		minDifference = Ranges.clamp(minDifference, MIN_MIN_DIFFERENCE, MAX_MIN_DIFFERENCE);
+		historyLimit = Ranges.clamp(historyLimit, MIN_HISTORY_LIMIT, MAX_HISTORY_LIMIT);
+		maxWidth = Ranges.clamp(maxWidth, MIN_MAX_SIDE, MAX_MAX_SIDE);
+		maxDepth = Ranges.clamp(maxDepth, MIN_MAX_SIDE, MAX_MAX_SIDE);
+		maxHeight = Ranges.clamp(maxHeight, MIN_MAX_HEIGHT, MAX_MAX_HEIGHT);
+		paperCost = Ranges.clamp(paperCost, MIN_PAPER_COST, MAX_PAPER_COST);
+		completionRatio = Ranges.clamp(completionRatio, MIN_COMPLETION_RATIO, MAX_COMPLETION_RATIO, DEFAULT_COMPLETION_RATIO);
+		favoriteLimit = Ranges.clamp(favoriteLimit, MIN_FAVORITE_LIMIT, MAX_FAVORITE_LIMIT);
+		sampleLootChance = Ranges.clamp(sampleLootChance, 0.0, 1.0, DEFAULT_SAMPLE_LOOT_CHANCE);
+		ghostOpacity = Ranges.clamp(ghostOpacity, MIN_GHOST_OPACITY, MAX_GHOST_OPACITY, DEFAULT_GHOST_OPACITY);
+		ghostDistance = Ranges.clamp(ghostDistance, MIN_GHOST_DISTANCE, MAX_GHOST_DISTANCE);
 		return this;
 	}
 

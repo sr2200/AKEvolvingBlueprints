@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
  * @param kind       種類の ID
  * @param palette    材料の組の ID
  * @param width      敷地の上限
+ * @param maxWidth   敷地の上限の最大（種類の {@code max_site} と設定の {@code max_*} の小さい方。画面の「＋」はここまで）
  * @param generation 世代の数
  * @param candidates 案の遺伝子
  * @param wildSlot   野生の案の枠（無ければ -1）
@@ -28,7 +29,7 @@ import net.minecraft.world.item.ItemStack;
  * @param paperCost  設計図にする時の紙の数（クリエイティブなら 0）
  * @param notice     断った訳の翻訳キー（無ければ空）
  */
-public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int generation, List<Genome> candidates, int wildSlot,
+public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation, List<Genome> candidates, int wildSlot,
 		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, DeskView> STREAM_CODEC = StreamCodec.of(DeskView::write, DeskView::read);
 
@@ -52,6 +53,9 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		buf.writeVarInt(v.width);
 		buf.writeVarInt(v.depth);
 		buf.writeVarInt(v.height);
+		buf.writeVarInt(v.maxWidth);
+		buf.writeVarInt(v.maxDepth);
+		buf.writeVarInt(v.maxHeight);
 		buf.writeVarInt(v.generation);
 		buf.writeVarInt(v.candidates.size());
 		for (Genome g : v.candidates) {
@@ -80,6 +84,9 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		int width = buf.readVarInt();
 		int depth = buf.readVarInt();
 		int height = buf.readVarInt();
+		int maxWidth = buf.readVarInt();
+		int maxDepth = buf.readVarInt();
+		int maxHeight = buf.readVarInt();
 		int generation = buf.readVarInt();
 		int count = buf.readVarInt();
 		List<Genome> candidates = new ArrayList<>(count);
@@ -101,6 +108,6 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		ItemStack input = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
 		int paperCost = buf.readVarInt();
 		String notice = buf.readUtf(128);
-		return new DeskView(kind, palette, width, depth, height, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice);
+		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice);
 	}
 }

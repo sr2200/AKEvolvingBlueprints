@@ -1,0 +1,324 @@
+package com.akf.blueprints.client;
+
+import com.akf.blueprints.block.BuildMarkerBlockEntity;
+import com.akf.blueprints.client.render.BlockMesh;
+import com.akf.blueprints.client.render.GhostRenderer;
+import com.akf.blueprints.config.ModConfig;
+import com.akf.blueprints.core.build.Progress;
+import com.akf.blueprints.core.layout.BuildingRole;
+import com.akf.blueprints.core.shared.grid.Cell;
+import com.akf.blueprints.core.shared.grid.RoleGrid;
+import com.akf.blueprints.data.Definitions;
+import com.akf.blueprints.item.BlueprintComponent;
+import com.akf.blueprints.item.BlueprintItem;
+import com.akf.blueprints.net.PlaceMarkerC2S;
+import com.akf.blueprints.world.BlueprintPlacement;
+import com.akf.blueprints.world.BuiltBlueprint;
+import com.akf.blueprints.world.PaletteResolver;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 建てる時の半透明の表示（design.md 2.8・4.2、R19・R20）。クライアントの tick ごとに、描くものを {@link GhostRenderer} に入れる。
+ *
+ * <ul>
+ *   <li>設計図を持っている時：見ている地面に、置いた時の形。ぶつかる所（地面の段より上で、空気・草・花などでないブロック）は赤</li>
+ *   <li>建築の印のまわり（{@code ghost_distance} の中）：置いていない所は半透明、違うブロックの所は赤。合っている所は出さない</li>
+ * </ul>
+ * 向き（何回まわすか）と、印の表示する高さは、クライアントだけが持つ。クライアントのスレッドでだけ使う。
+ */
+public final class BuildGhosts implements BlueprintItem.ClientUse {
+	/** 立体を組み立て直す間隔（tick）。 */
+	private static final int REFRESH_INTERVAL = 10;
+	/** 赤い所を、世界のブロックとちらつかないように広げる幅。 */
+	private static final float RED_INFLATE = 0.004F;
+	/** 半透明の形を、地面などとちらつかないように広げる幅。 */
+	private static final float GHOST_INFLATE = 0.002F;
+	private static final int RED = 0xFF5050;
+	private static final int WHITE = 0xFFFFFF;
+
+	public static final BuildGhosts INSTANCE = new BuildGhosts();
+
+	/** 持っている設計図の向き：見ている人の方から、時計回りに何回まわすか。 */
+	private int turns;
+	private @Nullable Held held;
+	private final Map<BuildMarkerBlockEntity, MarkerGhost> markers = new WeakHashMap<>();
+	/** 印ごとの表示する高さ（敷地の下からの段。無ければ全部）。 */
+	private final Map<BlockPos, Integer> layers = new HashMap<>();
+	private int ticks;
+
+	private BuildGhosts() {
+	}
+
+	/** 持っている設計図の、今の置き方。 */
+	private record Held(BlueprintComponent blueprint, Definitions defs, BlueprintPlacement placement, BlockPos anchor, BlockMesh mesh,
+			@Nullable BlockMesh red, List<BlockPos> collisions) {
+	}
+
+	/** 印のまわりの表示。 */
+	private static final class MarkerGhost {
+		int revision = -1;
+		@Nullable Integer layer;
+		@Nullable Definitions defs;
+		List<Long> missing = List.of();
+		List<Long> wrong = List.of();
+		@Nullable BlockMesh missingMesh;
+		@Nullable BlockMesh wrongMesh;
+		@Nullable BlueprintPlacement placement;
+	}
+
+	// ---- 印の表示する高さ（印の画面から変える） ----
+
+	/** 表示する段（敷地の下から。null なら全部）。 */
+	public @Nullable Integer layer(BlockPos marker) {
+		return layers.get(marker);
+	}
+
+	public void setLayer(BlockPos marker, @Nullable Integer layer) {
+		if (layer == null) layers.remove(marker);
+		else layers.put(marker.immutable(), layer);
+	}
+
+	// ---- 毎 tick ----
+
+	public void tick(Minecraft mc) {
+		ticks++;
+		LocalPlayer player = mc.player;
+		ClientLevel level = mc.level;
+		if (player == null || level == null) {
+			held = null;
+			markers.clear();
+			GhostRenderer.setBuild(List.of());
+			return;
+		}
+		ModConfig config = ModConfig.get();
+		int alpha = Math.max(1, Math.min(255, (int) Math.round(config.ghostOpacity * 255)));
+		List<GhostRenderer.Ghost> out = new ArrayList<>();
+
+		updateHeld(mc, player, level);
+		Held h = held;
+		if (h != null) {
+			out.add(new GhostRenderer.Ghost(h.mesh(), h.placement().origin(), alpha << 24 | WHITE));
+			if (h.red() != null) out.add(new GhostRenderer.Ghost(h.red(), h.placement().origin(), alpha << 24 | RED));
+		}
+
+		double max = config.ghostDistance;
+		for (BuildMarkerBlockEntity marker : List.copyOf(BuildMarkerBlockEntity.clientMarkers())) {
+			if (marker.isRemoved() || marker.getLevel() != level) continue;
+			if (player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(marker.getBlockPos())) > max * max) continue;
+			MarkerGhost g = markers.computeIfAbsent(marker, m -> new MarkerGhost());
+			updateMarker(marker, g, level);
+			if (g.placement == null) continue;
+			if (g.missingMesh != null) out.add(new GhostRenderer.Ghost(g.missingMesh, g.placement.origin(), alpha << 24 | WHITE));
+			if (g.wrongMesh != null) out.add(new GhostRenderer.Ghost(g.wrongMesh, g.placement.origin(), alpha << 24 | RED));
+		}
+		GhostRenderer.setBuild(out);
+	}
+
+	/** 持っている設計図の形を、見ている所に合わせる。 */
+	private void updateHeld(Minecraft mc, LocalPlayer player, ClientLevel level) {
+		BlueprintComponent bp = heldBlueprint(player);
+		HitResult hit = mc.hitResult;
+		if (bp == null || !(hit instanceof BlockHitResult blockHit) || hit.getType() != HitResult.Type.BLOCK) {
+			held = null;
+			return;
+		}
+		Definitions defs = ClientDefinitions.current();
+		Optional<BuiltBlueprint> built = BuiltBlueprint.cached(bp, defs);
+		if (built.isEmpty()) {
+			held = null;
+			return;
+		}
+		BlockPos anchor = BlueprintPlacement.anchorOf(blockHit);
+		Direction front = front(player);
+		BlueprintPlacement placement = BlueprintPlacement.at(anchor, front, built.get());
+		Held old = held;
+		boolean sameShape = old != null && old.blueprint().equals(bp) && old.defs() == defs && old.placement().front() == front;
+		boolean moved = old == null || !old.anchor().equals(anchor);
+		// 形が変わった時は全部作る。動かない間は、ぶつかる所だけ時々見直す
+		BlockMesh mesh = sameShape ? old.mesh() : mesh(built.get(), placement, null, false);
+		if (sameShape && !moved && ticks % REFRESH_INTERVAL != 0) {
+			held = new Held(bp, defs, placement, anchor, mesh, old.red(), old.collisions());
+			return;
+		}
+		List<BlockPos> collisions = collisions(level, built.get(), placement);
+		BlockMesh red = sameShape && collisions.equals(old.collisions()) ? old.red() : redMesh(built.get(), placement, collisions);
+		held = new Held(bp, defs, placement, anchor, mesh, red, collisions);
+	}
+
+	/** 正面の向き：見ている人の方を向け、{@link #turns} 回だけ時計回りにまわす。 */
+	private Direction front(Player player) {
+		Direction d = player.getDirection().getOpposite();
+		for (int i = 0; i < Math.floorMod(turns, 4); i++) d = d.getClockWise();
+		return d;
+	}
+
+	private static @Nullable BlueprintComponent heldBlueprint(Player player) {
+		for (InteractionHand hand : InteractionHand.values()) {
+			BlueprintComponent bp = BlueprintItem.blueprint(player.getItemInHand(hand));
+			if (bp != null) return bp;
+		}
+		return null;
+	}
+
+	/** ぶつかる所（敷地の中の位置）。地面の段（いちばん下）と残す所は見ない。 */
+	private static List<BlockPos> collisions(ClientLevel level, BuiltBlueprint built, BlueprintPlacement p) {
+		RoleGrid grid = built.rotated(p.rotation()).grid();
+		PaletteResolver resolver = built.resolver();
+		List<BlockPos> out = new ArrayList<>();
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		grid.forEach((x, y, z, cell) -> {
+			if (y == 0 || cell.role() == BuildingRole.KEEP) return;
+			BlockState now = level.getBlockState(pos.setWithOffset(p.origin(), x, y, z));
+			if (now.canBeReplaced()) return;
+			if (Progress.matches(cell, resolver::blockId, BuiltInRegistries.BLOCK.getKey(now.getBlock()).toString())) return;
+			out.add(new BlockPos(x, y, z));
+		});
+		return out;
+	}
+
+	// ---- 印 ----
+
+	private void updateMarker(BuildMarkerBlockEntity marker, MarkerGhost g, ClientLevel level) {
+		Integer layer = layers.get(marker.getBlockPos());
+		Definitions defs = ClientDefinitions.current();
+		boolean changed = g.revision != marker.revision() || g.defs != defs || !java.util.Objects.equals(g.layer, layer);
+		if (!changed && (ticks + marker.getBlockPos().hashCode()) % REFRESH_INTERVAL != 0) return;
+		Optional<BuiltBlueprint> built = marker.built(defs);
+		if (built.isEmpty()) {
+			g.placement = null;
+			return;
+		}
+		BuiltBlueprint b = built.get();
+		BlueprintPlacement p = marker.placement(b);
+		RoleGrid grid = b.rotated(p.rotation()).grid();
+		PaletteResolver resolver = b.resolver();
+		List<Long> missing = new ArrayList<>();
+		List<Long> wrong = new ArrayList<>();
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		grid.forEach((x, y, z, cell) -> {
+			if (cell.role() == BuildingRole.KEEP || layer != null && y != layer) return;
+			BlockState now = level.getBlockState(pos.setWithOffset(p.origin(), x, y, z));
+			if (Progress.matches(cell, resolver::blockId, BuiltInRegistries.BLOCK.getKey(now.getBlock()).toString())) return;
+			long key = BlockPos.asLong(x, y, z);
+			if (now.isAir()) missing.add(key);
+			else wrong.add(key);
+		});
+		boolean shape = g.revision != marker.revision() || g.defs != defs;
+		if (shape || !missing.equals(g.missing)) g.missingMesh = missing.isEmpty() ? null : cellsMesh(b, p, missing, false);
+		if (shape || !wrong.equals(g.wrong)) g.wrongMesh = wrong.isEmpty() ? null : cellsMesh(b, p, wrong, true);
+		g.missing = missing;
+		g.wrong = wrong;
+		g.revision = marker.revision();
+		g.defs = defs;
+		g.layer = layer;
+		g.placement = p;
+	}
+
+	// ---- 立体を作る ----
+
+	/** 赤い所の立体。無ければ null。 */
+	private static @Nullable BlockMesh redMesh(BuiltBlueprint built, BlueprintPlacement p, List<BlockPos> cells) {
+		if (cells.isEmpty()) return null;
+		return cellsMesh(built, p, cells.stream().map(BlockPos::asLong).toList(), true);
+	}
+
+	/** 決めたマスだけの立体。赤なら、空気のマスは赤い色付きガラスにする。 */
+	private static BlockMesh cellsMesh(BuiltBlueprint built, BlueprintPlacement p, List<Long> cells, boolean red) {
+		java.util.Set<Long> set = new java.util.HashSet<>(cells);
+		return mesh(built, p, set, red);
+	}
+
+	/**
+	 * 回した組み立ての結果を、立体にする。{@code only} が null なら全部のマス、そうでなければそのマスだけ。
+	 * 残す所・空気は描かない（赤の時、空気のマスは赤い色付きガラス）。
+	 */
+	private static BlockMesh mesh(BuiltBlueprint built, BlueprintPlacement p, java.util.@Nullable Set<Long> only, boolean red) {
+		RoleGrid grid = built.rotated(p.rotation()).grid();
+		PaletteResolver resolver = built.resolver();
+		int w = grid.width(), h = grid.height(), d = grid.depth();
+		BlockState air = Blocks.AIR.defaultBlockState();
+		BlockState[] states = new BlockState[w * h * d];
+		Arrays.fill(states, air);
+		for (int y = 0; y < h; y++) {
+			for (int z = 0; z < d; z++) {
+				for (int x = 0; x < w; x++) {
+					Cell cell = grid.get(x, y, z);
+					if (only != null && !only.contains(BlockPos.asLong(x, y, z))) continue;
+					BlockState s = resolver.state(cell);
+					if (s == null) continue;
+					if (s.isAir()) {
+						if (red) states[(y * d + z) * w + x] = Blocks.STAINED_GLASS.red().defaultBlockState();
+						continue;
+					}
+					states[(y * d + z) * w + x] = s;
+				}
+			}
+		}
+		DeskMeshes.connectPanes(states, w, h, d);
+		return BlockMesh.build(w, h, d, (x, y, z) -> x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d ? air : states[(y * d + z) * w + x],
+				red ? RED_INFLATE : GHOST_INFLATE);
+	}
+
+	// ---- 設計図を使った時（BlueprintItem から） ----
+
+	/** 地面に使った：今の向きで印を置くよう、サーバーに頼む。 */
+	@Override
+	public InteractionResult useOn(UseOnContext context) {
+		Player player = context.getPlayer();
+		if (player == null) return InteractionResult.PASS;
+		BlockPos anchor = BlueprintPlacement.anchorOf(context.getClickedPos(), context.getClickedFace());
+		ClientPlayNetworking.send(new PlaceMarkerC2S(anchor, front(player)));
+		return InteractionResult.SUCCESS;
+	}
+
+	/** 空中で使った：向きを 90度変える。 */
+	@Override
+	public InteractionResult use(Player player, InteractionHand hand) {
+		turns = Math.floorMod(turns + 1, 4);
+		player.sendOverlayMessage(Component.translatable("message.ak_blueprints.ghost.rotated",
+				Component.translatable("direction.ak_blueprints." + front(player).getSerializedName())));
+		return InteractionResult.SUCCESS;
+	}
+
+	/** サーバーから出た時。 */
+	public void clear() {
+		held = null;
+		markers.clear();
+		layers.clear();
+		GhostRenderer.setBuild(List.of());
+	}
+
+	/** テスト用：持っている設計図の形が出ているか。 */
+	public boolean showingHeld() {
+		return held != null;
+	}
+
+	/** テスト用：持っている設計図の、ぶつかる所の数。 */
+	public int heldCollisions() {
+		Held h = held;
+		return h == null ? 0 : h.collisions().size();
+	}
+}

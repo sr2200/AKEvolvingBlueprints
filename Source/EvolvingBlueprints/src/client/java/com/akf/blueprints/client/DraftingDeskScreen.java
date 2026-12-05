@@ -11,6 +11,7 @@ import com.akf.blueprints.desk.DeskView;
 import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintItem;
 import com.akf.blueprints.menu.DeskMenu;
+import com.akf.blueprints.net.BookActionC2S;
 import com.akf.blueprints.net.DeskActionC2S;
 import com.akf.blueprints.net.MakeBlueprintC2S;
 import java.util.ArrayList;
@@ -173,6 +174,10 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		Component backText = Component.translatable("screen.ak_blueprints.desk.back");
 		backButton = addRenderableWidget(Button.builder(backText, b -> send("back", "", 0, 0, 0))
 				.bounds(x, y1, fit(backText, 36), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.back.tooltip"))).build());
+		x += backButton.getWidth() + 6;
+		Component bookText = Component.translatable("screen.ak_blueprints.desk.book");
+		addRenderableWidget(Button.builder(bookText, b -> ClientPlayNetworking.send(new BookActionC2S("open", 0)))
+				.bounds(x, y1, fit(bookText, 50), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.book.tooltip"))).build());
 		int inputRight = width - M;
 		inputTakeButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.input.take"), b -> send("take_input", "", 0, 0, 0))
 				.bounds(inputRight - 50, y1, 50, ROW_H).build());
@@ -188,7 +193,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		addRenderableWidget(nameBox);
 		int makeX = nameBox.getX() + nameBox.getWidth() + 4;
 		makeButton = addRenderableWidget(Button.builder(Component.empty(), b -> make())
-				.bounds(makeX, y2, fit(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.PAPER_COST), 100), ROW_H).build());
+				.bounds(makeX, y2, fit(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()), 100), ROW_H).build());
 		kindConfirm = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.kind.confirm"), b -> confirmKind())
 				.bounds(width - M - 44 - 2 - 44, y2, 44, ROW_H).build());
 		kindCancel = addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> pendingKind = null)
@@ -279,7 +284,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		if (!ready) {
 			kindButton.setMessage(Component.translatable("screen.ak_blueprints.desk.loading"));
 			paletteButton.setMessage(Component.empty());
-			makeButton.setMessage(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.PAPER_COST));
+			makeButton.setMessage(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()));
 			inputSelectButton.visible = false;
 			inputTakeButton.visible = false;
 			return;
@@ -291,7 +296,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		Optional<KindDef> kind = defs.kind(v.kind());
 		int[] value = {v.width(), v.depth(), v.height()};
 		for (int i = 0; i < SITE_AXES.size(); i++) {
-			int max = kind.map(k -> new int[] {k.maxSite().width(), k.maxSite().depth(), k.maxSite().height()}).orElse(new int[] {99, 99, 99})[i];
+			int max = new int[] {v.maxWidth(), v.maxDepth(), v.maxHeight()}[i];
 			int min = i == 2 ? com.akf.blueprints.core.layout.Site.MIN_HEIGHT : com.akf.blueprints.core.layout.Site.MIN_SIDE;
 			siteMinus.get(i).active = value[i] > min;
 			sitePlus.get(i).active = value[i] < max;

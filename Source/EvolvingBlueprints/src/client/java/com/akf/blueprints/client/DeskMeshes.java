@@ -78,7 +78,7 @@ public final class DeskMeshes {
 	}
 
 	/** ガラス板を、格子の中のまわりを見てつなぐ（世界に置いた時と同じ見た目にする）。 */
-	private static void connectPanes(BlockState[] states, int w, int h, int d) {
+	static void connectPanes(BlockState[] states, int w, int h, int d) {
 		for (int y = 0; y < h; y++) {
 			for (int z = 0; z < d; z++) {
 				for (int x = 0; x < w; x++) {

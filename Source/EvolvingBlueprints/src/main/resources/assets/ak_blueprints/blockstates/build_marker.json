@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "ak_blueprints:block/build_marker" }
+  }
+}

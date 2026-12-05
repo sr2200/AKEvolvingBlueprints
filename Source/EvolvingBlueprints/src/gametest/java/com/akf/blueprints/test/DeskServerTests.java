@@ -80,7 +80,7 @@ public class DeskServerTests {
 
 		// 設計図にする（紙 1）
 		desk.make(player, "Test house");
-		helper.assertValueEqual(paper(player), 3 - DeskRules.PAPER_COST, "paper after making");
+		helper.assertValueEqual(paper(player), 3 - DeskRules.paperCost(), "paper after making");
 		BlueprintComponent bp = firstBlueprint(player);
 		helper.assertTrue(bp != null, "no blueprint was given");
 		helper.assertValueEqual(bp.genes(), first.get(2), "blueprint genes");

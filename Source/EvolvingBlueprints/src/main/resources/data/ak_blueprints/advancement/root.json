@@ -1,0 +1,17 @@
+{
+  "criteria": {
+    "desk": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [ { "items": "ak_blueprints:drafting_desk" } ] }
+    }
+  },
+  "display": {
+    "icon": { "id": "ak_blueprints:drafting_desk" },
+    "title": { "translate": "advancements.ak_blueprints.root.title" },
+    "description": { "translate": "advancements.ak_blueprints.root.description" },
+    "background": "minecraft:gui/advancements/backgrounds/stone",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "requirements": [ [ "desk" ] ]
+}

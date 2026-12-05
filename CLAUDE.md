@@ -29,7 +29,8 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 | [Docs/requirements.md](Docs/requirements.md) | 要件（目的、遊びの流れ、要件 R1〜、用語、未決事項・確かめること） |
 | [Docs/design.md](Docs/design.md) | 設計（仕組み、追加するもの、画面、設定、データ、連携、テスト T1〜） |
 | [Docs/tasks.md](Docs/tasks.md) | 作業（実装の進め方：段階ごとの作業と、終わった版） |
-| `Docs/release/` | 変更履歴（`CHANGES.md`・短い版 `CHANGES-short.md`）、投稿ページの下書き（`post-draft.md`）とスクリーンショット |
+| [Docs/ideas.md](Docs/ideas.md) | 0.1.0 の後に足す機能の案（I1〜。概要の表と、案ごとのくわしい中身。決めたら requirements.md の R34〜 に移す） |
+| `Docs/release/` | 変更履歴（`CHANGES.md`・短い版 `CHANGES-short.md`）、投稿ページの下書き（クラフターズコロニー `post-draft.md`・Modrinth `post-modrinth.md`・CurseForge `post-curseforge.md`・GitHub Releases `post-github.md`）とスクリーンショット |
 | `Source/EvolvingBlueprints/` | Gradle プロジェクト（Fabric Loom。`src/main`・`src/client`・`src/test`（単体テスト）・`src/gametest`（ゲーム内の自動テスト、テスト用 Mod `ak_blueprints_test`）・`src/dist`（配布用 zip に入れる説明書）） |
 | `TODO.todo` | 決めること・作業（Todo+ の形式） |
 | `.github/` | GitHub の設定（CI・リリース・Issue と PR の書式。下の「GitHub」） |
@@ -111,8 +112,8 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 2. `release.bat patch` / `minor` / `major` で版を上げ、zip とスクリーンショットを作る（どれにするかと、実行してよいかをユーザーに確かめてから）
 3. 変更（`gradle.properties`・`CHANGES*.md`・スクリーンショット）をコミットして `main` に push する
 4. タグを付けて push する：`git tag v<版>` → `git push origin v<版>`（例 `v0.2.0`。タグに Minecraft の版は付けない）。**ユーザーに確認してから**
-5. Actions の `release` が GitHub Releases を作り、zip と jar を付ける。説明は `CHANGES.md` のその版の所。`gh release view v<版>` で確かめる（付いたファイルの名前に `+` が残っているかも見る）
-6. 投稿ページ（`Docs/release/post-draft.md` の版も直す）には手で出す
+5. Actions の `release` が GitHub Releases を作り、zip と jar を付ける。説明は `CHANGES.md` のその版の所と、`post-github.md` の「ここから下」の所（動く環境・入れ方）。`gh release view v<版>` で確かめる（付いたファイルの名前に `+` が残っているかも見る）
+6. 投稿ページには手で出す：クラフターズコロニー（`post-draft.md` の版も直す）・Modrinth（`post-modrinth.md`）・CurseForge（`post-curseforge.md`）。Modrinth と CurseForge には zip ではなく jar を出し、変更履歴は `CHANGES-short.md` のその版の所を英語に訳して日本語と並べる
 
 ## 環境
 
@@ -133,7 +134,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 - SavedData の項目名は snake_case
 - Mixin は最小限にする。Fabric API にあるイベントで済むならそちらを使う。足したら `ak_blueprints.mixins.json`（クライアント用は `ak_blueprints.client.mixins.json`）に書く
 - 表示する文字列はすべて翻訳キーにし、`en_us.json` と `ja_jp.json` の両方に追加する（`LanguageFilesTest` が両方のキーがそろっているか確かめる）。キーはバニラと同じ形 `<種類>.ak_blueprints.<名前>`（例：`message.ak_blueprints.done`）
-- 同梱の説明書 `src/dist/README.txt` は、配布ページの説明・README と食い違わないようにする（遊び方・設定・動作環境を変えたら直す）
+- 同梱の説明書 `src/dist/README.txt` は、配布ページの説明（`Docs/release/post-*.md`）・README と食い違わないようにする（遊び方・設定・動作環境を変えたら直す）
 - データパックで中身を決められるものは、データパック（`data/ak_blueprints/`）にする
 - 既存の作品の再現（名前・キャラクター・絵・見た目をまねたもの）にはしない
 
@@ -142,4 +143,5 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 - 仕様を変えるときは、関係する箇所（requirements.md の要件一覧・用語、design.md の設定項目・コマンド・テスト項目、tasks.md の作業）もそろえる
 - 要件番号（R1〜）は requirements.md で付け、design.md・tasks.md からはその番号で指す
 - テスト番号は既存の続き番号にする（T1〜）
+- まだ決めていない機能の案は [Docs/ideas.md](Docs/ideas.md) に I1〜 の番号で書く（requirements.md の「後で」・design.md・TODO.todo に散らさない）。作ると決めたら requirements.md に R34〜 の新しい番号で書き、ideas.md の「状態」に「→ R34」と残す
 - 決めた日・出した版を見出しに残す（例：「（2026-12-01 に決めた。0.2.0 で出した）」）

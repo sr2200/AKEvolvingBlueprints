@@ -7,7 +7,13 @@ import java.util.Optional;
 public final class Layouts {
 	public static final HouseLayout COTTAGE = new HouseLayout();
 	public static final TowerLayout TOWER = new TowerLayout();
-	private static final List<LayoutBuilder> ALL = List.of(COTTAGE, TOWER);
+	public static final WellLayout WELL = new WellLayout();
+	public static final FountainLayout FOUNTAIN = new FountainLayout();
+	public static final StreetlampLayout STREETLAMP = new StreetlampLayout();
+	public static final GazeboLayout GAZEBO = new GazeboLayout();
+	public static final StallLayout STALL = new StallLayout();
+	public static final WatchtowerLayout WATCHTOWER = new WatchtowerLayout();
+	private static final List<LayoutBuilder> ALL = List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER);
 
 	private Layouts() {
 	}

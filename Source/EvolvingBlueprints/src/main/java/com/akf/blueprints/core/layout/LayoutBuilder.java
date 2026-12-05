@@ -11,6 +11,11 @@ public interface LayoutBuilder {
 	/** 同梱するデータと同じ遺伝子の一覧（テストと、データに無い遺伝子の既定の値に使う）。 */
 	KindSpec defaultSpec();
 
+	/** 組み立てられる敷地の最小（種類のデータの {@code min_site} の既定。段階11）。 */
+	default Site minSite() {
+		return Site.DEFAULT_MIN;
+	}
+
 	/** 組み立てる。範囲の外の値（見本の設計図）でも組み立てる。 */
 	Layout build(Genome genome, Site site, MaterialLookup materials);
 

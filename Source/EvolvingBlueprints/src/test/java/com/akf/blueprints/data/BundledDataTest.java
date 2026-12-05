@@ -33,7 +33,7 @@ class BundledDataTest {
 		Definitions.Loaded loaded = TestDefinitions.bundled();
 		assertEquals(List.of(), loaded.warnings());
 		Definitions defs = loaded.definitions();
-		assertEquals(Set.of("cottage", "tower"), defs.kinds().stream().map(k -> k.id().getPath()).collect(Collectors.toSet()));
+		assertEquals(Set.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain"), defs.kinds().stream().map(k -> k.id().getPath()).collect(Collectors.toSet()));
 		assertEquals(PALETTES, defs.palettes().stream().map(p -> p.id().getPath()).collect(Collectors.toSet()));
 		// 使われていない材料・飾りが無い（書き間違いの見落としを防ぐ）
 		Set<String> used = defs.palettes().stream().flatMap(p -> p.roles().values().stream()).flatMap(List::stream)
@@ -145,6 +145,14 @@ class BundledDataTest {
 	void stage11BundledData() {
 		Definitions defs = TestDefinitions.bundled().definitions();
 		assertEquals("cottage", defs.kinds().getFirst().id().getPath(), "机の最初の種類は小屋");
+		// 小さな建物（段階11b）：設計書の表の順で、分け方は small、最小の敷地は手順と同じ
+		assertEquals(List.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain"),
+				defs.kinds().stream().map(k -> k.id().getPath()).toList());
+		for (KindDef k : defs.kinds()) {
+			if (k.order() < 100) continue;
+			assertEquals(KindDef.Category.SMALL, k.category(), k.id().toString());
+			assertEquals(k.builder().minSite(), k.minSite(), k.id().toString());
+		}
 		for (DecorationDef d : defs.decorations().values()) {
 			for (DecorationDef.Slot slot : DecorationDef.Slot.values()) assertTrue(d.blocks().containsKey(slot), d.id() + " " + slot.key());
 			assertTrue(d.blocks().get(DecorationDef.Slot.AWNING).size() >= 2, d.id() + ": しまは2色");

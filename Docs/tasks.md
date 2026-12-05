@@ -150,11 +150,13 @@
 
 ## 最初の公開（0.1.0）
 
+2026-12-05 に公開した（GitHub Releases とクラフターズコロニー）。
+
 - [x] README.md・`src/dist/README.txt`・`Docs/release/post-draft.md` の「できること」「遊び方」「設定」を書く（2026-12-05）
 - [ ] `Docs/release/post-modrinth.md`・`post-curseforge.md` の英語と日本語、`post-github.md` を書く（英語は Claude に訳してもらう。2026-12-05 にテンプレートから足した）
 - [x] `PostScreenshots`（`src/gametest`）を、Mod の見どころを撮るように書きかえる（2026-12-05：机の画面 6案・9案、持った時の半透明、建てる途中、見本の家の並び、設計図帳の 6枚）
 - [x] サムネイル（`tools/thumbnail/thumbnail.ps1` → `Docs/release/Screenshot/thumbnail.png`）。版の数字は入れない（版ごとに作り直さなくてよいように。2026-12-05 に決めた）
-- [ ] `release.bat` で配布用の zip とスクリーンショットを作る
+- [x] `release.bat` で配布用の zip とスクリーンショットを作る（2026-12-05。リポジトリを公開にし、タグ `v0.1.0` で GitHub Releases を作った。クラフターズコロニーに出した）
 
 ## 後の版（[ideas.md](ideas.md) の案）
 

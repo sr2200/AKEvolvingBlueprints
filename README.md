@@ -2,7 +2,7 @@
 
 選んで育てる、建物の設計図の Mod（Mod ID：`ak_blueprints`）
 
-> **開発中**。仕様の正本は [要件](Docs/requirements.md)・[設計](Docs/design.md)・[作業](Docs/tasks.md)。
+> **ベータ版（0.x）**。仕様の正本は [要件](Docs/requirements.md)・[設計](Docs/design.md)・[作業](Docs/tasks.md)。
 
 [![build](https://github.com/sr2200/AKEvolvingBlueprints/actions/workflows/build.yml/badge.svg)](https://github.com/sr2200/AKEvolvingBlueprints/actions/workflows/build.yml)
 
@@ -11,7 +11,7 @@
 
 ## 版
 
-- まだ公開していない。公開した版は [Releases](https://github.com/sr2200/AKEvolvingBlueprints/releases)、変わったことは [更新内容](Docs/release/CHANGES.md)
+- 最新は 0.1.0（2026-12-05。最初の公開）。公開した版は [Releases](https://github.com/sr2200/AKEvolvingBlueprints/releases)、変わったことは [更新内容](Docs/release/CHANGES.md)
 - 版は `1.2.0+26.3` の形（大.中.小 + Minecraft の版）。小は直しだけ、中は機能を足した・変えた、大はワールドや設定の形が変わる
 
 ## 動く環境

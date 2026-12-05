@@ -20,7 +20,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 
 ## 現在の状態
 
-- **作っている途中**。2026-12-04 に設計書3つの最初の版を書いた（`../NextMod案/案１５.md` から）。同日に段階1（表示の確かめ、design.md 1.5）、段階2（組み立て、`core/`。design.md 2.3・2.4）、段階3（進化、`core/`。design.md 2.2）、段階4（データとブロックへの置き換え。design.md 2.5・6.1・7章）、段階5（設計図の机。design.md 2.6・4.1・4.4）を終えた。2026-12-05 に段階0の残り（設定・アイコン）、段階6（建てる）、段階7（見本・設計図帳・進捗）、段階8（Litematica に書き出す）を終えた。同日に ideas.md の I23・I25・I3・I11 を R34〜R37 にした（requirements.md 3.6）。同日、遊んで気になった所から R38〜R42（案の数・見た目の違い・材料）を決めて作った（design.md 2.14、tasks.md 段階9b）。次は tasks.md の段階9（しゃがんでホイール、R34）と「最初の公開（0.1.0）」。R35〜R37 は段階10（0.2.0 の予定）
+- **作っている途中**。2026-12-04 に設計書3つの最初の版を書いた（`../NextMod案/案１５.md` から）。同日に段階1（表示の確かめ、design.md 1.5）、段階2（組み立て、`core/`。design.md 2.3・2.4）、段階3（進化、`core/`。design.md 2.2）、段階4（データとブロックへの置き換え。design.md 2.5・6.1・7章）、段階5（設計図の机。design.md 2.6・4.1・4.4）を終えた。2026-12-05 に段階0の残り（設定・アイコン）、段階6（建てる）、段階7（見本・設計図帳・進捗）、段階8（Litematica に書き出す）を終えた。同日に ideas.md の I23・I25・I3・I11 を R34〜R37 にした（requirements.md 3.6）。同日、遊んで気になった所から R38〜R42（案の数・見た目の違い・材料）を決めて作った（design.md 2.14、tasks.md 段階9b）。同日に段階9（しゃがんでホイール、R34）を終え、**0.1.0 を公開した**（GitHub Releases・クラフターズコロニー。リポジトリも公開にした）。同日に建築のコツから ideas.md に I32〜I37 を足した。次は 0.1.0 の感想を聞きながら、段階10（R35〜R37、0.2.0 の予定）と、ideas.md から 0.2.0 に入れる案を決める。Modrinth・CurseForge の下書き（英語）はまだ
 
 ## ディレクトリ構成
 
@@ -81,7 +81,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 
 ## GitHub
 
-- リポジトリ：<https://github.com/sr2200/AKEvolvingBlueprints>（2026-12-04 に非公開で作った）。**最初のリリースまでは非公開（private）にする**（2026-12-04 に決めた）。既定のブランチは `main`。GitHub の操作は `gh`（GitHub CLI）で行う
+- リポジトリ：<https://github.com/sr2200/AKEvolvingBlueprints>（2026-12-04 に非公開で作った）。最初のリリースまでは非公開にしていた。2026-12-05 の 0.1.0 で公開（public）にした。既定のブランチは `main`。GitHub の操作は `gh`（GitHub CLI）で行う
 - `.github/` に置いてあるもの：
 
   | ファイル | 内容 |
@@ -108,7 +108,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 
 ### リリース（公開）
 
-0. **最初のリリースの時だけ**：リポジトリを公開にする（`gh repo edit sr2200/AKEvolvingBlueprints --visibility public --accept-visibility-change-consequences`。ユーザーに確かめてから）。非公開のままだと、GitHub Releases の zip と jar をほかの人が落とせない。公開すると、それまでのコミットの履歴もすべて見える
+0. **最初のリリースの時だけ**（0.1.0 で済んだ）：リポジトリを公開にする（`gh repo edit sr2200/AKEvolvingBlueprints --visibility public --accept-visibility-change-consequences`。ユーザーに確かめてから）。非公開のままだと、GitHub Releases の zip と jar をほかの人が落とせない。公開すると、それまでのコミットの履歴もすべて見える
 1. `CHANGES.md`・`CHANGES-short.md` の「未リリース」に、今回の変更がそろっているか確かめる
 2. `release.bat patch` / `minor` / `major` で版を上げ、zip とスクリーンショットを作る（どれにするかと、実行してよいかをユーザーに確かめてから）
 3. 変更（`gradle.properties`・`CHANGES*.md`・スクリーンショット）をコミットして `main` に push する

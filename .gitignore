@@ -20,6 +20,8 @@ replay_pid*
 # ---- Gradle ----
 .gradle/
 build/
+# ソースの中の build フォルダ（パッケージ core/build）は除かない
+!Source/EvolvingBlueprints/src/**/build/
 out/
 classes/
 

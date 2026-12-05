@@ -161,7 +161,8 @@ public final class HouseLayout implements LayoutBuilder {
 			g.set(dx - 1, f + 2, z1 + 1, Cell.of(DECOR_LIGHT, Dir.SOUTH));
 			g.set(dx + 1, f + 2, z1 + 1, Cell.of(DECOR_LIGHT, Dir.SOUTH));
 		}
-		if (p.banner) g.set(dx, f + 3, z1 + 1, Cell.of(DECOR_BANNER, Dir.SOUTH));
+		// 旗は扉の上端から1マス空ける（壁の旗は下へ垂れるので、すぐ上だと扉にかかる）
+		if (p.banner) g.set(dx, f + 4, z1 + 1, Cell.of(DECOR_BANNER, Dir.SOUTH));
 		for (Window w : p.windows) {
 			if (w.wall != Wall.FRONT) continue;
 			int bottom = windowBottom(p, w);
@@ -226,6 +227,9 @@ public final class HouseLayout implements LayoutBuilder {
 			int cz = p.chimney == HousePlan.Side.BACK ? z0 - 1 : z0 + p.chimneyAlong;
 			for (int y = 0; y <= p.chimneyTopY(); y++) g.set(cx, y, cz, DECOR_CHIMNEY);
 		}
+
+		// はり付ける壁の無い明かり・旗を取る（窓の前の松明など）
+		DecorSupport.prune(g);
 
 		// 扉の前1マスは空ける
 		g.set(dx, f + 1, z1 + 1, AIR);

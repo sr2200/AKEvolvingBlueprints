@@ -162,7 +162,8 @@ public final class TowerLayout implements LayoutBuilder {
 				if (base.edge(x, front)) g.set(x, f + 2, front + 1, Cell.of(DECOR_LIGHT, Dir.SOUTH));
 			}
 		}
-		if (p.banner) g.set(cx, f + 3, front + 1, Cell.of(DECOR_BANNER, Dir.SOUTH));
+		// 旗は扉の上端から1マス空ける（壁の旗は下へ垂れるので、すぐ上だと扉にかかる）
+		if (p.banner) g.set(cx, f + 4, front + 1, Cell.of(DECOR_BANNER, Dir.SOUTH));
 
 		// 見張り台
 		if (p.balcony == 1 && n >= 2 || p.balcony == 2) {
@@ -197,6 +198,9 @@ public final class TowerLayout implements LayoutBuilder {
 			}
 			Roof.place(g, r0, r0, lv, top + 1);
 		}
+
+		// はり付ける壁の無い明かり・旗を取る（細い窓の前の旗など）
+		DecorSupport.prune(g);
 
 		// 扉の前1マスは空ける
 		g.set(cx, f + 1, front + 1, AIR);

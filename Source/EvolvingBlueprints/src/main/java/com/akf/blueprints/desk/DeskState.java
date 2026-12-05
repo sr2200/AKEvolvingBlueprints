@@ -5,6 +5,7 @@ import com.akf.blueprints.core.evolve.Change;
 import com.akf.blueprints.core.evolve.Generation;
 import com.akf.blueprints.core.evolve.History;
 import com.akf.blueprints.core.evolve.NextGeneration;
+import com.akf.blueprints.core.evolve.Origin;
 import com.akf.blueprints.core.layout.LayoutAppearance;
 import com.akf.blueprints.core.layout.BuildingPlan;
 import com.akf.blueprints.core.layout.DistinctRoles;
@@ -65,9 +66,10 @@ public final class DeskState {
 	 * @param parent     この世代の親（「どれもいや」で変える元）。無ければ空
 	 * @param wildSlot   野生の案の枠（無ければ -1）
 	 * @param selected   選んだ枠（選んだ順。{@link DeskRules#INPUT_SLOT} は枠の設計図）
+	 * @param origins    枠ごとの生まれ（R35。{@link Origin#id()}）。前の版の机は空（「分からない」）
 	 */
 	public record Snapshot(Identifier kind, Identifier palette, int generation, List<Genome> candidates, Optional<Genome> parent, int wildSlot,
-			List<Integer> selected) {
+			List<Integer> selected, List<String> origins) {
 		public static final Codec<Snapshot> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Identifier.CODEC.fieldOf("kind").forGetter(Snapshot::kind),
 				Identifier.CODEC.fieldOf("palette").forGetter(Snapshot::palette),
@@ -75,17 +77,35 @@ public final class DeskState {
 				BlueprintComponent.GENOME_CODEC.listOf().fieldOf("candidates").forGetter(Snapshot::candidates),
 				BlueprintComponent.GENOME_CODEC.optionalFieldOf("parent").forGetter(Snapshot::parent),
 				Codec.INT.optionalFieldOf("wild_slot", -1).forGetter(Snapshot::wildSlot),
-				Codec.INT.listOf().optionalFieldOf("selected", List.of()).forGetter(Snapshot::selected)
+				Codec.INT.listOf().optionalFieldOf("selected", List.of()).forGetter(Snapshot::selected),
+				Codec.STRING.listOf().optionalFieldOf("origins", List.of()).forGetter(Snapshot::origins)
 		).apply(i, Snapshot::new));
 
 		public Snapshot {
 			candidates = List.copyOf(candidates);
 			parent = parent == null ? Optional.empty() : parent;
 			selected = List.copyOf(selected);
+			origins = origins == null ? List.of() : List.copyOf(origins);
 		}
 
 		Snapshot withSelected(List<Integer> newSelected) {
-			return new Snapshot(kind, palette, generation, candidates, parent, wildSlot, newSelected);
+			return new Snapshot(kind, palette, generation, candidates, parent, wildSlot, newSelected, origins);
+		}
+
+		/** 枠の生まれ（前の版の机・範囲の外は「分からない」）。 */
+		public Origin origin(int slot) {
+			return slot >= 0 && slot < origins.size() ? Origin.byId(origins.get(slot)) : Origin.UNKNOWN;
+		}
+
+		/** 枠ごとの生まれ（枠の数にそろえる）。 */
+		public List<Origin> originList() {
+			List<Origin> out = new ArrayList<>();
+			for (int i = 0; i < candidates.size(); i++) out.add(origin(i));
+			return out;
+		}
+
+		static List<String> ids(List<Origin> origins) {
+			return origins.stream().map(Origin::id).toList();
 		}
 	}
 
@@ -196,7 +216,7 @@ public final class DeskState {
 				.toList();
 		Generation g = resized.generation();
 		current = new Snapshot(current.kind(), current.palette(), current.generation(), g.candidates().stream().map(Candidate::genome).toList(),
-				g.parentIfAny().map(Candidate::genome), g.wildSlot(), sel);
+				g.parentIfAny().map(Candidate::genome), g.wildSlot(), sel, Snapshot.ids(g.origins()));
 		return true;
 	}
 
@@ -344,7 +364,7 @@ public final class DeskState {
 		MaterialLookup lookup = palette.get().lookup();
 		List<Genome> candidates = current.candidates().stream().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks)).toList();
 		Optional<Genome> parent = current.parent().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks));
-		current = new Snapshot(current.kind(), paletteId, current.generation(), candidates, parent, current.wildSlot(), current.selected());
+		current = new Snapshot(current.kind(), paletteId, current.generation(), candidates, parent, current.wildSlot(), current.selected(), current.origins());
 		return Optional.empty();
 	}
 
@@ -404,12 +424,12 @@ public final class DeskState {
 		List<Candidate> cs = current.candidates().stream().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).toList();
 		Candidate parent = current.parent().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).orElse(null);
 		int wild = current.wildSlot() < cs.size() ? current.wildSlot() : -1;
-		return new Generation(cs, parent, wild);
+		return new Generation(cs, parent, wild, current.originList());
 	}
 
 	private static Snapshot snapshot(Resolved r, int number, Generation g) {
 		return new Snapshot(r.kind().id(), r.palette().id(), number, g.candidates().stream().map(Candidate::genome).toList(),
-				g.parentIfAny().map(Candidate::genome), g.wildSlot(), List.of());
+				g.parentIfAny().map(Candidate::genome), g.wildSlot(), List.of(), Snapshot.ids(g.origins()));
 	}
 
 	/**

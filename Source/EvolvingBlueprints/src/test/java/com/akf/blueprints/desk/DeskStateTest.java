@@ -227,6 +227,25 @@ class DeskStateTest {
 		}
 	}
 
+	/** T34：枠ごとの生まれを保存して読み直すと同じ。前の版の机（生まれが無い）は「分からない」（R35）。 */
+	@Test
+	void originsAreSavedAndOldDesksAreUnknown() {
+		assertEquals(com.akf.blueprints.core.evolve.Origin.WILD, desk.current().origin(0));
+		desk.select(2, false);
+		desk.next(defs, null, random);
+		assertEquals(com.akf.blueprints.core.evolve.Origin.KEPT, desk.current().origin(0));
+		DeskState.Saved saved = desk.save().orElseThrow();
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, saved).getOrThrow();
+		DeskState.Saved back = DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertEquals(saved.current().origins(), back.current().origins());
+		json.getAsJsonObject().getAsJsonObject("current").remove("origins");
+		DeskState.Saved old = DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(old);
+		assertEquals(com.akf.blueprints.core.evolve.Origin.UNKNOWN, loaded.current().origin(0));
+		assertEquals(com.akf.blueprints.core.evolve.Origin.UNKNOWN, loaded.current().origin(99));
+	}
+
 	/** T45：前に保存した机の敷地は、既定が変わっても変わらない（R48）。 */
 	@Test
 	void savedDeskKeepsItsSite() {

@@ -10,6 +10,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 机の画面に出すもの（design.md 4.4 {@code DeskStateS2C}）。サーバーが作って送り、クライアントは表示だけに使う。
@@ -28,15 +29,25 @@ import net.minecraft.world.item.ItemStack;
  * @param input      枠の設計図（無ければ空）
  * @param paperCost  設計図にする時の紙の数（クリエイティブなら 0）
  * @param notice     断った訳の翻訳キー（無ければ空）
+ * @param parent     この世代の親の遺伝子（案の説明の比べる相手、R35。無ければ null）
+ * @param origins    枠ごとの生まれ（R35。{@link com.akf.blueprints.core.evolve.Origin#id()}。前の版の机は空）
  */
 public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation, List<Genome> candidates, int wildSlot,
-		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice) {
+		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice, @Nullable Genome parent,
+		List<String> origins) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, DeskView> STREAM_CODEC = StreamCodec.of(DeskView::write, DeskView::read);
 
 	public DeskView {
 		candidates = List.copyOf(candidates);
 		selected = List.copyOf(selected);
 		locks = List.copyOf(locks);
+		origins = origins == null ? List.of() : List.copyOf(origins);
+	}
+
+	/** 枠の生まれ（分からなければ {@code UNKNOWN}）。 */
+	public com.akf.blueprints.core.evolve.Origin origin(int slot) {
+		return slot >= 0 && slot < origins.size() ? com.akf.blueprints.core.evolve.Origin.byId(origins.get(slot))
+				: com.akf.blueprints.core.evolve.Origin.UNKNOWN;
 	}
 
 	public boolean selected(int slot) {
@@ -58,14 +69,7 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		buf.writeVarInt(v.maxHeight);
 		buf.writeVarInt(v.generation);
 		buf.writeVarInt(v.candidates.size());
-		for (Genome g : v.candidates) {
-			Map<String, Integer> values = g.values();
-			buf.writeVarInt(values.size());
-			values.forEach((name, value) -> {
-				buf.writeUtf(name, 64);
-				buf.writeVarInt(value);
-			});
-		}
+		for (Genome g : v.candidates) writeGenome(buf, g);
 		buf.writeVarInt(v.wildSlot + 1);
 		buf.writeVarInt(v.selected.size());
 		v.selected.forEach(buf::writeVarInt);
@@ -76,6 +80,26 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, v.input);
 		buf.writeVarInt(v.paperCost);
 		buf.writeUtf(v.notice, 128);
+		buf.writeBoolean(v.parent != null);
+		if (v.parent != null) writeGenome(buf, v.parent);
+		buf.writeVarInt(v.origins.size());
+		v.origins.forEach(o -> buf.writeUtf(o, 16));
+	}
+
+	private static void writeGenome(RegistryFriendlyByteBuf buf, Genome g) {
+		Map<String, Integer> values = g.values();
+		buf.writeVarInt(values.size());
+		values.forEach((name, value) -> {
+			buf.writeUtf(name, 64);
+			buf.writeVarInt(value);
+		});
+	}
+
+	private static Genome readGenome(RegistryFriendlyByteBuf buf) {
+		int n = buf.readVarInt();
+		Map<String, Integer> values = new TreeMap<>();
+		for (int j = 0; j < n; j++) values.put(buf.readUtf(64), buf.readVarInt());
+		return Genome.of(values);
 	}
 
 	private static DeskView read(RegistryFriendlyByteBuf buf) {
@@ -90,12 +114,7 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		int generation = buf.readVarInt();
 		int count = buf.readVarInt();
 		List<Genome> candidates = new ArrayList<>(count);
-		for (int i = 0; i < count; i++) {
-			int n = buf.readVarInt();
-			Map<String, Integer> values = new TreeMap<>();
-			for (int j = 0; j < n; j++) values.put(buf.readUtf(64), buf.readVarInt());
-			candidates.add(Genome.of(values));
-		}
+		for (int i = 0; i < count; i++) candidates.add(readGenome(buf));
 		int wildSlot = buf.readVarInt() - 1;
 		int s = buf.readVarInt();
 		List<Integer> selected = new ArrayList<>(s);
@@ -108,6 +127,11 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		ItemStack input = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
 		int paperCost = buf.readVarInt();
 		String notice = buf.readUtf(128);
-		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice);
+		Genome parent = buf.readBoolean() ? readGenome(buf) : null;
+		int o = buf.readVarInt();
+		List<String> origins = new ArrayList<>(o);
+		for (int i = 0; i < o; i++) origins.add(buf.readUtf(16));
+		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice,
+				parent, origins);
 	}
 }

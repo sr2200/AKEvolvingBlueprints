@@ -90,9 +90,10 @@
 ## 最初の公開（0.1.0）
 
 - [ ] README.md・`src/dist/README.txt`・`Docs/release/post-draft.md` の「できること」「設定」を書く
+- [ ] `Docs/release/post-modrinth.md`・`post-curseforge.md` の英語と日本語、`post-github.md` を書く（英語は Claude に訳してもらう。2026-12-05 にテンプレートから足した）
 - [ ] `PostScreenshots`（`src/gametest`）を、Mod の見どころ（机の画面の4案・建てる途中の半透明・建てた家）を撮るように書きかえる
 - [ ] `release.bat` で配布用の zip とスクリーンショットを作る
 
-## 後の版（「後で」の要件 R26〜R32）
+## 後の版（[ideas.md](ideas.md) の案）
 
-最初の公開の後に、どれから作るか決める。R33（Litematica に書き出す）は段階8にし、最初の公開に入れる（2026-12-05）。
+最初の公開の後に、[ideas.md](ideas.md) の案（I1〜。もとの「後で」の要件 R26〜R32 も入っている）からどれを作るか決める。R33（Litematica に書き出す）は段階8にし、最初の公開に入れる（2026-12-05）。

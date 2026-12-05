@@ -2,6 +2,7 @@
 
 配布ページに貼る文章の下書き。`Source/EvolvingBlueprints/src/dist/README.txt`（zip に入れる説明書）・README.md と食い違わないようにする。
 スクリーンショットは `Screenshot/auto/`（`shots.bat` が撮る）。
+ほかのサイト向けは [post-modrinth.md](post-modrinth.md)・[post-curseforge.md](post-curseforge.md)・[post-github.md](post-github.md)（英語と日本語）。こちらを直したら合わせる。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -9,7 +10,7 @@
 | 版 | 0.1.0 |
 | 対応 | Minecraft 26.3 / Fabric |
 | 必要な Mod | Fabric API |
-| 任意 | Mod Menu・YACL（設定画面） |
+| 任意 | Mod Menu・YACL（設定画面）・Litematica（書き出した `.litematic` を読み込める） |
 | ファイル | `AKEvolvingBlueprints-<版>+26.3.zip`（中に `ak_blueprints-<版>+26.3.jar`・説明書・LICENSE） |
 
 ## AK Evolving Blueprints とは

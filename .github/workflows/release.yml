@@ -1,5 +1,6 @@
 # リリースの自動化：タグ v<版>（例 v0.2.0）を push すると、ビルドとテストをして GitHub Releases を作り、
-# 配布用の zip（AKEvolvingBlueprints-<版>+<Minecraft の版>.zip）と jar を付ける。説明は Docs/release/CHANGES.md のその版の所。
+# 配布用の zip（AKEvolvingBlueprints-<版>+<Minecraft の版>.zip）と jar を付ける。説明は Docs/release/CHANGES.md のその版の所と、
+# Docs/release/post-github.md の「ここから下」の所（動く環境・入れ方）。
 # タグの版と gradle.properties の version が違う時は止まる（release.bat patch / minor / major で版を上げ、コミットしてからタグを付ける）。
 name: release
 
@@ -52,6 +53,11 @@ jobs:
           if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
             echo "::warning::No section for $VERSION in Docs/release/CHANGES.md"
             echo "Docs/release/CHANGES.md に $VERSION の説明がありません。" > "$RUNNER_TEMP/notes.md"
+          fi
+          # Then the fixed part of Docs/release/post-github.md (below the marker), with <版> replaced by the version
+          if [ -f ../../Docs/release/post-github.md ]; then
+            echo >> "$RUNNER_TEMP/notes.md"
+            awk 'on { print } index($0, "<!-- ↓ ここから下を貼る ↓ -->") == 1 { on = 1 }' ../../Docs/release/post-github.md               | sed "s/<版>/$VERSION/g" >> "$RUNNER_TEMP/notes.md"
           fi
       - name: create the release
         env:

@@ -3,6 +3,8 @@ package com.akf.blueprints;
 import com.akf.blueprints.command.BlueprintsCommand;
 import com.akf.blueprints.config.ModConfig;
 import com.akf.blueprints.data.BlueprintData;
+import com.akf.blueprints.data.SampleData;
+import com.akf.blueprints.loot.SampleBlueprintFunction;
 import com.akf.blueprints.net.ModPayloads;
 import com.akf.blueprints.registry.ModBlockEntities;
 import com.akf.blueprints.registry.ModBlocks;
@@ -32,6 +34,8 @@ public class AkBlueprints implements ModInitializer {
 		ModRecipes.init();
 		ModPayloads.init();
 		BlueprintData.init();
+		SampleData.init();
+		SampleBlueprintFunction.init();
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> BlueprintsCommand.register(dispatcher));
 		LOGGER.info("AK Evolving Blueprints loaded");
 	}

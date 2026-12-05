@@ -1,0 +1,22 @@
+{
+	"kind": "ak_blueprints:cottage",
+	"palette": "ak_blueprints:snowy",
+	"name": "sample.ak_blueprints.snowy_lodge",
+	"genes": {
+		"width": 13,
+		"depth": 11,
+		"floors": 2,
+		"floor_height": 4,
+		"roof_pitch": 3,
+		"eaves": 2,
+		"chimney": 3,
+		"shutters": 1,
+		"banner": 1
+	},
+	"site": {
+		"width": 15,
+		"depth": 15,
+		"height": 20
+	},
+	"weight": 2
+}

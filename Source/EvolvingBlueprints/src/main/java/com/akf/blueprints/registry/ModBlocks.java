@@ -1,6 +1,7 @@
 package com.akf.blueprints.registry;
 
 import com.akf.blueprints.AkBlueprints;
+import com.akf.blueprints.block.BuildMarkerBlock;
 import com.akf.blueprints.block.DraftingDeskBlock;
 import java.util.function.Function;
 import net.minecraft.core.Registry;
@@ -12,12 +13,18 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 
 /** ブロック（design.md 3.2）。 */
 public final class ModBlocks {
 	/** 設計図の机。 */
 	public static final DraftingDeskBlock DRAFTING_DESK = register("drafting_desk", DraftingDeskBlock::new,
 			BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).instrument(NoteBlockInstrument.BASS).strength(2.5F).sound(SoundType.WOOD).ignitedByLava());
+
+	/** 建築の印。アイテムにはならず、壊しても何も落とさない。 */
+	public static final BuildMarkerBlock BUILD_MARKER = register("build_marker", BuildMarkerBlock::new,
+			BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE).strength(0.3F).sound(SoundType.WOOD).noOcclusion().noCollision()
+					.noLootTable().pushReaction(PushReaction.POPPED));
 
 	private ModBlocks() {
 	}

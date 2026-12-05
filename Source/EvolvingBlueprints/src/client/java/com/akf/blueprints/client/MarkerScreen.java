@@ -1,0 +1,192 @@
+package com.akf.blueprints.client;
+
+import com.akf.blueprints.item.BlueprintItem;
+import com.akf.blueprints.marker.MarkerView;
+import com.akf.blueprints.menu.MarkerMenu;
+import com.akf.blueprints.net.InstantBuildC2S;
+import java.util.List;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 建築の印の画面（design.md 4.3、R20・R22）：設計図の名前、完成の割合、要る材料と残りの数、表示する高さ、「一度に建てる」。
+ * 中身はサーバーが数えて送る（{@link MarkerMenu#view()}）。表示する高さはクライアントだけのもの（{@link BuildGhosts}）。
+ */
+public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
+	private static final int W = 240;
+	private static final int H = 206;
+	private static final int ROW_H = 16;
+	private static final int LIST_TOP = 62;
+	private static final int LIST_ROW = 18;
+	private static final int COLUMNS = 2;
+	private static final int TEXT = 0xFFE0E0E0;
+	private static final int MUTED = 0xFFA0A0A0;
+	private static final int DONE = 0xFF80E080;
+	private static final int PANEL = 0xE0182028;
+
+	private Button allButton;
+	private Button downButton;
+	private Button upButton;
+	private Button instantButton;
+	private int scroll;
+	private @Nullable MarkerView shown;
+
+	public MarkerScreen(MarkerMenu menu, Inventory inventory, Component title) {
+		super(menu, inventory, title, W, H);
+	}
+
+	private int left() {
+		return (width - W) / 2;
+	}
+
+	private int top() {
+		return (height - H) / 2;
+	}
+
+	private int listRows() {
+		return (H - LIST_TOP - ROW_H - 26) / LIST_ROW;
+	}
+
+	@Override
+	protected void init() {
+		super.init();
+		int x = left() + 8;
+		int y = top() + 38;
+		allButton = addRenderableWidget(Button.builder(Component.empty(), b -> toggleAll()).bounds(x, y, 70, ROW_H).build());
+		downButton = addRenderableWidget(Button.builder(Component.literal("▼"), b -> moveLayer(-1)).bounds(x + 74, y, 18, ROW_H).build());
+		upButton = addRenderableWidget(Button.builder(Component.literal("▲"), b -> moveLayer(1)).bounds(x + 150, y, 18, ROW_H).build());
+		instantButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.marker.instant"),
+				b -> ClientPlayNetworking.send(new InstantBuildC2S(menu.containerId))).bounds(left() + W - 8 - 100, top() + H - 8 - ROW_H, 100, ROW_H).build());
+		refresh();
+	}
+
+	@Override
+	protected void containerTick() {
+		super.containerTick();
+		if (menu.view() != shown) {
+			shown = menu.view();
+			refresh();
+		}
+	}
+
+	private int height(MarkerView v) {
+		return v.blueprint().site().height();
+	}
+
+	/** 敷地の高さ（回しても変わらない）。 */
+	private int siteHeight() {
+		MarkerView v = menu.view();
+		if (v == null) return 1;
+		return ClientDefinitions.current().kind(v.blueprint().kind()).map(k -> k.clampSite(v.blueprint().site().width(), v.blueprint().site().depth(),
+				v.blueprint().site().height()).height()).orElse(height(v));
+	}
+
+	private void toggleAll() {
+		Integer layer = BuildGhosts.INSTANCE.layer(menu.pos());
+		BuildGhosts.INSTANCE.setLayer(menu.pos(), layer == null ? 0 : null);
+		refresh();
+	}
+
+	private void moveLayer(int step) {
+		Integer layer = BuildGhosts.INSTANCE.layer(menu.pos());
+		int next = Math.max(0, Math.min(siteHeight() - 1, (layer == null ? 0 : layer) + step));
+		BuildGhosts.INSTANCE.setLayer(menu.pos(), next);
+		refresh();
+	}
+
+	private void refresh() {
+		if (allButton == null) return;
+		Integer layer = BuildGhosts.INSTANCE.layer(menu.pos());
+		allButton.setMessage(Component.translatable(layer == null ? "screen.ak_blueprints.marker.layer.all" : "screen.ak_blueprints.marker.layer.one"));
+		allButton.setTooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.layer.tooltip")));
+		downButton.visible = layer != null;
+		upButton.visible = layer != null;
+		downButton.active = layer != null && layer > 0;
+		upButton.active = layer != null && layer < siteHeight() - 1;
+		MarkerView v = menu.view();
+		instantButton.visible = v != null && v.instant();
+		if (v != null) {
+			instantButton.setTooltip(Tooltip.create(Component.translatable(v.free() ? "screen.ak_blueprints.marker.instant.free"
+					: "screen.ak_blueprints.marker.instant.cost")));
+		}
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		super.extractBackground(g, mouseX, mouseY, partialTick);
+		int x0 = left(), y0 = top();
+		g.fill(x0, y0, x0 + W, y0 + H, PANEL);
+		g.outline(x0, y0, W, H, 0xFF4080C0);
+		MarkerView v = menu.view();
+		if (v == null) {
+			g.centeredText(font, Component.translatable("screen.ak_blueprints.desk.loading"), width / 2, height / 2, TEXT);
+			return;
+		}
+		g.text(font, font.plainSubstrByWidth(BlueprintItem.displayName(v.blueprint()).getString(), W - 16), x0 + 8, y0 + 8, TEXT);
+		int percent = (int) Math.floor(v.ratio() * 100);
+		Component progress = v.total() == 0 ? Component.translatable("screen.ak_blueprints.marker.counting")
+				: Component.translatable("screen.ak_blueprints.marker.progress", percent, v.matched(), v.total());
+		g.text(font, progress, x0 + 8, y0 + 22, v.total() > 0 && v.matched() == v.total() ? DONE : TEXT);
+
+		Integer layer = BuildGhosts.INSTANCE.layer(menu.pos());
+		if (layer != null) {
+			g.centeredText(font, Component.translatable("screen.ak_blueprints.marker.layer", layer + 1, siteHeight()), x0 + 8 + 121, y0 + 42, TEXT);
+		}
+
+		// 材料（多い順）
+		g.text(font, Component.translatable("screen.ak_blueprints.marker.materials"), x0 + 8, y0 + LIST_TOP - 4, MUTED);
+		List<MarkerView.Material> list = v.materials();
+		int rows = listRows();
+		int per = rows * COLUMNS;
+		scroll = Math.max(0, Math.min(scroll, Math.max(0, (list.size() - per + COLUMNS - 1) / COLUMNS)));
+		int colW = (W - 16) / COLUMNS;
+		for (int i = 0; i < per; i++) {
+			int index = scroll * COLUMNS + i;
+			if (index >= list.size()) break;
+			MarkerView.Material m = list.get(index);
+			int cx = x0 + 8 + (i % COLUMNS) * colW;
+			int cy = y0 + LIST_TOP + 6 + (i / COLUMNS) * LIST_ROW;
+			Item item = BuiltInRegistries.ITEM.getOptional(Identifier.tryParse(m.item())).orElse(null);
+			if (item != null) g.item(new ItemStack(item), cx, cy);
+			Component count = m.remaining() == 0 ? Component.translatable("screen.ak_blueprints.marker.material.done", m.required())
+					: Component.translatable("screen.ak_blueprints.marker.material", m.remaining(), m.required());
+			g.text(font, count, cx + 20, cy + 4, m.remaining() == 0 ? DONE : TEXT);
+			if (item != null && mouseX >= cx && mouseX < cx + 16 && mouseY >= cy && mouseY < cy + 16) {
+				g.setTooltipForNextFrame(font, new ItemStack(item).getHoverName(), mouseX, mouseY);
+			}
+		}
+		if (list.size() > per) {
+			g.text(font, Component.translatable("screen.ak_blueprints.marker.scroll"), x0 + 8, y0 + H - 8 - ROW_H - 10, MUTED);
+		}
+		if (!v.notice().isEmpty()) g.text(font, Component.translatable(v.notice()), x0 + 8, y0 + H - 8 - 12, 0xFFFF7070);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (scrollY != 0) {
+			scroll = Math.max(0, scroll - (int) Math.signum(scrollY));
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+
+	@Override
+	protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		// 題と「持ち物」は出さない
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+}

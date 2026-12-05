@@ -17,8 +17,10 @@ public class ExampleServerGameTests {
 	public void configIsLoaded(GameTestHelper helper) {
 		ModConfig config = ModConfig.get();
 		helper.assertTrue(config != null, "config is not loaded");
-		helper.assertTrue(config.exampleValue >= ModConfig.MIN_EXAMPLE_VALUE && config.exampleValue <= ModConfig.MAX_EXAMPLE_VALUE,
-				"example_value out of range: " + config.exampleValue);
+		helper.assertTrue(config.historyLimit >= ModConfig.MIN_HISTORY_LIMIT && config.historyLimit <= ModConfig.MAX_HISTORY_LIMIT,
+				"history_limit out of range: " + config.historyLimit);
+		helper.assertTrue(config.completionRatio >= ModConfig.MIN_COMPLETION_RATIO && config.completionRatio <= ModConfig.MAX_COMPLETION_RATIO,
+				"completion_ratio out of range: " + config.completionRatio);
 		helper.succeed();
 	}
 

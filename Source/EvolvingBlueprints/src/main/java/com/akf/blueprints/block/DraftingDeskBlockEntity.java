@@ -1,6 +1,7 @@
 package com.akf.blueprints.block;
 
 import com.akf.blueprints.core.evolve.Change;
+import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.data.KindDef;
 import com.akf.blueprints.data.PaletteDef;
@@ -13,6 +14,8 @@ import com.akf.blueprints.item.BlueprintItem;
 import com.akf.blueprints.menu.DeskMenu;
 import com.akf.blueprints.net.DeskStateS2C;
 import com.akf.blueprints.registry.ModBlockEntities;
+import com.akf.blueprints.world.BlueprintBookData;
+import com.akf.blueprints.world.ModAdvancements;
 import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
@@ -132,10 +135,12 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 			default -> Optional.empty();
 		};
 		setChanged();
+		DeskState.Snapshot now = state.current();
+		if (now != null && now.generation() >= ModAdvancements.GENERATION_GOAL) ModAdvancements.award(player, ModAdvancements.TENTH_GENERATION);
 		send(player, notice.map(Notice::key).orElse(null));
 	}
 
-	/** 設計図にする（R16）。紙を {@link DeskRules#PAPER_COST} 枚使う（クリエイティブでは使わない）。 */
+	/** 設計図にする（R16）。紙を {@link DeskRules.paperCost()} 枚使う（クリエイティブでは使わない）。 */
 	public void make(ServerPlayer player, String name) {
 		ensureStarted();
 		int cost = paperCost(player);
@@ -150,6 +155,8 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		}
 		takePaper(player.getInventory(), cost);
 		give(player, BlueprintItem.create(result.blueprint()));
+		BlueprintBookData.get(player.level().getServer()).recordMade(player.getUUID(), result.blueprint(), System.currentTimeMillis());
+		ModAdvancements.award(player, ModAdvancements.FIRST_BLUEPRINT);
 		send(player, "screen.ak_blueprints.desk.notice.made");
 	}
 
@@ -175,7 +182,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 	}
 
 	private static int paperCost(Player player) {
-		return player.hasInfiniteMaterials() ? 0 : DeskRules.PAPER_COST;
+		return player.hasInfiniteMaterials() ? 0 : DeskRules.paperCost();
 	}
 
 	private static int countPaper(Inventory inventory) {
@@ -208,7 +215,8 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 	public @Nullable DeskView view(Player player, @Nullable String notice) {
 		DeskState.Snapshot s = state.current();
 		if (s == null) return null;
-		return new DeskView(s.kind(), s.palette(), state.site().width(), state.site().depth(), state.site().height(), s.generation(), s.candidates(),
+		Site max = Definitions.current().kind(s.kind()).map(DeskRules::maxSite).orElse(state.site());
+		return new DeskView(s.kind(), s.palette(), state.site().width(), state.site().depth(), state.site().height(), max.width(), max.depth(), max.height(), s.generation(), s.candidates(),
 				s.wildSlot(), s.selected().stream().filter(i -> i != DeskRules.INPUT_SLOT || !input.isEmpty()).toList(), List.copyOf(state.locks()),
 				state.change().id(), state.canGoBack(), input.copy(), paperCost(player), notice == null ? "" : notice);
 	}

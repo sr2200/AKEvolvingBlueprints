@@ -1,5 +1,6 @@
 package com.akf.blueprints.command;
 
+import com.akf.blueprints.book.BookService;
 import com.akf.blueprints.core.layout.BuildingChecks;
 import com.akf.blueprints.core.layout.Layout;
 import com.akf.blueprints.core.shared.fix.Problem;
@@ -24,6 +25,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
@@ -51,21 +53,39 @@ public final class BlueprintsCommand {
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("ak_blueprints")
-				.requires(source -> Commands.<CommandSourceStack>hasPermission(Commands.LEVEL_GAMEMASTERS).test(source))
+				.then(Commands.literal("book")
+						.executes(c -> book(c, c.getSource().getPlayerOrException()))
+						.then(Commands.argument("player", EntityArgument.player())
+								.requires(BlueprintsCommand::gamemaster)
+								.executes(c -> book(c, EntityArgument.getPlayer(c, "player")))))
 				.then(Commands.literal("give")
+						.requires(BlueprintsCommand::gamemaster)
 						.then(Commands.argument("kind", IdentifierArgument.id())
 								.suggests((c, b) -> SharedSuggestionProvider.suggestResource(Definitions.current().kinds().stream().map(KindDef::id), b))
 								.executes(c -> give(c, Optional.empty()))
 								.then(Commands.argument("seed", LongArgumentType.longArg())
 										.executes(c -> give(c, Optional.of(LongArgumentType.getLong(c, "seed")))))))
 				.then(Commands.literal("build")
+						.requires(BlueprintsCommand::gamemaster)
 						.then(Commands.argument("pos", BlockPosArgument.blockPos())
 								.executes(c -> build(c, "south"))
 								.then(Commands.argument("facing", StringArgumentType.word())
 										.suggests((c, b) -> SharedSuggestionProvider.suggest(FACINGS, b))
 										.executes(c -> build(c, StringArgumentType.getString(c, "facing"))))))
 				.then(Commands.literal("check")
+						.requires(BlueprintsCommand::gamemaster)
 						.executes(BlueprintsCommand::check)));
+	}
+
+	private static boolean gamemaster(CommandSourceStack source) {
+		return Commands.<CommandSourceStack>hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+	}
+
+	/** 設計図帳を開く（ほかの人の設計図帳は見るだけ）。 */
+	private static int book(CommandContext<CommandSourceStack> c, ServerPlayer target) throws CommandSyntaxException {
+		ServerPlayer viewer = c.getSource().getPlayerOrException();
+		BookService.send(viewer, target.getUUID(), target.getPlainTextName(), true, null);
+		return 1;
 	}
 
 	private static int give(CommandContext<CommandSourceStack> c, Optional<Long> seedArg) throws CommandSyntaxException {

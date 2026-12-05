@@ -1,0 +1,11 @@
+{
+  "parent": "ak_blueprints:root",
+  "criteria": { "done": { "trigger": "minecraft:impossible" } },
+  "display": {
+    "icon": { "id": "ak_blueprints:blueprint" },
+    "title": { "translate": "advancements.ak_blueprints.first_blueprint.title" },
+    "description": { "translate": "advancements.ak_blueprints.first_blueprint.description" },
+    "frame": "task"
+  },
+  "requirements": [ [ "done" ] ]
+}

@@ -4,50 +4,77 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 設定ファイルの読み書き（ファイルには触らず、文字列で確かめる）。 */
+/** T2：設定ファイルの読み書き（ファイルには触らず、文字列で確かめる）。 */
 class ModConfigTest {
 	@Test
 	void namesAreSnakeCase() {
 		String json = new ModConfig().toJson();
-		assertTrue(json.contains("\"example_enabled\""), json);
-		assertTrue(json.contains("\"example_value\""), json);
+		for (String key : new String[] {"wild_candidate_chance", "min_difference", "history_limit", "max_width", "max_depth", "max_height", "paper_cost",
+				"completion_ratio", "keep_marker_after_complete", "allow_instant_build", "favorite_limit", "sample_loot_chance", "ghost_opacity", "ghost_distance"}) {
+			assertTrue(json.contains("\"" + key + "\""), key + " in " + json);
+		}
+		assertFalse(json.contains("example"), json);
 	}
 
 	@Test
 	void missingKeysKeepTheDefaults() {
-		ModConfig config = ModConfig.parse("{\"example_enabled\": false}");
-		assertFalse(config.exampleEnabled);
-		assertEquals(ModConfig.DEFAULT_EXAMPLE_VALUE, config.exampleValue);
+		ModConfig config = ModConfig.parse("{\"allow_instant_build\": true, \"paper_cost\": 3}");
+		assertTrue(config.allowInstantBuild);
+		assertEquals(3, config.paperCost);
+		assertEquals(ModConfig.DEFAULT_HISTORY_LIMIT, config.historyLimit);
+		assertEquals(ModConfig.DEFAULT_GHOST_OPACITY, config.ghostOpacity);
 	}
 
 	@Test
 	void emptyFileGivesTheDefaults() {
 		ModConfig config = ModConfig.parse("");
-		assertEquals(ModConfig.DEFAULT_EXAMPLE_ENABLED, config.exampleEnabled);
-		assertEquals(ModConfig.DEFAULT_EXAMPLE_VALUE, config.exampleValue);
+		assertEquals(ModConfig.DEFAULT_WILD_CANDIDATE_CHANCE, config.wildCandidateChance);
+		assertEquals(ModConfig.DEFAULT_MAX_HEIGHT, config.maxHeight);
+		assertEquals(ModConfig.DEFAULT_KEEP_MARKER_AFTER_COMPLETE, config.keepMarkerAfterComplete);
 	}
 
 	@Test
 	void valuesOutOfRangeAreClamped() {
-		assertEquals(ModConfig.MAX_EXAMPLE_VALUE, ModConfig.parse("{\"example_value\": 9999}").exampleValue);
-		assertEquals(ModConfig.MIN_EXAMPLE_VALUE, ModConfig.parse("{\"example_value\": -1}").exampleValue);
+		ModConfig high = ModConfig.parse("{\"wild_candidate_chance\": 5, \"min_difference\": 99, \"history_limit\": 9999, \"max_width\": 100,"
+				+ " \"max_height\": 100, \"paper_cost\": 64, \"completion_ratio\": 2, \"favorite_limit\": 999, \"sample_loot_chance\": 7, \"ghost_opacity\": 3, \"ghost_distance\": 1000}");
+		assertEquals(1.0, high.wildCandidateChance);
+		assertEquals(ModConfig.MAX_MIN_DIFFERENCE, high.minDifference);
+		assertEquals(ModConfig.MAX_HISTORY_LIMIT, high.historyLimit);
+		assertEquals(ModConfig.MAX_MAX_SIDE, high.maxWidth);
+		assertEquals(ModConfig.MAX_MAX_HEIGHT, high.maxHeight);
+		assertEquals(ModConfig.MAX_PAPER_COST, high.paperCost);
+		assertEquals(ModConfig.MAX_COMPLETION_RATIO, high.completionRatio);
+		assertEquals(ModConfig.MAX_FAVORITE_LIMIT, high.favoriteLimit);
+		assertEquals(1.0, high.sampleLootChance);
+		assertEquals(ModConfig.MAX_GHOST_OPACITY, high.ghostOpacity);
+		assertEquals(ModConfig.MAX_GHOST_DISTANCE, high.ghostDistance);
+
+		ModConfig low = ModConfig.parse("{\"wild_candidate_chance\": -1, \"max_depth\": 0, \"max_height\": 1, \"completion_ratio\": 0.1, \"favorite_limit\": -3, \"sample_loot_chance\": -1, \"ghost_opacity\": 0}");
+		assertEquals(0.0, low.wildCandidateChance);
+		assertEquals(ModConfig.MIN_MAX_SIDE, low.maxDepth);
+		assertEquals(ModConfig.MIN_MAX_HEIGHT, low.maxHeight);
+		assertEquals(ModConfig.MIN_COMPLETION_RATIO, low.completionRatio);
+		assertEquals(ModConfig.MIN_FAVORITE_LIMIT, low.favoriteLimit);
+		assertEquals(0.0, low.sampleLootChance);
+		assertEquals(ModConfig.MIN_GHOST_OPACITY, low.ghostOpacity);
 	}
 
 	@Test
 	void writtenTextReadsBackTheSame() {
 		ModConfig config = new ModConfig();
-		config.exampleEnabled = false;
-		config.exampleValue = 42;
+		config.wildCandidateChance = 0.25;
+		config.maxWidth = 21;
+		config.keepMarkerAfterComplete = true;
+		config.ghostDistance = 64;
 		ModConfig back = ModConfig.parse(config.toJson());
-		assertEquals(config.exampleEnabled, back.exampleEnabled);
-		assertEquals(config.exampleValue, back.exampleValue);
+		assertEquals(config.toJson(), back.toJson());
 	}
 
 	@Test
 	void copyIsSeparate() {
 		ModConfig config = new ModConfig();
 		ModConfig copy = config.copy();
-		copy.exampleValue = 77;
-		assertEquals(ModConfig.DEFAULT_EXAMPLE_VALUE, config.exampleValue);
+		copy.paperCost = 7;
+		assertEquals(ModConfig.DEFAULT_PAPER_COST, config.paperCost);
 	}
 }

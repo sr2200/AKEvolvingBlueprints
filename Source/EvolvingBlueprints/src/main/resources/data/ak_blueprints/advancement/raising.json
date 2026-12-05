@@ -1,0 +1,11 @@
+{
+  "parent": "ak_blueprints:first_blueprint",
+  "criteria": { "done": { "trigger": "minecraft:impossible" } },
+  "display": {
+    "icon": { "id": "minecraft:oak_stairs" },
+    "title": { "translate": "advancements.ak_blueprints.raising.title" },
+    "description": { "translate": "advancements.ak_blueprints.raising.description" },
+    "frame": "task"
+  },
+  "requirements": [ [ "done" ] ]
+}

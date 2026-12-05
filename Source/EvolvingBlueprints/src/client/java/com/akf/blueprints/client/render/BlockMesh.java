@@ -94,6 +94,15 @@ public final class BlockMesh {
 
 	/** 幅 sizeX・高さ sizeY・奥行き sizeZ の格子を組み立てる。クライアントのスレッドで呼ぶ。 */
 	public static BlockMesh build(int sizeX, int sizeY, int sizeZ, BlockSource source) {
+		return build(sizeX, sizeY, sizeZ, source, 0.0F);
+	}
+
+	/**
+	 * 格子を組み立てる。{@code inflate} が 0 より大きければ、ブロックごとに面を真ん中から外へその分だけ広げる
+	 * （世界にあるブロックと同じ所に描いても、面がちらつかないように。赤い表示に使う）。
+	 */
+	public static BlockMesh build(int sizeX, int sizeY, int sizeZ, BlockSource source, float inflate) {
+		float scale = 1.0F + 2.0F * inflate;
 		Minecraft minecraft = Minecraft.getInstance();
 		BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
 		boolean ambientOcclusion = minecraft.options.ambientOcclusion().get();
@@ -107,7 +116,7 @@ public final class BlockMesh {
 			for (int v = 0; v < 4; v++) {
 				Vector3fc p = quad.position(v);
 				long uv = quad.packedUV(v);
-				list.add(p.x() + x, p.y() + y, p.z() + z, instance.getColor(v),
+				list.add((p.x() - 0.5F) * scale + 0.5F + x, (p.y() - 0.5F) * scale + 0.5F + y, (p.z() - 0.5F) * scale + 0.5F + z, instance.getColor(v),
 						UVPair.unpackU(uv),
 						UVPair.unpackV(uv),
 						normal.x(), normal.y(), normal.z());

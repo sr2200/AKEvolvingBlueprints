@@ -1,0 +1,26 @@
+{
+	"kind": "ak_blueprints:cottage",
+	"palette": "ak_blueprints:plains",
+	"name": "sample.ak_blueprints.plains_farmhouse",
+	"genes": {
+		"width": 11,
+		"depth": 9,
+		"floors": 2,
+		"wing_count": 1,
+		"wing1_side": 1,
+		"wing1_size": 2,
+		"porch": 2,
+		"chimney": 2,
+		"roof_shape": 1,
+		"dormers": 2,
+		"shutters": 1,
+		"window_boxes": 1,
+		"lights": 1
+	},
+	"site": {
+		"width": 15,
+		"depth": 15,
+		"height": 20
+	},
+	"weight": 2
+}

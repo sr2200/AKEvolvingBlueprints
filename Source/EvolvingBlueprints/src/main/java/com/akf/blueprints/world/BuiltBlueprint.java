@@ -10,6 +10,7 @@ import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.data.KindDef;
 import com.akf.blueprints.data.PaletteDef;
 import com.akf.blueprints.item.BlueprintComponent;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -24,6 +25,29 @@ import java.util.Optional;
  * @param resolver ブロックへの置き換え（直した後の材料の遺伝子で作る）
  */
 public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Site site, Layout layout, PaletteResolver resolver) {
+	/** 覚えておく数（古いものから捨てる）。 */
+	private static final int CACHE_LIMIT = 32;
+
+	private record CacheKey(BlueprintComponent blueprint, Definitions definitions) {
+	}
+
+	private static final Map<CacheKey, Optional<BuiltBlueprint>> CACHE = new LinkedHashMap<>(64, 0.75F, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<CacheKey, Optional<BuiltBlueprint>> eldest) {
+			return size() > CACHE_LIMIT;
+		}
+	};
+
+	/**
+	 * 組み立てた結果を、設計図と定義ごとに覚えておいて使う（印が何度も数える時、design.md 2.5）。定義を読み直すと別のものになる。
+	 * サーバーとクライアントの両方から呼ばれるので、まとめて鍵をかける。
+	 */
+	public static Optional<BuiltBlueprint> cached(BlueprintComponent bp, Definitions defs) {
+		synchronized (CACHE) {
+			return CACHE.computeIfAbsent(new CacheKey(bp, defs), k -> build(k.blueprint(), k.definitions()));
+		}
+	}
+
 	/** 組み立てる。種類か材料の組が1つも無ければ空。 */
 	public static Optional<BuiltBlueprint> build(BlueprintComponent bp, Definitions defs) {
 		Optional<KindDef> kind = defs.kind(bp.kind());

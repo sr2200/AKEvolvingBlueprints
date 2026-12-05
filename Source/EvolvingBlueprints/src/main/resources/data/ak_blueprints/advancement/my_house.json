@@ -1,0 +1,11 @@
+{
+  "parent": "ak_blueprints:raising",
+  "criteria": { "done": { "trigger": "minecraft:impossible" } },
+  "display": {
+    "icon": { "id": "minecraft:oak_door" },
+    "title": { "translate": "advancements.ak_blueprints.my_house.title" },
+    "description": { "translate": "advancements.ak_blueprints.my_house.description" },
+    "frame": "goal"
+  },
+  "requirements": [ [ "done" ] ]
+}

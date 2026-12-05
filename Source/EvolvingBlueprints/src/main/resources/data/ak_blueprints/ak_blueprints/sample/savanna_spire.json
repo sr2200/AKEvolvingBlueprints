@@ -1,0 +1,20 @@
+{
+	"kind": "ak_blueprints:tower",
+	"palette": "ak_blueprints:savanna",
+	"name": "sample.ak_blueprints.savanna_spire",
+	"genes": {
+		"plan": 1,
+		"girth": 9,
+		"height": 18,
+		"taper": 3,
+		"roof_shape": 2,
+		"slit_gap": 2,
+		"planters": 1
+	},
+	"site": {
+		"width": 13,
+		"depth": 13,
+		"height": 26
+	},
+	"weight": 1
+}

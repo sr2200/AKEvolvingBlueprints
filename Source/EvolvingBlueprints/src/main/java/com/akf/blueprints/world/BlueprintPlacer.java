@@ -1,5 +1,6 @@
 package com.akf.blueprints.world;
 
+import com.akf.blueprints.core.build.BlockLookup;
 import com.akf.blueprints.core.build.Progress;
 import com.akf.blueprints.core.layout.Layout;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
@@ -9,6 +10,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CrossCollisionBlock;
@@ -67,8 +69,12 @@ public final class BlueprintPlacer {
 	/** 世界のブロックが設計図と合っているかを数える（design.md 2.8 の数え方）。 */
 	public static Progress.Result progress(Level level, BlockPos origin, BuiltBlueprint built, Rotation rotation) {
 		RoleGrid grid = built.rotated(rotation).grid();
+		return Progress.count(grid, built.resolver()::blockId, lookup(level, origin));
+	}
+
+	/** 世界のブロックの ID を、敷地の中の位置で引く（{@code origin} は敷地の北西の角）。 */
+	public static BlockLookup lookup(BlockGetter level, BlockPos origin) {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-		return Progress.count(grid, built.resolver()::blockId,
-				(x, y, z) -> BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.setWithOffset(origin, x, y, z)).getBlock()).toString());
+		return (x, y, z) -> BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.setWithOffset(origin, x, y, z)).getBlock()).toString();
 	}
 }

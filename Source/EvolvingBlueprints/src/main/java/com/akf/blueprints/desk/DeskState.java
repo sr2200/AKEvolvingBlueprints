@@ -106,12 +106,16 @@ public final class DeskState {
 		}
 	}
 
-	private final NextGeneration next = new NextGeneration(DeskRules.SETTINGS);
+	/** 次の4案の作り方（設定をその時に読む）。 */
+	private static NextGeneration next() {
+		return new NextGeneration(DeskRules.settings());
+	}
+
 	private @Nullable Snapshot current;
 	private Site site = new Site(9, 9, 12);
 	private final Set<String> locks = new TreeSet<>();
 	private Change change = Change.NORMAL;
-	private History<Snapshot> history = new History<>(DeskRules.HISTORY_LIMIT);
+	private History<Snapshot> history = new History<>(DeskRules.historyLimit());
 	private List<Parent> lineage = List.of();
 
 	// ---- 読む ----
@@ -159,9 +163,9 @@ public final class DeskState {
 	/** 最初の世代を作る（机を最初に開いた時・種類を変えた時）。敷地は種類の既定、記録は消す。 */
 	public void start(KindDef kind, PaletteDef palette, RandomGenerator random) {
 		Resolved r = Resolved.of(kind, palette);
-		Generation g = next.first(r.spec(), random);
+		Generation g = next().first(r.spec(), random);
 		current = snapshot(r, 0, g);
-		site = kind.defaultSite();
+		site = DeskRules.clampSite(kind, kind.defaultSite().width(), kind.defaultSite().depth(), kind.defaultSite().height());
 		history.clear();
 		lineage = List.of();
 	}
@@ -222,7 +226,7 @@ public final class DeskState {
 				parents.add(new Candidate(spec, spec.normalize(g, false)));
 			}
 		}
-		NextGeneration.Result result = next.select(parents, change, locks, random);
+		NextGeneration.Result result = next().select(parents, change, locks, random);
 		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
 		Generation g = ((NextGeneration.Result.Made) result).generation();
 
@@ -231,8 +235,8 @@ public final class DeskState {
 		if (usedInput) number = Math.max(current.generation(), input.generation()) + 1;
 		history.push(current.withSelected(sel));
 		current = snapshot(target, number, g);
-		if (inputFirst) site = target.kind().clampSite(input.site().width(), input.site().depth(), input.site().height());
-		else site = target.kind().clampSite(site.width(), site.depth(), site.height());
+		if (inputFirst) site = DeskRules.clampSite(target.kind(), input.site().width(), input.site().depth(), input.site().height());
+		else site = DeskRules.clampSite(target.kind(), site.width(), site.depth(), site.height());
 		if (usedInput) {
 			List<Parent> l = new ArrayList<>();
 			l.add(new Parent(input.name(), input.author().map(BlueprintComponent.Author::name).orElse("")));
@@ -247,7 +251,7 @@ public final class DeskState {
 		Optional<Resolved> desk = resolve(defs);
 		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
 		Resolved r = desk.get();
-		NextGeneration.Result result = next.reject(generation(r), locks, random);
+		NextGeneration.Result result = next().reject(generation(r), locks, random);
 		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
 		history.push(current);
 		current = snapshot(r, current.generation(), ((NextGeneration.Result.Made) result).generation());
@@ -259,7 +263,7 @@ public final class DeskState {
 		Optional<Snapshot> prev = history.back();
 		if (prev.isEmpty()) return Optional.of(Notice.NO_HISTORY);
 		current = prev.get();
-		resolve(defs).ifPresent(r -> site = r.kind().clampSite(site.width(), site.depth(), site.height()));
+		resolve(defs).ifPresent(r -> site = DeskRules.clampSite(r.kind(), site.width(), site.depth(), site.height()));
 		return Optional.empty();
 	}
 
@@ -301,7 +305,7 @@ public final class DeskState {
 
 	/** 敷地の上限を変える（種類の範囲に収める）。遺伝子は変えない。 */
 	public void setSite(Definitions defs, int width, int depth, int height) {
-		resolve(defs).ifPresent(r -> site = r.kind().clampSite(width, depth, height));
+		resolve(defs).ifPresent(r -> site = DeskRules.clampSite(r.kind(), width, depth, height));
 	}
 
 	/**
@@ -341,7 +345,7 @@ public final class DeskState {
 		locks.clear();
 		locks.addAll(saved.locks());
 		change = Change.byId(saved.change()).orElse(Change.NORMAL);
-		history = new History<>(DeskRules.HISTORY_LIMIT, saved.history());
+		history = new History<>(DeskRules.historyLimit(), saved.history());
 		lineage = List.copyOf(saved.lineage());
 	}
 

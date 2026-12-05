@@ -145,6 +145,48 @@ public final class NextGeneration {
 		return new Result.Made(new Generation(wrap(kind, genomes), parent, wild));
 	}
 
+	/**
+	 * 今の世代の案の数を、設定の数（{@link Settings#count()}）にそろえる（R38。設定を変えた後に机を開いた時、design.md 2.14）。
+	 *
+	 * @param current  今の世代
+	 * @param change   変化の大きさ（増やす時、親を変える強さ）
+	 * @param locked   止めたまとまり
+	 * @param selected 選んでいる枠（減らす時に残す）
+	 * @return そろえた世代と、新しい枠ごとの元の枠の番号（足した案は -1）。数が同じなら今の世代のまま
+	 */
+	public Resized resize(Generation current, Change change, Set<String> locked, List<Integer> selected, RandomGenerator random) {
+		int count = settings.count();
+		int size = current.size();
+		List<Integer> from = new ArrayList<>();
+		if (count <= size) {
+			// 選んだ枠を先に、残りは前から。並びは元の順のまま
+			java.util.TreeSet<Integer> keep = new java.util.TreeSet<>();
+			for (int s : selected) {
+				if (s >= 0 && s < size && keep.size() < count) keep.add(s);
+			}
+			for (int i = 0; i < size && keep.size() < count; i++) keep.add(i);
+			from.addAll(keep);
+			List<Candidate> cs = from.stream().map(current::get).toList();
+			return new Resized(new Generation(cs, current.parent(), from.indexOf(current.wildSlot())), List.copyOf(from));
+		}
+		// 今の案は全部残し、後ろに足す：親がいれば親を変えた案、いなければ野生の案
+		Candidate parent = current.parent();
+		KindSpec kind = parent != null ? parent.kind() : current.get(0).kind();
+		List<Genome> kept = current.candidates().stream().map(Candidate::genome).toList();
+		IntFunction<Genome> maker = parent != null
+				? i -> MUTATION.mutate(kind, parent.genome(), change.strength(), locked, random)
+				: i -> wild(kind, kept.get(i % kept.size()), locked, random);
+		List<Genome> genomes = fill(kind, kept, maker, -1, null, Set.of(), random);
+		for (int i = 0; i < genomes.size(); i++) from.add(i < size ? i : -1);
+		List<Candidate> cs = new ArrayList<>(current.candidates());
+		for (int i = size; i < genomes.size(); i++) cs.add(new Candidate(kind, genomes.get(i)));
+		return new Resized(new Generation(cs, parent, current.wildSlot()), List.copyOf(from));
+	}
+
+	/** {@link #resize} の結果。{@code from} は新しい枠ごとの元の枠の番号（足した案は -1）。 */
+	public record Resized(Generation generation, List<Integer> from) {
+	}
+
 	/** 野生の案：全部の遺伝子を範囲の中から新しく選ぶ。止めたまとまりは {@code base} のまま。 */
 	public static Genome wild(KindSpec kind, Genome base, Set<String> locked, RandomGenerator random) {
 		Genome g = kind.random(random);

@@ -140,7 +140,7 @@
 	"message.ak_blueprints.marker.blocked": "印を置く所がふさがっています（正面の左の角のすぐ外）",
 	"message.ak_blueprints.marker.unknown_kind": "この設計図の種類が見つかりません",
 	"message.ak_blueprints.marker.complete": "%sが完成しました！",
-	"tooltip.ak_blueprints.blueprint.use": "地面に使うと建築の印を置きます。空中で使うと向きを変えます",
+	"tooltip.ak_blueprints.blueprint.use": "地面に使うと建築の印を置きます。空中で使うか、しゃがんでホイールを回すと向きを変えます",
 	"screen.ak_blueprints.marker.counting": "数えています…",
 	"screen.ak_blueprints.marker.progress": "完成 %s%%（%s / %s）",
 	"screen.ak_blueprints.marker.layer.all": "表示：全部",

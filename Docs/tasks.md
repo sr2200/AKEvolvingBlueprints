@@ -92,17 +92,20 @@
 2026-12-05 に決めた。design.md 2.8 の手順1に書いてあって作っていなかった所を、最初の公開（0.1.0）の前に作る【案】（Q24）。
 
 - [x] 26.3 の `MouseHandler` のホイールの処理（メソッドの名前と引数）を確かめる（2026-12-05：`onScroll(long window, double xOffset, double yOffset)`。量をためる `ScrollWheelHandler` を中に持つ）
-- [ ] `BuildGhosts` の向きを変える処理を、回す向き（+1・−1）を受け取る形にする（空中で使う時と共通）
-- [ ] クライアントの Mixin（`client/mixin/MouseHandlerMixin`）を足し、`ak_blueprints.client.mixins.json` に書く
-- [ ] 設計図のツールチップ・言語ファイル 2つ・README・`src/dist/README.txt`・投稿ページの下書きに「しゃがんでホイール」を書く
-- [ ] テスト T33。`runClientGameTest`・`runClientGameTestMinimal` を手元で動かす
-- [ ] `CHANGES.md`・`CHANGES-short.md` の「未リリース」に書く
+- [x] `BuildGhosts` の向きを変える処理を、回す向き（+1・−1）を受け取る形にする（空中で使う時と共通）
+- [x] クライアントの Mixin（`client/mixin/MouseHandlerMixin`）を足し、`ak_blueprints.client.mixins.json` に書く
+- [x] 設計図のツールチップ・言語ファイル 2つに「しゃがんでホイール」を書く
+- [ ] README・`src/dist/README.txt`・投稿ページの下書きの「遊び方」に「しゃがんでホイール」を書く（どれも「遊び方」がまだ TODO。遊び方を書く時にいっしょに書く）
+- [x] テスト T33。`runClientGameTest`・`runClientGameTestMinimal` を手元で動かす
+- 結果：`MouseHandler.onScroll` の入口で止めずに、`getNextScrollWheelSelection` の呼び出しだけを `@WrapOperation` で包んだ。量をためる所・画面・観戦はバニラのまま。2つのテストは 2026-12-05 に通った
+- [x] `CHANGES.md`・`CHANGES-short.md` の「未リリース」に書く
 
 ## 段階9b：遊んで直す（R38〜R42、design.md 2.14）
 
 2026-12-05 に遊んで気になった所から決めた。最初の公開（0.1.0）の前に作る。
 
 - [x] 机の画面で「ドラッグで回す」「ダブルクリックで大きくする」が効かない不具合を直す（左ボタンの番号。26.x では 1）
+- [x] 設定の案の数を変えても、保存してある机が前の数のままだった。机を開いた時に、今の世代の数をそろえる（design.md 2.14。2026-12-05）
 - [x] R38：設定 `candidate_count`（4・6・9、既定 6）。机は世代を作る時に読む。画面は 6・9 を3列に並べる。`INPUT_SLOT` を 99 にする
 - [x] R39：見た目の違い（`Appearance`・`LayoutAppearance`）を似すぎの判定に入れる。設定 `min_visible_difference`。「少し」「ふつう」の変える数を増やす
 - [x] R41・R42：材料の遺伝子 `base_mat`・`trim_mat`・`wall_mix_mat`、遺伝子 `wall_mix`、役割 `WALL_MIX`、`WallMix`。材料の組に無い時は元の候補

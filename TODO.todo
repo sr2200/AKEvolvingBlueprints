@@ -15,7 +15,7 @@ AK Evolving Blueprints:
     ☐ 机を何人かで使う時（今は1人ずつ）（Q14） @spec
     ☐ お気に入りの数（今は 30）（Q15） @spec
     ✔ 組み立てと直す決まりを、案19（育つ迷宮）でも使い回せる形にするか（Q17）：する。core/shared/ に分け、ソースを写す（design.md 1.4） @spec @done(26-12-04 19:30)
-    ☐ 0.1.0 の後に足す機能を、Docs/ideas.md の案（I1〜I30。Trade Expansion との連携（I21）もここ）から選ぶ。決めた案は requirements.md の R34〜 に書く @spec
+    ☐ 0.1.0 の後に足す機能を、Docs/ideas.md の案（I1〜I31。Trade Expansion との連携（I21）もここ）から選ぶ。決めた案は requirements.md の R34〜 に書く @spec
     ✔ I23・I25・I3・I11 を作ると決め、R34〜R37 にする（requirements.md 3.6、design.md 2.3・2.8・2.12・2.13・7.3、tasks.md 段階9・10） @spec @done(26-12-05 12:30)
     ☐ R35〜R37 を 0.2.0 にするか 0.1.0 に入れるか（Q24。案：R34 だけ 0.1.0） @spec
     ☐ ホイールの向き（上で時計回りか）（Q21） @spec

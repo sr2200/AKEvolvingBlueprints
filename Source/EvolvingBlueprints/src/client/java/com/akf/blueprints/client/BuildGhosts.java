@@ -297,10 +297,24 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 	/** 空中で使った：向きを 90度変える。 */
 	@Override
 	public InteractionResult use(Player player, InteractionHand hand) {
-		turns = Math.floorMod(turns + 1, 4);
+		rotate(player, 1);
+		return InteractionResult.SUCCESS;
+	}
+
+	/** 向きを 90度ずつ変え、知らせる。{@code step} が正なら時計回り、負なら反時計回り（R34）。 */
+	public void rotate(Player player, int step) {
+		if (step == 0) return;
+		turns = Math.floorMod(turns + Integer.signum(step), 4);
 		player.sendOverlayMessage(Component.translatable("message.ak_blueprints.ghost.rotated",
 				Component.translatable("direction.ak_blueprints." + front(player).getSerializedName())));
-		return InteractionResult.SUCCESS;
+	}
+
+	/**
+	 * しゃがんでホイールで向きを変える時か（R34、design.md 2.8）：どちらかの手に設計図を持ち、しゃがんでいて、観戦ではない。
+	 * 画面を開いていない時だけ呼ばれる（{@code MouseHandlerMixin}）。
+	 */
+	public static boolean scrollRotates(@Nullable Player player) {
+		return player != null && !player.isSpectator() && player.isShiftKeyDown() && heldBlueprint(player) != null;
 	}
 
 	/** サーバーから出た時。 */
@@ -314,6 +328,11 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 	/** テスト用：持っている設計図の形が出ているか。 */
 	public boolean showingHeld() {
 		return held != null;
+	}
+
+	/** テスト用：向き（見ている人の方から、時計回りに何回まわすか。0〜3）。 */
+	public int turns() {
+		return turns;
 	}
 
 	/** テスト用：持っている設計図の、ぶつかる所の数。 */

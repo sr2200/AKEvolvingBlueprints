@@ -7,13 +7,15 @@ import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.gene.KindSpec;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 井戸の組み立て（R49、design.md 2.16）。地面の段に底、縁の中に水1段。屋根があれば、縁の左右の真ん中に柱を立て、梁と屋根を載せる。
  * 部屋は無い（屋根の下は外として扱う）。
  */
-public final class WellLayout implements LayoutBuilder {
+public final class WellLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "well";
 	public static final Site MIN_SITE = new Site(3, 3, 4);
 	static final int MAX_PITCH = 6;
@@ -41,6 +43,19 @@ public final class WellLayout implements LayoutBuilder {
 	@Override
 	public KindSpec defaultSpec() {
 		return SPEC;
+	}
+
+	/** 小屋に付ける時の読み方（R51、design.md 2.16「付ける物ごとの読み方」）。 */
+	private static final List<Reading> READINGS = Arrays.asList(new Reading("size", 3, 5, 7), new Reading("rim_height", 1, 2, 3), new Reading("plan", 0, 1, 1), new Reading("roof_shape", 0, 1, 2));
+
+	@Override
+	public Set<Attachment.Mode> attachModes() {
+		return Set.of(Attachment.Mode.YARD);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
 	}
 
 	@Override

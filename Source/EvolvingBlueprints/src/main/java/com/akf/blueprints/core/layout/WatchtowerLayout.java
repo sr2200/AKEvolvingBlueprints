@@ -10,13 +10,15 @@ import com.akf.blueprints.core.shared.grid.Dir;
 import com.akf.blueprints.core.shared.grid.Pos;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 物見やぐらの組み立て（R49、design.md 2.16）。4本の脚の上に台。台へは、奥の真ん中のはしごで上る。台のまわりに柵か壁、上に屋根。
  * 部屋は台の上の段。
  */
-public final class WatchtowerLayout implements LayoutBuilder {
+public final class WatchtowerLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "watchtower";
 	public static final Site MIN_SITE = new Site(5, 5, 8);
 	static final int MAX_PITCH = 6;
@@ -47,6 +49,19 @@ public final class WatchtowerLayout implements LayoutBuilder {
 	@Override
 	public KindSpec defaultSpec() {
 		return SPEC;
+	}
+
+	/** 小屋に付ける時の読み方（R51、design.md 2.16「付ける物ごとの読み方」）。 */
+	private static final List<Reading> READINGS = Arrays.asList(new Reading("deck", 3, 5, 7), new Reading("deck_height", 4, 6, 8), new Reading("walls", 0, 1, 2), new Reading("roof_shape", 0, 1, 2));
+
+	@Override
+	public Set<Attachment.Mode> attachModes() {
+		return Set.of(Attachment.Mode.YARD);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
 	}
 
 	@Override

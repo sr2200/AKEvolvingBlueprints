@@ -32,6 +32,12 @@ class LayoutChecksTest {
 		return new Site(r.nextInt(Site.DEFAULT_MIN.width(), 16), r.nextInt(Site.DEFAULT_MIN.depth(), 16), r.nextInt(Site.DEFAULT_MIN.height(), 31));
 	}
 
+	/** {@link #randomSite} を、種類の最小の敷地（min_site）より小さくしない（ゲームの中でも、机とコマンドが min_site に収める）。 */
+	static Site randomSite(LayoutBuilder b, SplittableRandom r) {
+		Site s = randomSite(r), min = b.minSite();
+		return new Site(Math.max(min.width(), s.width()), Math.max(min.depth(), s.depth()), Math.max(min.height(), s.height()));
+	}
+
 	static void checkMany(LayoutBuilder builder, long seed) {
 		SplittableRandom r = new SplittableRandom(seed);
 		for (int i = 0; i < COUNT; i++) {

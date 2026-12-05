@@ -119,6 +119,11 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("well"), 100);
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_well");
+			// 大きな建物（段階11c）：風車に変える
+			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:windmill", 0, 0, 0)));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("windmill"), 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_windmill");
 
 			// 閉じるボタンで閉じる
 			context.runOnClient(c -> press(c.gui.screen(), "×"));

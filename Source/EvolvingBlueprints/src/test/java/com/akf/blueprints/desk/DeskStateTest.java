@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 class DeskStateTest {
 	private static final Identifier COTTAGE = Identifier.fromNamespaceAndPath("ak_blueprints", "cottage");
 	private static final Identifier TOWER = Identifier.fromNamespaceAndPath("ak_blueprints", "tower");
+	private static final Identifier WELL = Identifier.fromNamespaceAndPath("ak_blueprints", "well");
 	private static final Identifier PLAINS = Identifier.fromNamespaceAndPath("ak_blueprints", "plains");
 	private static final Identifier DESERT = Identifier.fromNamespaceAndPath("ak_blueprints", "desert");
 
@@ -294,14 +295,51 @@ class DeskStateTest {
 		assertEquals(11, desk.site().width());
 		assertEquals(List.of(new BlueprintComponent.Parent("Lookout", "Sam"), new BlueprintComponent.Parent("Old", "Kim")), desk.lineage());
 
-		// 種類の違う案と枠の設計図は掛け合わせられない
-		desk.setKind(defs, COTTAGE, random);
+		// 種類の違う案と枠の設計図は掛け合わせられない（どちらも小屋でない組。T50）
+		desk.setKind(defs, WELL, random);
 		desk.select(0, false);
 		desk.select(DeskRules.INPUT_SLOT, true);
 		assertEquals(Optional.of(Notice.KIND_MISMATCH), desk.next(defs, input, random));
 		// 枠が空になったら、その選びは外れる
 		desk.inputRemoved();
 		assertEquals(List.of(0), desk.current().selected());
+	}
+
+	@Test
+	void cottageAndTowerMakeAHouseWithATower() {
+		// T50：小屋と付けられる種類（塔）を掛け合わせると、子は小屋で、付ける物が塔になる。どちらを先に選んでも同じ
+		Genome tower = palette(DESERT).specFor(kind(TOWER).spec()).defaults().with("girth", 7).with("plan", 2).with("roof_shape", 3);
+		BlueprintComponent input = new BlueprintComponent(BlueprintComponent.DATA_VERSION, TOWER, DESERT, tower, new BlueprintComponent.SiteSize(11, 11, 24),
+				"Lookout", Optional.empty(), 3, List.of(), false);
+		for (boolean inputFirst : List.of(true, false)) {
+			setUp();
+			Genome house = desk.current().candidates().get(0);
+			if (inputFirst) desk.select(DeskRules.INPUT_SLOT, true);
+			desk.select(0, false);
+			if (!inputFirst) desk.select(DeskRules.INPUT_SLOT, true);
+			assertEquals(Optional.empty(), desk.next(defs, input, random));
+			assertEquals(COTTAGE, desk.current().kind(), "子は小屋");
+			assertEquals(PLAINS, desk.current().palette(), "小屋の材料の組");
+			List<Genome> cs = desk.current().candidates();
+			Genome first = cs.get(0);
+			assertEquals(1, first.get("attach_kind", 0), "塔");
+			assertEquals(2, first.get("attach_size", 0), "太さ 7 → 大");
+			assertEquals(2, first.get("attach_style", 0), "八角");
+			assertEquals(1, first.get("attach_roof", 0), "ドーム");
+			assertEquals(house.get("width", -1), first.get("width", -2), "1つ目は小屋の親のまま");
+			for (int i = 0; i < cs.size() - 1; i++) {
+				if (desk.current().wildSlot() != i) assertEquals(1, cs.get(i).get("attach_kind", 0), "枠 " + i);
+			}
+		}
+
+		// 付ける物のまとまりを止めていれば、うつさない
+		setUp();
+		desk.toggleLock(defs, com.akf.blueprints.core.layout.HouseLayout.ATTACHMENT);
+		Genome house = desk.current().candidates().get(0);
+		desk.select(0, false);
+		desk.select(DeskRules.INPUT_SLOT, true);
+		assertEquals(Optional.empty(), desk.next(defs, input, random));
+		assertEquals(house.get("attach_kind", 0), desk.current().candidates().get(0).get("attach_kind", -1));
 	}
 
 	@Test

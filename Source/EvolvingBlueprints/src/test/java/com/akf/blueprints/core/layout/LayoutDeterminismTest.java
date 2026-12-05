@@ -15,7 +15,7 @@ class LayoutDeterminismTest {
 		for (LayoutBuilder b : Layouts.all()) {
 			for (int i = 0; i < 500; i++) {
 				Genome g = LayoutChecksTest.randomGenome(b.defaultSpec(), r);
-				Site site = LayoutChecksTest.randomSite(r);
+				Site site = LayoutChecksTest.randomSite(b, r);
 				Layout first = b.build(g, site), second = b.build(g, site);
 				assertEquals(first.grid(), second.grid(), b.id() + " " + g);
 				assertEquals(first.start(), second.start());
@@ -29,7 +29,7 @@ class LayoutDeterminismTest {
 		SplittableRandom r = new SplittableRandom(6);
 		for (LayoutBuilder b : Layouts.all()) {
 			for (int i = 0; i < 100; i++) {
-				Layout l = b.build(LayoutChecksTest.randomGenome(b.defaultSpec(), r), LayoutChecksTest.randomSite(r));
+				Layout l = b.build(LayoutChecksTest.randomGenome(b.defaultSpec(), r), LayoutChecksTest.randomSite(b, r));
 				Layout turned = l;
 				for (int t = 0; t < 4; t++) {
 					turned = turned.rotate(Rotation.CLOCKWISE_90);

@@ -1,6 +1,8 @@
 package com.akf.blueprints.data;
 
 import com.akf.blueprints.AkBlueprints;
+import com.akf.blueprints.core.layout.Attachment;
+import com.akf.blueprints.core.layout.HouseLayout;
 import com.akf.blueprints.core.layout.LayoutBuilder;
 import com.akf.blueprints.core.layout.Layouts;
 import com.akf.blueprints.core.layout.MaterialGenes;
@@ -187,14 +189,27 @@ public final class Definitions {
 		}
 	}
 
-	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite, Optional<SiteJson> minSite, int order, String category) {
+	/** 種類の {@code attachments} の1つ（段階11、R51）。 */
+	private record AttachmentJson(Identifier kind, String mode) {
+		static final Codec<AttachmentJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Identifier.CODEC.fieldOf("kind").forGetter(AttachmentJson::kind),
+				Codec.STRING.fieldOf("mode").forGetter(AttachmentJson::mode)
+		).apply(i, AttachmentJson::new));
+	}
+
+	/** 付ける物の種類の遺伝子（段階11、R51）。 */
+	private static final String ATTACH_KIND = "attach_kind";
+
+	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite, Optional<SiteJson> minSite, int order, String category,
+			List<AttachmentJson> attachments) {
 		static final Codec<KindJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("layout").forGetter(KindJson::layout),
 				SiteJson.CODEC.fieldOf("default_site").forGetter(KindJson::defaultSite),
 				SiteJson.CODEC.fieldOf("max_site").forGetter(KindJson::maxSite),
 				SiteJson.CODEC.optionalFieldOf("min_site").forGetter(KindJson::minSite),
 				Codec.INT.optionalFieldOf("order", KindDef.DEFAULT_ORDER).forGetter(KindJson::order),
-				Codec.STRING.optionalFieldOf("category", KindDef.Category.MAIN.key()).forGetter(KindJson::category)
+				Codec.STRING.optionalFieldOf("category", KindDef.Category.MAIN.key()).forGetter(KindJson::category),
+				AttachmentJson.CODEC.listOf().optionalFieldOf("attachments", List.of()).forGetter(KindJson::attachments)
 		).apply(i, KindJson::new));
 	}
 
@@ -317,6 +332,7 @@ public final class Definitions {
 		}));
 
 		Map<Identifier, KindDef> kinds = new LinkedHashMap<>();
+		Map<Identifier, List<AttachmentJson>> attachmentJson = new LinkedHashMap<>();
 		sorted(kindJson).forEach((id, json) -> parse("kind", id, KindJson.CODEC, json, warnings).ifPresent(k -> {
 			Optional<LayoutBuilder> builder = Layouts.byId(k.layout());
 			if (builder.isEmpty()) {
@@ -338,12 +354,50 @@ public final class Definitions {
 				}
 				Site def = k.defaultSite().toSite(min, max);
 				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category));
+				if (!k.attachments().isEmpty() || spec.gene(ATTACH_KIND).isPresent()) attachmentJson.put(id, k.attachments());
 			} catch (IllegalArgumentException | IllegalStateException e) {
 				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
 			}
 		}));
+		// 2回目：付ける物（段階11、R51）。付ける種類が読めた後に決める
+		attachmentJson.forEach((id, list) -> {
+			KindDef k = kinds.get(id);
+			try {
+				kinds.put(id, withAttachments(k, list, kinds, warnings));
+			} catch (IllegalArgumentException e) {
+				kinds.remove(id);
+				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
+			}
+		});
 
 		return new Loaded(new Definitions(kinds, palettes, materials, decorations), List.copyOf(warnings));
+	}
+
+	/**
+	 * 種類の {@code attachments} を手順に入れる（design.md 7.1）。無い種類・付けられない種類は「なし」にする（ログに出す）。
+	 * 手順が付ける物を持てない・{@code attach_kind} の {@code max} が並びの数と違う時は、その種類を読まない（例外）。
+	 */
+	private static KindDef withAttachments(KindDef k, List<AttachmentJson> list, Map<Identifier, KindDef> kinds, List<String> warnings) {
+		if (!(k.builder() instanceof HouseLayout house)) throw new IllegalArgumentException("layout " + k.builder().id() + " cannot have attachments");
+		int max = k.spec().gene(ATTACH_KIND).map(GeneSpec::max).orElse(-1);
+		if (max != list.size()) throw new IllegalArgumentException(ATTACH_KIND + " max " + max + " differs from attachments " + list.size());
+		List<Attachment> out = new ArrayList<>();
+		for (AttachmentJson a : list) {
+			KindDef target = kinds.get(a.kind());
+			Optional<Attachment.Mode> mode = Attachment.Mode.byKey(a.mode());
+			Attachment made = null;
+			if (target == null) warnings.add("kind " + k.id() + ": unknown attachment kind " + a.kind() + ", treated as none");
+			else if (mode.isEmpty()) warnings.add("kind " + k.id() + ": unknown attachment mode " + a.mode() + ", treated as none");
+			else {
+				try {
+					made = new Attachment(a.kind().toString(), mode.get(), target.builder());
+				} catch (IllegalArgumentException e) {
+					warnings.add("kind " + k.id() + ": " + e.getMessage() + ", treated as none");
+				}
+			}
+			out.add(made);
+		}
+		return new KindDef(k.id(), house.withAttachments(out), k.spec(), k.defaultSite(), k.maxSite(), k.siteFits(), k.minSite(), k.order(), k.category());
 	}
 
 	/** 種類の {@code genes}。JSON に書いた順に並べる（まとまりの順もこの順）。{@code fit_site} は {@code fits} に入れる。 */

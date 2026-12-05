@@ -10,13 +10,15 @@ import com.akf.blueprints.core.shared.grid.Dir;
 import com.akf.blueprints.core.shared.grid.Pos;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 屋台の組み立て（R49、design.md 2.16）。4本の柱と屋根、正面（南）に売り台。売る人は裏（北）から入る。
  * 部屋は売り台の後ろの段。
  */
-public final class StallLayout implements LayoutBuilder {
+public final class StallLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "stall";
 	public static final Site MIN_SITE = new Site(3, 3, 4);
 	/** 屋根の形の番号：日よけ（布の段々）。 */
@@ -42,6 +44,19 @@ public final class StallLayout implements LayoutBuilder {
 	@Override
 	public KindSpec defaultSpec() {
 		return SPEC;
+	}
+
+	/** 小屋に付ける時の読み方（R51、design.md 2.16「付ける物ごとの読み方」）。 */
+	private static final List<Reading> READINGS = Arrays.asList(new Reading("width", 3, 4, 5), new Reading("post_height", 2, 2, 3), new Reading("counter", 0, 0, 1), new Reading("roof_shape", 0, 1, 2));
+
+	@Override
+	public Set<Attachment.Mode> attachModes() {
+		return Set.of(Attachment.Mode.YARD);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
 	}
 
 	@Override

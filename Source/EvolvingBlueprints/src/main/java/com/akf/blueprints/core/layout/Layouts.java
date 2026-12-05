@@ -5,7 +5,6 @@ import java.util.Optional;
 
 /** 組み立ての手順の一覧。 */
 public final class Layouts {
-	public static final HouseLayout COTTAGE = new HouseLayout();
 	public static final TowerLayout TOWER = new TowerLayout();
 	public static final WellLayout WELL = new WellLayout();
 	public static final FountainLayout FOUNTAIN = new FountainLayout();
@@ -13,9 +12,29 @@ public final class Layouts {
 	public static final GazeboLayout GAZEBO = new GazeboLayout();
 	public static final StallLayout STALL = new StallLayout();
 	public static final WatchtowerLayout WATCHTOWER = new WatchtowerLayout();
-	private static final List<LayoutBuilder> ALL = List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER);
+	/**
+	 * 小屋。付ける物は同梱の種類のデータ（{@code kind/cottage.json} の {@code attachments}）と同じ並び（R51、design.md 2.16）。
+	 * 読み込んだデータの並びは、種類ごとに {@link HouseLayout#withAttachments} で入れかえる。
+	 */
+	public static final HouseLayout COTTAGE = new HouseLayout(List.of(
+			attachment(TOWER, Attachment.Mode.JOIN), attachment(WELL, Attachment.Mode.YARD), attachment(STREETLAMP, Attachment.Mode.YARD),
+			attachment(GAZEBO, Attachment.Mode.YARD), attachment(WATCHTOWER, Attachment.Mode.YARD), attachment(STALL, Attachment.Mode.YARD),
+			attachment(FOUNTAIN, Attachment.Mode.YARD)));
+	public static final LighthouseLayout LIGHTHOUSE = new LighthouseLayout();
+	public static final GateLayout GATE = new GateLayout();
+	public static final WindmillLayout WINDMILL = new WindmillLayout();
+	public static final BarnLayout BARN = new BarnLayout();
+	public static final WatermillLayout WATERMILL = new WatermillLayout();
+	public static final BridgeLayout BRIDGE = new BridgeLayout();
+	private static final List<LayoutBuilder> ALL = List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER,
+			LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE);
 
 	private Layouts() {
+	}
+
+	/** 同梱の種類（{@code ak_blueprints:<手順の名前>}）を付ける物にする。 */
+	private static Attachment attachment(LayoutBuilder b, Attachment.Mode mode) {
+		return new Attachment("ak_blueprints:" + b.id(), mode, b);
 	}
 
 	public static List<LayoutBuilder> all() {

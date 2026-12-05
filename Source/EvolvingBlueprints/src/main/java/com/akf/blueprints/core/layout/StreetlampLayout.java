@@ -9,12 +9,14 @@ import com.akf.blueprints.core.shared.grid.Cell;
 import com.akf.blueprints.core.shared.grid.Dir;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 街灯の組み立て（R49、design.md 2.16）。敷地の真ん中に柱を1本立て、上か腕の先に明かりを付ける。部屋は無い。
  */
-public final class StreetlampLayout implements LayoutBuilder {
+public final class StreetlampLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "streetlamp";
 	public static final Site MIN_SITE = new Site(1, 1, 3);
 
@@ -34,6 +36,19 @@ public final class StreetlampLayout implements LayoutBuilder {
 	@Override
 	public KindSpec defaultSpec() {
 		return SPEC;
+	}
+
+	/** 小屋に付ける時の読み方（R51、design.md 2.16「付ける物ごとの読み方」）。 */
+	private static final List<Reading> READINGS = Arrays.asList(new Reading("arms", 0, 1, 2), new Reading("post_height", 3, 4, 5), new Reading("post", 0, 1, 0), new Reading("cap", 0, 1, 1));
+
+	@Override
+	public Set<Attachment.Mode> attachModes() {
+		return Set.of(Attachment.Mode.YARD);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
 	}
 
 	@Override

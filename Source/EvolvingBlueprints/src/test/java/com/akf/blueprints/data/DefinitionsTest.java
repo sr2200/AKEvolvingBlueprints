@@ -207,12 +207,41 @@ class DefinitionsTest {
 	}
 
 	@Test
+	void kindsReadAttachments() {
+		// T46：attachments を読む。無い種類・付けられない付け方は「なし」（ログ）。attach_kind の max が並びの数と違う・手順が持てない時は読まない
+		String site = "\"default_site\": {\"width\": 9, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";
+		String tower = "{\"layout\": \"tower\", \"genes\": {\"girth\": {\"group\": \"shape\", \"min\": 3, \"max\": 9}}, " + site + "}";
+		String house = "{\"layout\": \"cottage\", \"attachments\": [%s], \"genes\": {\"attach_kind\": {\"group\": \"attachment\", \"min\": 0, \"max\": %d}}, " + site + "}";
+		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
+		k.putAll(TestDefinitions.one("t", tower));
+		k.putAll(TestDefinitions.one("ok", house.formatted(
+				"{\"kind\": \"test:t\", \"mode\": \"join\"}, {\"kind\": \"test:none\", \"mode\": \"yard\"}, {\"kind\": \"test:t\", \"mode\": \"yard\"}", 3)));
+		k.putAll(TestDefinitions.one("bad_max", house.formatted("{\"kind\": \"test:t\", \"mode\": \"join\"}", 2)));
+		k.putAll(TestDefinitions.one("not_house", "{\"layout\": \"tower\", \"attachments\": [{\"kind\": \"test:t\", \"mode\": \"join\"}], "
+				+ "\"genes\": {\"girth\": {\"group\": \"shape\", \"min\": 3, \"max\": 9}}, " + site + "}"));
+		Definitions.Loaded r = build(k, Map.of(), Map.of(), Map.of());
+		var ok = (com.akf.blueprints.core.layout.HouseLayout) r.definitions().kind(id("ok")).orElseThrow().builder();
+		assertEquals(3, ok.attachments().size());
+		assertEquals("test:t", ok.attachments().get(0).kind());
+		assertEquals(com.akf.blueprints.core.layout.Attachment.Mode.JOIN, ok.attachments().get(0).mode());
+		assertNull(ok.attachments().get(1), "無い種類は「なし」");
+		assertNull(ok.attachments().get(2), "塔は庭に置けない");
+		assertTrue(r.definitions().kind(id("bad_max")).isEmpty());
+		assertTrue(r.definitions().kind(id("not_house")).isEmpty());
+		assertEquals(4, r.warnings().size(), r.warnings().toString());
+		// 同梱の小屋は 7つとも付けられる
+		var bundled = (com.akf.blueprints.core.layout.HouseLayout) TestDefinitions.bundled().definitions()
+				.kind(Identifier.fromNamespaceAndPath("ak_blueprints", "cottage")).orElseThrow().builder();
+		assertEquals(com.akf.blueprints.core.layout.Layouts.COTTAGE.attachments(), bundled.attachments());
+	}
+
+	@Test
 	void kindsReadActiveIf() {
 		// T46：active_if を読む。知らない遺伝子を指したら、その種類を読まない
 		String site = "\"default_site\": {\"width\": 9, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";
 		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
 		k.putAll(TestDefinitions.one("ok", "{\"layout\": \"cottage\", \"genes\": {"
-				+ "\"attach_kind\": {\"group\": \"attachment\", \"min\": 0, \"max\": 2},"
+				+ "\"attach_kind\": {\"group\": \"attachment\", \"min\": 0, \"max\": 0},"
 				+ "\"attach_size\": {\"group\": \"attachment\", \"min\": 0, \"max\": 2, \"active_if\": {\"gene\": \"attach_kind\", \"min\": 1}}}, "
 				+ site + "}"));
 		k.putAll(TestDefinitions.one("unknown_ref", "{\"layout\": \"cottage\", \"genes\": {"

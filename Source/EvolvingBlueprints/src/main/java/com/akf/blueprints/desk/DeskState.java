@@ -3,6 +3,7 @@ package com.akf.blueprints.desk;
 import com.akf.blueprints.core.evolve.Candidate;
 import com.akf.blueprints.core.evolve.Change;
 import com.akf.blueprints.core.evolve.Generation;
+import com.akf.blueprints.core.evolve.Graft;
 import com.akf.blueprints.core.evolve.History;
 import com.akf.blueprints.core.evolve.NextGeneration;
 import com.akf.blueprints.core.evolve.Origin;
@@ -135,7 +136,7 @@ public final class DeskState {
 	 */
 	private static NextGeneration next(Resolved r, Site site) {
 		return new NextGeneration(DeskRules.settings(), new LayoutAppearance(r.kind().builder(), site, r.palette().lookup()),
-				(kind, genome, locked) -> DistinctRoles.apply(kind, genome, r.palette().lookup(), locked));
+				(kind, genome, locked) -> DistinctRoles.apply(kind, genome, r.palette().lookup(), locked), Graft.of(r.kind().builder()));
 	}
 
 	private @Nullable Snapshot current;
@@ -255,6 +256,14 @@ public final class DeskState {
 		// 1つ目の親が枠の設計図なら、種類・材料の組をその設計図のものにする
 		Resolved target = r;
 		boolean inputFirst = sel.getFirst() == DeskRules.INPUT_SLOT;
+		if (sel.size() == 2 && sel.contains(DeskRules.INPUT_SLOT)) {
+			// 小屋と付けられる種類（R51、design.md 2.16）：子は小屋なので、小屋の方の種類・材料の組・敷地にする
+			Optional<KindDef> k = defs.kind(input.kind());
+			if (k.isPresent() && !k.get().id().equals(r.kind().id())) {
+				if (Graft.of(r.kind().builder()).canGraft(r.kind().spec(), k.get().spec())) inputFirst = false;
+				else if (Graft.of(k.get().builder()).canGraft(k.get().spec(), r.kind().spec())) inputFirst = true;
+			}
+		}
 		if (inputFirst) {
 			Optional<KindDef> k = defs.kind(input.kind());
 			Optional<PaletteDef> p = defs.paletteOrFallback(input.palette());

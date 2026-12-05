@@ -34,6 +34,20 @@ public final class TowerPlan extends BuildingPlan {
 	public boolean lights;
 	public boolean banner;
 
+	// ---- 段階11 で足した項目（灯台・風車・門。design.md 2.16）。塔の種類では既定のまま（格子は変わらない） ----
+	/** いちばん少ない階の数（灯台・風車は 2）。 */
+	public int minFloors = 1;
+	/** てっぺんの太さの下（細くなる段を、これより細くしない。灯台は灯を置くため 5）。 */
+	public int minTopGirth = MIN_GIRTH;
+	/** まわりの余りの下（風車は羽の面のため 2）。 */
+	public int extraMargin;
+	/** 灯室の高さ（いちばん上の階の上の段を窓にする。0 ならなし）。灯室があれば真ん中に灯。 */
+	public int lampRoom;
+	/** 回廊（いちばん上の階の床のまわり。灯台の回廊・風車の見張り台）。 */
+	public boolean gallery;
+	/** しま（0 なし・1 細い・2 太い）。壁を差し色の材料にする。 */
+	public int stripes;
+
 	private TowerPlan(Genome g, Site site, MaterialLookup lookup) {
 		super(g, site, lookup);
 	}
@@ -77,12 +91,12 @@ public final class TowerPlan extends BuildingPlan {
 
 	/** いちばん低い塔の高さ（1階分の部屋と屋上）。 */
 	public int minHeight() {
-		return foundation + STORY + 1;
+		return foundation + Math.max(1, minFloors) * STORY + 1;
 	}
 
 	/** 細くなる段の数（太さと階の数で収めた値）。 */
 	public int effectiveTaper() {
-		return Math.max(0, Math.min(Math.min(taper, 2), Math.min((girth - MIN_GIRTH) / 2, floorCount() - 1)));
+		return Math.max(0, Math.min(Math.min(taper, 2), Math.min((girth - minTopGirth) / 2, floorCount() - 1)));
 	}
 
 	/** 階 k の段（0 がいちばん下。上ほど細い）。 */
@@ -104,7 +118,7 @@ public final class TowerPlan extends BuildingPlan {
 
 	/** 塔のまわりに要る余り（軒・見張り台・踏み段。扉の前1マスはいつも要る）。 */
 	public int margin() {
-		return Math.max(Math.max(eave(), balcony > 0 ? 1 : 0), Math.max(foundation, 1));
+		return Math.max(Math.max(Math.max(eave(), balcony > 0 || gallery ? 1 : 0), Math.max(foundation, 1)), extraMargin);
 	}
 
 	public int boxSide() {

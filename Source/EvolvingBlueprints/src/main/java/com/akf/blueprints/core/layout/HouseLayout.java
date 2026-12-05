@@ -2,9 +2,12 @@ package com.akf.blueprints.core.layout;
 
 import static com.akf.blueprints.core.layout.BuildingRole.*;
 
+import com.akf.blueprints.core.evolve.Candidate;
+import com.akf.blueprints.core.evolve.Graft;
 import com.akf.blueprints.core.layout.HousePlan.Wall;
 import com.akf.blueprints.core.layout.HousePlan.Window;
 import com.akf.blueprints.core.layout.HousePlan.Wing;
+import com.akf.blueprints.core.layout.fix.AttachClear;
 import com.akf.blueprints.core.layout.fix.AttachWings;
 import com.akf.blueprints.core.layout.fix.ChimneyClear;
 import com.akf.blueprints.core.layout.fix.DistinctMaterials;
@@ -25,21 +28,29 @@ import com.akf.blueprints.core.shared.grid.Dir;
 import com.akf.blueprints.core.shared.grid.Pos;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
  * 小屋の組み立て（design.md 2.3）。遺伝子 → {@link HousePlan} → 直す決まり → 役割の格子。
- * 土台 → 床と壁（2階の張り出しを含む）→ 張り出し → 階段 → 窓と扉 → 飾り → 腕木 → ポーチ → 屋根 → 屋根の窓 → 屋根の縁取り → 煙突 → 腰壁 の順に置く。
+ * 土台 → 床と壁（2階の張り出しを含む）→ 張り出し → 階段 → 窓と扉 → 飾り → 腕木 → ポーチ → 屋根 → 屋根の窓 → 屋根の縁取り → 煙突
+ * → くっつけた塔 → 腰壁 → 細かい形 → 庭に置く物 の順に置く。
+ *
+ * <p>付ける物（R51、design.md 2.16）：遺伝子 {@code attach_kind} の 1, 2, … 番が {@link #attachments()} の物。
+ * 付けられる種類と掛け合わせられる（{@link Graft}）。
  */
-public final class HouseLayout implements LayoutBuilder {
+public final class HouseLayout implements LayoutBuilder, Graft {
 	public static final String ID = "cottage";
+	/** 付ける物のまとまり。 */
+	public static final String ATTACHMENT = "attachment";
 
 	/** 形が決まるまでの直す決まり。 */
 	public static final Fixer<HousePlan> SHAPE_RULES = new Fixer<>(List.of(
 			new FitSite(), new FitHeight(), new AttachWings(), new WingRoofBelowBody()));
 	/** 窓・扉・飾りを並べた後の直す決まり。 */
 	public static final Fixer<HousePlan> DETAIL_RULES = new Fixer<>(List.of(
-			new DoorFront(), new FloorAccess(), new ChimneyClear(), new WindowsAvoid(), new WindowSpacing(), new DistinctMaterials()));
+			new DoorFront(), new FloorAccess(), new ChimneyClear(), new AttachClear(), new WindowsAvoid(), new WindowSpacing(), new DistinctMaterials()));
+	private static final GeneSpec.ActiveIf ATTACHED = new GeneSpec.ActiveIf("attach_kind", 1);
 
 	private static final KindSpec SPEC = new KindSpec(ID, List.of(
 			new GeneSpec("width", "shape", 5, 29, 7, false, List.of(1, 1, 2, 3)),
@@ -82,7 +93,25 @@ public final class HouseLayout implements LayoutBuilder {
 			GeneSpec.of("lower_wall", "decoration", 0, 2, 0),
 			GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
 			GeneSpec.of("weathering", "decoration", 0, 2, 0),
-			GeneSpec.of("detail", "decoration", 0, 2, 0)));
+			GeneSpec.of("detail", "decoration", 0, 2, 0),
+			new GeneSpec("attach_kind", ATTACHMENT, 0, 7, 0, true, List.of(8, 2, 1, 1, 1, 1, 1, 1)),
+			new GeneSpec("attach_place", ATTACHMENT, 0, 3, 0, true).withActiveIf(ATTACHED),
+			GeneSpec.of("attach_size", ATTACHMENT, 0, 2, 0).withActiveIf(ATTACHED),
+			GeneSpec.of("attach_height", ATTACHMENT, 0, 2, 0).withActiveIf(ATTACHED),
+			new GeneSpec("attach_style", ATTACHMENT, 0, 2, 0, true).withActiveIf(ATTACHED),
+			new GeneSpec("attach_roof", ATTACHMENT, 0, 2, 0, true).withActiveIf(ATTACHED)));
+
+	private final List<Attachment> attachments;
+
+	/** 付ける物の無い手順。 */
+	public HouseLayout() {
+		this(List.of());
+	}
+
+	/** @param attachments 付ける物（{@code attach_kind} の 1, 2, … 番。付けられない物は null） */
+	public HouseLayout(List<Attachment> attachments) {
+		this.attachments = Collections.unmodifiableList(new ArrayList<>(attachments));
+	}
 
 	@Override
 	public String id() {
@@ -94,9 +123,49 @@ public final class HouseLayout implements LayoutBuilder {
 		return SPEC;
 	}
 
+	/** 付ける物の一覧（{@code attach_kind} の 1, 2, … 番。付けられない物は null）。 */
+	public List<Attachment> attachments() {
+		return attachments;
+	}
+
+	/** 付ける物の一覧を変えた手順（種類のデータの {@code attachments}。7.1）。 */
+	public HouseLayout withAttachments(List<Attachment> list) {
+		return new HouseLayout(list);
+	}
+
+	/** 種類 {@code kindId} を付ける時の {@code attach_kind} の値（付けられなければ 0）。 */
+	public int attachIndex(String kindId) {
+		for (int i = 0; i < attachments.size(); i++) {
+			Attachment a = attachments.get(i);
+			if (a != null && a.kind().equals(kindId)) return i + 1;
+		}
+		return 0;
+	}
+
+	/** {@code host} が付ける物の遺伝子を持ち（小屋の種類）、{@code part} が付けられる種類か。 */
+	@Override
+	public boolean canGraft(KindSpec host, KindSpec part) {
+		return host.gene("attach_kind").isPresent() && attachIndex(part.id()) > 0;
+	}
+
+	/** 付ける物の場所は、子ごとに4つの角を順に使う。大きさ・高さ・形の型・屋根の型は、親の遺伝子からいちばん近い値。 */
+	@Override
+	public Genome graft(Genome host, Candidate part, int child) {
+		int k = attachIndex(part.kind().id());
+		if (k == 0) return host;
+		int[] v = attachments.get(k - 1).attachable().attachValues(part.genome());
+		return host.with("attach_kind", k).with("attach_place", Math.floorMod(child, 4)).with("attach_size", v[0]).with("attach_height", v[1])
+				.with("attach_style", v[2]).with("attach_roof", v[3]);
+	}
+
+	@Override
+	public String graftGroup() {
+		return ATTACHMENT;
+	}
+
 	/** 遺伝子から、直した後の {@link HousePlan} を作る。{@code fixes} に、何か変えた決まりの名前を足す。 */
 	public HousePlan plan(Genome genome, Site site, MaterialLookup materials, List<String> fixes) {
-		HousePlan p = HousePlan.fromGenome(genome, site, materials);
+		HousePlan p = HousePlan.fromGenome(genome, site, materials, attachments);
 		fixes.addAll(SHAPE_RULES.apply(p));
 		p.placeOpenings();
 		fixes.addAll(DETAIL_RULES.apply(p));
@@ -247,6 +316,9 @@ public final class HouseLayout implements LayoutBuilder {
 			for (int y = 0; y <= p.chimneyTopY(); y++) g.set(cx, y, cz, DECOR_CHIMNEY);
 		}
 
+		// くっつけた塔（R51）。本体の軒・屋根とぶつかる所は塔を先にする
+		List<Pos> towerRoom = p.tower() ? tower(g, p) : List.of();
+
 		// 腰壁：1階の壁（窓・柱を除く）の下の段、または全部を差し色にする
 		if (p.lowerWall > 0) {
 			int top = p.lowerWall == 1 ? f + 1 : f + h;
@@ -286,10 +358,85 @@ public final class HouseLayout implements LayoutBuilder {
 			}
 			rooms.add(room);
 		}
+		if (!towerRoom.isEmpty()) rooms.add(towerRoom);
 		List<Pos> inside = rooms.stream().flatMap(List::stream).toList();
 		WallMix.apply(g, p.wallMix, p.materials, f + 1);
 		Weathering.apply(g, p.weathering, p.materials);
+		if (p.yard()) yard(g, p);
 		return new Layout(g, new Pos(dx, f + 1, z1 + 1), rooms, inside, p.materials, fixes);
+	}
+
+	/**
+	 * くっつけた塔：本体の左右の壁の外に、前か後ろの角に寄せて置く。本体の壁を共にし、1階に出入口。
+	 * 1階から上の部屋まで、はしごの通る縦の穴。上の部屋は高さ 3、外の3面に細い窓。共にする壁は、本体の天井までは本体のまま。
+	 *
+	 * @return 上の部屋の床の上の位置
+	 */
+	private static List<Pos> tower(RoleGrid g, HousePlan p) {
+		int s = p.towerGirth(), c = SmallKit.cut(p.towerPlan(), s);
+		int[] b = p.towerBox();
+		int f = p.foundation, ry = p.towerRoomY(), top = p.towerTopY(), ceiling = p.ceilingY();
+		boolean left = p.attachLeft();
+		int shared = left ? b[2] : b[0];
+		for (int i = 0; i < s; i++) {
+			for (int j = 0; j < s; j++) {
+				if (!SmallKit.inside(s, c, i, j)) continue;
+				int x = b[0] + i, z = b[1] + j;
+				boolean e = SmallKit.edge(s, c, i, j), corner = c == 0 && (i == 0 || i == s - 1) && (j == 0 || j == s - 1);
+				BuildingRole wall = corner ? FRAME : WALL;
+				for (int y = 0; y <= top; y++) {
+					if (x == shared && y <= ceiling) continue;
+					BuildingRole r;
+					if (y < f) r = FOUNDATION;
+					else if (y == f || y == ry || y == top) r = e ? FRAME : FLOOR;
+					else r = e ? wall : AIR;
+					g.set(x, y, z, r);
+				}
+			}
+		}
+		int zc = (b[1] + b[3]) / 2, xm = (b[0] + b[2]) / 2;
+		// 出入口とはしご（外の壁にはり付ける）
+		g.set(shared, f + 1, zc, AIR);
+		g.set(shared, f + 2, zc, AIR);
+		int lx = left ? b[0] + 1 : b[2] - 1;
+		for (int y = f + 1; y <= ry; y++) g.set(lx, y, zc, Cell.of(LADDER, left ? Dir.EAST : Dir.WEST));
+		// 上の部屋の細い窓
+		int wy = ry + 2;
+		g.set(left ? b[0] : b[2], wy, zc, Cell.of(WINDOW, left ? Dir.WEST : Dir.EAST));
+		g.set(xm, wy, b[1], Cell.of(WINDOW, Dir.NORTH));
+		g.set(xm, wy, b[3], Cell.of(WINDOW, Dir.SOUTH));
+		// 屋根
+		RoofShape shape = p.towerRoof();
+		if (shape == RoofShape.FLAT) {
+			for (int i = 0; i < s; i++) {
+				for (int j = 0; j < s; j++) if (SmallKit.edge(s, c, i, j) && ((i + j) & 1) == 0) g.set(b[0] + i, top + 1, b[1] + j, ACCENT);
+			}
+		} else {
+			int[][] lv = p.towerRoofLevels();
+			for (int i = 0; i < s; i++) {
+				for (int j = 0; j < s; j++) {
+					if (!SmallKit.inside(s, c, i, j)) continue;
+					for (int y = top + 1; y <= top + lv[i][j]; y++) g.set(b[0] + i, y, b[1] + j, SmallKit.edge(s, c, i, j) ? WALL : AIR);
+				}
+			}
+			Roof.place(g, b[0], b[1], lv, top + 1, shape);
+			if (p.roofTrim) Roof.trim(g, b[0], b[1], lv, top + 1);
+		}
+		List<Pos> room = new ArrayList<>();
+		for (int i = 0; i < s; i++) {
+			for (int j = 0; j < s; j++) if (SmallKit.inside(s, c, i, j) && !SmallKit.edge(s, c, i, j)) room.add(new Pos(b[0] + i, ry + 1, b[1] + j));
+		}
+		return room;
+	}
+
+	/** 庭に置く物：付ける物だけの敷地で組み立てたものを、敷地の角に写す（{@code KEEP} のマスは写さない）。 */
+	private static void yard(RoleGrid g, HousePlan p) {
+		Layout l = p.yardLayout();
+		int[] b = p.yardBox(), o = p.yardOrigin();
+		l.grid().forEach((x, y, z, cell) -> {
+			if (cell.role() == KEEP || x < b[0] || x > b[2] || z < b[1] || z > b[3]) return;
+			g.set(o[0] + x - b[0], y, o[1] + z - b[1], cell);
+		});
 	}
 
 	/** 窓台：窓の下の外のマスに、壁の方を向いた逆さの階段。植木箱のある窓・ポーチの上には付けない。 */

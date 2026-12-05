@@ -10,13 +10,15 @@ import com.akf.blueprints.core.shared.grid.Dir;
 import com.akf.blueprints.core.shared.grid.Pos;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * あずまやの組み立て（R49、design.md 2.16）。床と柱と屋根だけの、壁の無い小屋。まわりに手すり、正面は入り口。
  * 部屋は床の上の段の全部（壁が無いので「中」は無い）。
  */
-public final class GazeboLayout implements LayoutBuilder {
+public final class GazeboLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "gazebo";
 	public static final Site MIN_SITE = new Site(5, 5, 5);
 	static final int MAX_PITCH = 6;
@@ -47,6 +49,19 @@ public final class GazeboLayout implements LayoutBuilder {
 	@Override
 	public KindSpec defaultSpec() {
 		return SPEC;
+	}
+
+	/** 小屋に付ける時の読み方（R51、design.md 2.16「付ける物ごとの読み方」）。 */
+	private static final List<Reading> READINGS = Arrays.asList(new Reading("size", 5, 7, 9), new Reading("post_height", 2, 3, 4), new Reading("plan", 0, 1, 2), new Reading("roof_shape", 0, 1, 3));
+
+	@Override
+	public Set<Attachment.Mode> attachModes() {
+		return Set.of(Attachment.Mode.YARD);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
 	}
 
 	@Override

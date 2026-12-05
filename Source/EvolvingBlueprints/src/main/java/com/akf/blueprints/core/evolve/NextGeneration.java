@@ -88,6 +88,7 @@ public final class NextGeneration {
 	private final Settings settings;
 	private final Appearance appearance;
 	private final Polish polish;
+	private final Graft graft;
 
 	public NextGeneration(Settings settings) {
 		this(settings, Appearance.NONE);
@@ -100,9 +101,15 @@ public final class NextGeneration {
 
 	/** @param polish 新しく作った案の仕上げ（R44）。残す案（選んだ案・今の案）には当てない */
 	public NextGeneration(Settings settings, Appearance appearance, Polish polish) {
+		this(settings, appearance, polish, Graft.NONE);
+	}
+
+	/** @param graft ちがう種類どうしの掛け合わせ（R51。小屋の種類の時、付けられる種類と掛け合わせる） */
+	public NextGeneration(Settings settings, Appearance appearance, Polish polish, Graft graft) {
 		this.settings = settings;
 		this.appearance = appearance;
 		this.polish = polish;
+		this.graft = graft;
 	}
 
 	public Settings settings() {
@@ -133,13 +140,38 @@ public final class NextGeneration {
 			return new Result.Made(new Generation(wrap(kind, genomes), a, wild, origins(genomes.size(), wild, i -> i == 0 ? Origin.KEPT : Origin.MUTATED)));
 		}
 		Candidate b = selected.get(1);
-		if (!Crossover.canCross(a.kind(), b.kind())) return new Result.Refused(Refusal.KIND_MISMATCH);
+		if (!Crossover.canCross(a.kind(), b.kind())) {
+			// 小屋と付けられる種類（R51）：子は小屋（どちらを先に選んでも）
+			if (graft.canGraft(a.kind(), b.kind())) return grafted(a, b, change, locked, random);
+			if (graft.canGraft(b.kind(), a.kind())) return grafted(b, a, change, locked, random);
+			return new Result.Refused(Refusal.KIND_MISMATCH);
+		}
 		// 掛け合わせた子を前の枠に、1つ目の案を変えた案を最後の枠に
 		int wild = wildSlot(0, random);
 		List<Genome> genomes = fill(kind, List.of(), i -> i < count - 1
 				? Crossover.cross(kind, a.genome(), b.genome(), locked, random)
 				: MUTATION.mutate(kind, a.genome(), change.strength(), locked, random), wild, i -> a.genome(), locked, random);
 		return new Result.Made(new Generation(wrap(kind, genomes), a, wild, origins(genomes.size(), wild, i -> i < count - 1 ? Origin.CROSSED : Origin.MUTATED)));
+	}
+
+	/**
+	 * 小屋と付けられる種類の掛け合わせ（R51、design.md 2.16）。1枠目は小屋の親に付ける物をうつした案、
+	 * 次からは小屋の親を「少し」で変えた案に付ける物をうつした案、最後の枠は小屋の親を変えた案。
+	 * 付ける物のまとまりを止めていれば、うつさない。
+	 */
+	private Result grafted(Candidate host, Candidate part, Change change, Set<String> locked, RandomGenerator random) {
+		KindSpec kind = host.kind();
+		if (Mutation.selectable(kind, locked).isEmpty()) return new Result.Refused(Refusal.ALL_LOCKED);
+		int count = settings.count();
+		boolean keep = locked.contains(graft.graftGroup());
+		IntFunction<Genome> maker = i -> {
+			if (i == count - 1) return MUTATION.mutate(kind, host.genome(), change.strength(), locked, random);
+			Genome base = i == 0 ? host.genome() : MUTATION.mutate(kind, host.genome(), Change.SMALL.strength(), locked, random);
+			return keep ? base : graft.graft(base, part, i);
+		};
+		int wild = wildSlot(0, random);
+		List<Genome> genomes = fill(kind, List.of(), maker, wild, i -> host.genome(), locked, random);
+		return new Result.Made(new Generation(wrap(kind, genomes), host, wild, origins(genomes.size(), wild, i -> i < count - 1 ? Origin.CROSSED : Origin.MUTATED)));
 	}
 
 	/**

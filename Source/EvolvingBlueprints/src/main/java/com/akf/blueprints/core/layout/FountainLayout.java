@@ -7,13 +7,15 @@ import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.gene.KindSpec;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 噴水の組み立て（R49、design.md 2.16）。水盤の真ん中に柱を立て、皿を1〜2段のせる。いちばん上の皿に水を張る。
  * 部屋は無い。
  */
-public final class FountainLayout implements LayoutBuilder {
+public final class FountainLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "fountain";
 	public static final Site MIN_SITE = new Site(3, 3, 3);
 
@@ -39,6 +41,19 @@ public final class FountainLayout implements LayoutBuilder {
 	@Override
 	public KindSpec defaultSpec() {
 		return SPEC;
+	}
+
+	/** 小屋に付ける時の読み方（R51、design.md 2.16「付ける物ごとの読み方」）。 */
+	private static final List<Reading> READINGS = Arrays.asList(new Reading("size", 3, 5, 7), new Reading("tiers", 0, 1, 2), new Reading("plan", 0, 1, 2), new Reading("spout", 0, 1, 1));
+
+	@Override
+	public Set<Attachment.Mode> attachModes() {
+		return Set.of(Attachment.Mode.YARD);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
 	}
 
 	@Override

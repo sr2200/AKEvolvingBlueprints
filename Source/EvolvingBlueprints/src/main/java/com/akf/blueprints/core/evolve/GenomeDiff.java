@@ -15,7 +15,7 @@ import java.util.function.Predicate;
  */
 public final class GenomeDiff {
 	/** 目立つ順のまとまり（ここに無いまとまりは後ろ）。 */
-	public static final List<String> GROUP_ORDER = List.of("shape", "roof", "materials", "openings", "decoration");
+	public static final List<String> GROUP_ORDER = List.of("shape", "roof", "attachment", "materials", "openings", "decoration");
 	/** 説明に出す数の上。 */
 	public static final int LIMIT = 3;
 

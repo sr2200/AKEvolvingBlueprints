@@ -2,6 +2,15 @@
 	"layout": "cottage",
 	"order": 0,
 	"category": "main",
+	"attachments": [
+		{"kind": "ak_blueprints:tower", "mode": "join"},
+		{"kind": "ak_blueprints:well", "mode": "yard"},
+		{"kind": "ak_blueprints:streetlamp", "mode": "yard"},
+		{"kind": "ak_blueprints:gazebo", "mode": "yard"},
+		{"kind": "ak_blueprints:watchtower", "mode": "yard"},
+		{"kind": "ak_blueprints:stall", "mode": "yard"},
+		{"kind": "ak_blueprints:fountain", "mode": "yard"}
+	],
 	"genes": {
 		"width": {
 			"group": "shape",
@@ -243,6 +252,52 @@
 			"min": 0,
 			"max": 2,
 			"default": 0
+		},
+		"attach_kind": {
+			"group": "attachment",
+			"min": 0,
+			"max": 7,
+			"default": 0,
+			"swap": true,
+			"weights": [8, 2, 1, 1, 1, 1, 1, 1]
+		},
+		"attach_place": {
+			"group": "attachment",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true,
+			"active_if": {"gene": "attach_kind", "min": 1}
+		},
+		"attach_size": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"active_if": {"gene": "attach_kind", "min": 1}
+		},
+		"attach_height": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"active_if": {"gene": "attach_kind", "min": 1}
+		},
+		"attach_style": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true,
+			"active_if": {"gene": "attach_kind", "min": 1}
+		},
+		"attach_roof": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true,
+			"active_if": {"gene": "attach_kind", "min": 1}
 		}
 	},
 	"default_site": {

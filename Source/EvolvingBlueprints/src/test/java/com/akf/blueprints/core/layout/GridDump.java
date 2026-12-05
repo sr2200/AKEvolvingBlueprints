@@ -18,6 +18,10 @@ final class GridDump {
 			case ROOF -> '^';
 			case ROOF_EDGE -> '-';
 			case ROOF_TOP -> 'T';
+			case ROOF_TRIM -> 'v';
+			case ROOF_TRIM_EDGE -> '~';
+			case ROOF_TRIM_TOP -> 't';
+			case BRACKET -> 'b';
 			case WINDOW -> 'o';
 			case DOOR_LOWER, DOOR_UPPER -> 'D';
 			case STAIR -> 's';

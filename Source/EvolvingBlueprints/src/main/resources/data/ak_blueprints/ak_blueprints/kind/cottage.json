@@ -61,6 +61,12 @@
 			"max": 2,
 			"default": 0
 		},
+		"jetty": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
 		"roof_shape": {
 			"group": "roof",
 			"min": 0,
@@ -91,6 +97,12 @@
 			"group": "roof",
 			"min": 0,
 			"max": 2,
+			"default": 0
+		},
+		"roof_trim": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
 			"default": 0
 		},
 		"door_pos": {
@@ -175,6 +187,12 @@
 			"group": "decoration",
 			"min": 0,
 			"max": 1,
+			"default": 0
+		},
+		"lower_wall": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
 			"default": 0
 		}
 	},

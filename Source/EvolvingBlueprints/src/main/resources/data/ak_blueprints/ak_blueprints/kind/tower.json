@@ -51,6 +51,12 @@
 			"max": 3,
 			"default": 1
 		},
+		"roof_trim": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
 		"door_pos": {
 			"group": "openings",
 			"min": 0,

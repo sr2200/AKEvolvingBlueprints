@@ -70,12 +70,16 @@ public final class HousePlan extends BuildingPlan {
 	public int floors;
 	public int floorHeight;
 	public final List<Wing> wings = new ArrayList<>();
+	/** 2階から上を正面へ張り出す遺伝子（0 なし・1 1マス）。1階だけの時は張り出さない（{@link #jettyOut()}）。 */
+	public int jetty;
 
 	public RoofShape roof;
 	public int pitch;
 	public int eaves;
 	public boolean ridgeAlongX;
 	public int dormers;
+	/** 屋根のふちを柱と梁の材料で縁取るか。 */
+	public boolean roofTrim;
 	/** 張り出しの屋根の段の上限（直す決まり「張り出しの屋根」が決める）。 */
 	public int wingRoofCap = Integer.MAX_VALUE;
 
@@ -101,6 +105,8 @@ public final class HousePlan extends BuildingPlan {
 	public boolean shutters;
 	public boolean lights;
 	public boolean banner;
+	/** 1階の壁を差し色の材料にする（0 なし・1 いちばん下の段（腰壁）・2 1階の壁ぜんぶ）。 */
+	public int lowerWall;
 	/** 1階から2階へは階段（false ならはしご）。2階より上は、いつもはしご。 */
 	public boolean stairs;
 
@@ -115,6 +121,7 @@ public final class HousePlan extends BuildingPlan {
 		p.floors = gene(g, "floors", 1, 1, 4);
 		p.floorHeight = gene(g, "floor_height", 3, MIN_FLOOR_HEIGHT, 6);
 		p.foundation = gene(g, "foundation", 0, 0, 3);
+		p.jetty = gene(g, "jetty", 0, 0, 1);
 		int wingCount = gene(g, "wing_count", 0, 0, 2);
 		for (int i = 1; i <= wingCount; i++) {
 			Side side = Side.values()[Math.floorMod(g.get("wing" + i + "_side", i - 1), 3)];
@@ -135,6 +142,7 @@ public final class HousePlan extends BuildingPlan {
 		p.eaves = gene(g, "eaves", 1, 0, 2);
 		p.ridgeAlongX = g.get("ridge_dir", 0) == 0;
 		p.dormers = gene(g, "dormers", 0, 0, 3);
+		p.roofTrim = g.get("roof_trim", 0) != 0;
 		p.doorPos = gene(g, "door_pos", 0, 0, 2);
 		p.windowGap = gene(g, "window_gap", 3, 1, 6);
 		int size = gene(g, "window_size", 0, 0, 2);
@@ -149,6 +157,7 @@ public final class HousePlan extends BuildingPlan {
 		p.shutters = g.get("shutters", 0) != 0;
 		p.lights = g.get("lights", 0) != 0;
 		p.banner = g.get("banner", 0) != 0;
+		p.lowerWall = gene(g, "lower_wall", 0, 0, 2);
 		p.updateDoor();
 		return p;
 	}
@@ -158,6 +167,11 @@ public final class HousePlan extends BuildingPlan {
 	/** 屋根が本体から外へ出る長さ（平らな屋根は 0）。 */
 	public int eavesOut() {
 		return roof == RoofShape.FLAT ? 0 : eaves;
+	}
+
+	/** 2階から上が正面へ出る長さ（1階だけなら 0）。 */
+	public int jettyOut() {
+		return floors >= 2 ? jetty : 0;
 	}
 
 	public int wingExt(Side side) {
@@ -190,7 +204,7 @@ public final class HousePlan extends BuildingPlan {
 	}
 
 	public int frontExtent() {
-		return Math.max(Math.max(eavesOut(), stepsDepth()), 1); // 扉の前1マスはいつも要る
+		return Math.max(Math.max(eavesOut() + jettyOut(), stepsDepth()), 1); // 扉の前1マスはいつも要る
 	}
 
 	public int totalWidth() {
@@ -218,6 +232,11 @@ public final class HousePlan extends BuildingPlan {
 		return z0() + depth - 1;
 	}
 
+	/** 2階から上の正面の壁（張り出しがあれば {@link #z1()} の1つ前）。 */
+	public int zTop() {
+		return z1() + jettyOut();
+	}
+
 	public int floorY(int k) {
 		return foundation + k * (floorHeight + 1);
 	}
@@ -233,7 +252,7 @@ public final class HousePlan extends BuildingPlan {
 	/** 屋根の広さ（本体＋軒）の高さの表。 */
 	public int[][] roofLevels() {
 		int e = eavesOut();
-		return Roof.levels(roof, width + 2 * e, depth + 2 * e, pitch, ridgeAlongX);
+		return Roof.levels(roof, width + 2 * e, depth + jettyOut() + 2 * e, pitch, ridgeAlongX);
 	}
 
 	public int roofTopY() {

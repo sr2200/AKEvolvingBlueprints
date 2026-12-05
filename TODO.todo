@@ -45,7 +45,7 @@ AK Evolving Blueprints:
     ✔ icon.png を作る（今は Fabric の見本の絵） @done(26-12-05 08:20)
     ✔ 見本の設定（example_enabled・example_value）を design.md 5章の項目に置きかえる @done(26-12-05 08:20)
     ☐ 公開の前に、名前と Mod ID をもう一度検索する。Modrinth に下書きの作品を作って URL 名を取っておくか決める（Q1）
-    ☐ PostScreenshots を、Mod の見どころを撮るように書きかえる（最初の公開まで）
+    ✔ PostScreenshots を、Mod の見どころを撮るように書きかえる（最初の公開まで） @done(26-12-05 14:30)
     ✔ 段階2：組み立て（core/shared・小屋・塔・直す決まり・確かめ・材料の数え方、テスト T4〜T6・T12・T20） @done(26-12-04 19:00)
     ✔ 段階3：進化（core/shared/evolve の突然変異・交叉・似すぎの判定、core/evolve の次の4案・戻る、テスト T7〜T9） @done(26-12-04 20:00)
     ✔ 設定の wild_candidate_chance・min_difference を NextGeneration.Settings につなぐ（見本の設定を置きかえる時に） @done(26-12-05 08:20)
@@ -66,4 +66,4 @@ AK Evolving Blueprints:
     ☐ 同梱の材料の組の候補の並び（見た目の近い順か）と、飾りの候補を、ゲームの中で見て直す（段階5の机の画面ができてから）
     ✔ 建築のコツを遺伝子にする：jetty（2階の張り出しと腕木）・roof_trim（屋根の縁取り。小屋と塔）・lower_wall（腰壁）（design.md 2.1・2.3、テスト T32） @done(26-12-05 11:20)
     ☐ 2階の張り出し・屋根の縁取り・腰壁を、ゲームの中で建てて見た目を確かめる（腕木の向き・縁取りの材料が屋根と同じ時の見え方。gradlew runClient）
-    ☐ 建築のコツの続き：柱を壁より1マス前に出す・小屋のバルコニー・アーチの玄関（ideas.md に書くか決める）
+    ✔ 建築のコツの続き：柱を壁より1マス前に出す・小屋のバルコニー・アーチの玄関（ideas.md に書くか決める）：I32〜I37 に書いた @done(26-12-05 13:40)

@@ -42,6 +42,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 | `build.bat` | 普段のビルド。`gradlew build`（単体テスト＋jar）を実行する。版は上げない（開発中の版が自動で付く。下の「版の付け方」）。`build.bat gametest` ならサーバーのゲーム内自動テストも動かす |
 | `release.bat patch` / `minor` / `major` | 公開用。版を上げ（下の「版の付け方」）、`CHANGES.md` の「未リリース」を版と日付にし、jar と配布用の zip（`build/distributions/AKEvolvingBlueprints-<版>+26.3.zip`：jar・`src/dist/README.txt`（`@VERSION@` を版に置きかえる）・LICENSE）を作り、最後に `shots.bat` を動かす。`release.bat nobump` は版を上げずに作り直す。**ユーザーに確認してから実行する** |
 | `shots.bat` | 投稿ページのスクリーンショットを撮る（ゲームの窓が数分開く。操作しない）。`src/gametest` の `PostScreenshots` が撮り、`Docs/release/Screenshot/auto/` に置く |
+| `pwsh -File tools/thumbnail/thumbnail.ps1` | 投稿ページのサムネイル（`Docs/release/Screenshot/thumbnail.png`、1280×720）を、`shots.bat` が撮った絵から作る。版の数字は入れない（版ごとに作り直さなくてよい）。見本の家や机の画面が変わった時だけ作り直す |
 | `gradlew releaseZip` | 配布用の zip だけ作る（開発中の版。公開する時は `release.bat`） |
 | `gradlew test` | 単体テストだけ |
 | `gradlew runClient` / `runServer` | 開発用のクライアント／サーバー |

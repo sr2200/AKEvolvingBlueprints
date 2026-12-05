@@ -95,7 +95,7 @@
 - [x] `BuildGhosts` の向きを変える処理を、回す向き（+1・−1）を受け取る形にする（空中で使う時と共通）
 - [x] クライアントの Mixin（`client/mixin/MouseHandlerMixin`）を足し、`ak_blueprints.client.mixins.json` に書く
 - [x] 設計図のツールチップ・言語ファイル 2つに「しゃがんでホイール」を書く
-- [ ] README・`src/dist/README.txt`・投稿ページの下書きの「遊び方」に「しゃがんでホイール」を書く（どれも「遊び方」がまだ TODO。遊び方を書く時にいっしょに書く）
+- [x] README・`src/dist/README.txt`・投稿ページの下書きの「遊び方」に「しゃがんでホイール」を書く（2026-12-05 に遊び方といっしょに書いた）
 - [x] テスト T33。`runClientGameTest`・`runClientGameTestMinimal` を手元で動かす
 - 結果：`MouseHandler.onScroll` の入口で止めずに、`getNextScrollWheelSelection` の呼び出しだけを `@WrapOperation` で包んだ。量をためる所・画面・観戦はバニラのまま。2つのテストは 2026-12-05 に通った
 - [x] `CHANGES.md`・`CHANGES-short.md` の「未リリース」に書く
@@ -150,9 +150,10 @@
 
 ## 最初の公開（0.1.0）
 
-- [ ] README.md・`src/dist/README.txt`・`Docs/release/post-draft.md` の「できること」「設定」を書く
+- [x] README.md・`src/dist/README.txt`・`Docs/release/post-draft.md` の「できること」「遊び方」「設定」を書く（2026-12-05）
 - [ ] `Docs/release/post-modrinth.md`・`post-curseforge.md` の英語と日本語、`post-github.md` を書く（英語は Claude に訳してもらう。2026-12-05 にテンプレートから足した）
-- [ ] `PostScreenshots`（`src/gametest`）を、Mod の見どころ（机の画面の4案・建てる途中の半透明・建てた家）を撮るように書きかえる
+- [x] `PostScreenshots`（`src/gametest`）を、Mod の見どころを撮るように書きかえる（2026-12-05：机の画面 6案・9案、持った時の半透明、建てる途中、見本の家の並び、設計図帳の 6枚）
+- [x] サムネイル（`tools/thumbnail/thumbnail.ps1` → `Docs/release/Screenshot/thumbnail.png`）。版の数字は入れない（版ごとに作り直さなくてよいように。2026-12-05 に決めた）
 - [ ] `release.bat` で配布用の zip とスクリーンショットを作る
 
 ## 後の版（[ideas.md](ideas.md) の案）

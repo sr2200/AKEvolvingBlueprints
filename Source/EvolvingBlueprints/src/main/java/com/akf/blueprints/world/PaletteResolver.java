@@ -71,7 +71,8 @@ public final class PaletteResolver {
 			case ROOF_TRIM -> stairs("trim_mat", facing, cell.corner());
 			case ROOF_TRIM_EDGE -> block("trim_mat", Shape.SLAB);
 			case ROOF_TRIM_TOP -> block("trim_mat", Shape.BLOCK);
-			case BRACKET -> stairs("trim_mat", facing, Corner.STRAIGHT).trySetValue(BlockStateProperties.HALF, Half.TOP);
+			case BRACKET, DECOR_SILL -> stairs("trim_mat", facing, Corner.STRAIGHT).trySetValue(BlockStateProperties.HALF, Half.TOP);
+			case DECOR_POST_BASE -> stairs("base_mat", facing, Corner.STRAIGHT);
 			case WINDOW -> block("glass", Shape.PANE);
 			case DOOR_LOWER -> door(facing, DoubleBlockHalf.LOWER);
 			case DOOR_UPPER -> door(facing, DoubleBlockHalf.UPPER);
@@ -83,6 +84,11 @@ public final class PaletteResolver {
 			case DECOR_LIGHT -> decoration(Slot.LIGHT, facing);
 			case DECOR_BANNER -> decoration(Slot.BANNER, facing);
 			case DECOR_CHIMNEY -> decoration(Slot.CHIMNEY, facing);
+			// 古びたマス（R37）：向きの番号で、材料の一式の weathered から選ぶ。無ければ元の材料
+			case WALL_AGED -> aged("wall", cell.facing());
+			case WALL_MIX_AGED -> aged("wall_mix_mat", cell.facing());
+			case FOUNDATION_AGED -> aged("base_mat", cell.facing());
+			case ACCENT_AGED -> aged("accent", cell.facing());
 		};
 	}
 
@@ -119,6 +125,10 @@ public final class PaletteResolver {
 			case OUTER_LEFT -> StairsShape.OUTER_LEFT;
 			case OUTER_RIGHT -> StairsShape.OUTER_RIGHT;
 		};
+	}
+
+	private BlockState aged(String role, Dir variant) {
+		return materials.get(role).aged(variant.ordinal()).getOrBlock(Shape.BLOCK).defaultBlockState();
 	}
 
 	private BlockState block(String role, Shape shape) {

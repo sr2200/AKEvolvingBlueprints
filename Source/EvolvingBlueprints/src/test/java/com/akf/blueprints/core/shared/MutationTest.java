@@ -7,6 +7,7 @@ import com.akf.blueprints.core.shared.gene.GeneSpec;
 import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.gene.KindSpec;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
@@ -103,6 +104,19 @@ class MutationTest {
 		assertTrue(swap > plain * 3 / 2, "swap=" + swap + " plain=" + plain);
 	}
 
+	/** T42：出やすさは「大きく」（自由に選ぶ）で使い、「少し」「ふつう」の幅では使わない（R45）。 */
+	@Test
+	void weightsAreUsedOnlyForFreePicks() {
+		KindSpec one = new KindSpec("w", List.of(new GeneSpec("eaves", "roof", 0, 4, 0, false, List.of(1, 0))));
+		Genome g = Genome.of(Map.of("eaves", 2));
+		SplittableRandom r = new SplittableRandom(45);
+		for (int i = 0; i < 200; i++) {
+			assertEquals(0, MUTATION.mutate(one, g, Mutation.LARGE, Set.of(), r).get("eaves", -1), "重み 0 の値は選ばない");
+			int small = MUTATION.mutate(one, g, Mutation.SMALL, Set.of(), r).get("eaves", -1);
+			assertTrue(small == 1 || small == 3, "幅で動かす時は重みを見ない: " + small);
+		}
+	}
+
 	@Test
 	void lockedGroupsNeverChange() {
 		SplittableRandom r = new SplittableRandom(7);
@@ -145,5 +159,16 @@ class MutationTest {
 		Genome g = SPEC.defaults();
 		assertEquals(MUTATION.mutate(SPEC, g, Mutation.NORMAL, Set.of(), new SplittableRandom(9)),
 				MUTATION.mutate(SPEC, g, Mutation.NORMAL, Set.of(), new SplittableRandom(9)));
+	}
+
+	@Test
+	void outOfRangeValuesMoveFromTheNearestEnd() {
+		// T39：範囲の外の値（狭めた範囲・見本の設計図）を幅で変えると、近い方の端から動く（反対の端へ飛ばない）
+		SplittableRandom r = new SplittableRandom(11);
+		for (int i = 0; i < RUNS; i++) {
+			Genome g = SPEC.defaults().with("width", 40);
+			int w = MUTATION.mutate(SPEC, g, Mutation.NORMAL, Set.of("mats", "roof", "openings"), r).get("width", 0);
+			assertTrue(w == 40 || w >= 11 && w <= 13, "width=" + w);
+		}
 	}
 }

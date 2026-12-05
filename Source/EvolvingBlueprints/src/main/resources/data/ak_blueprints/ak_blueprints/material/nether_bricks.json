@@ -1,5 +1,6 @@
 {
 	"block": "minecraft:nether_bricks",
 	"stairs": "minecraft:nether_brick_stairs",
-	"slab": "minecraft:nether_brick_slab"
+	"slab": "minecraft:nether_brick_slab",
+	"weathered": ["ak_blueprints:cracked_nether_bricks"]
 }

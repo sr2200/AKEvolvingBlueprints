@@ -27,6 +27,8 @@ class LayoutChecksTest {
 	}
 
 	static Site randomSite(SplittableRandom r) {
+		// 8回に1回は、同梱の種類の max_site（31×31×64）までの大きい敷地（T39）
+		if (r.nextInt(8) == 0) return new Site(r.nextInt(Site.MIN_SIDE, 32), r.nextInt(Site.MIN_SIDE, 32), r.nextInt(Site.MIN_HEIGHT, 65));
 		return new Site(r.nextInt(Site.MIN_SIDE, 16), r.nextInt(Site.MIN_SIDE, 16), r.nextInt(Site.MIN_HEIGHT, 31));
 	}
 
@@ -44,6 +46,19 @@ class LayoutChecksTest {
 	@Test
 	void everyCottagePassesTheChecks() {
 		checkMany(Layouts.COTTAGE, 15);
+	}
+
+	/** T40：直した後の小屋で、同じ壁の窓の列が、どの2つの階でもそろう（R43）。 */
+	@Test
+	void everyCottageKeepsWindowColumns() {
+		SplittableRandom r = new SplittableRandom(43);
+		for (int i = 0; i < COUNT; i++) {
+			Genome genome = randomGenome(Layouts.COTTAGE.defaultSpec(), r);
+			Site site = randomSite(r);
+			HousePlan p = Layouts.COTTAGE.plan(genome, site, MaterialLookup.NONE, new java.util.ArrayList<>());
+			List<Problem> problems = BuildingChecks.house().check(p);
+			if (!problems.isEmpty()) fail("#" + i + " " + site + " " + genome + "\n" + problems);
+		}
 	}
 
 	@Test

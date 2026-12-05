@@ -41,8 +41,8 @@ public final class TowerPlan extends BuildingPlan {
 	public static TowerPlan fromGenome(Genome g, Site site, MaterialLookup lookup) {
 		TowerPlan p = new TowerPlan(g, site, lookup);
 		p.plan = gene(g, "plan", 0, 0, 2);
-		p.girth = gene(g, "girth", 5, MIN_GIRTH, 15);
-		p.height = gene(g, "height", 12, 5, 64);
+		p.girth = gene(g, "girth", 5, MIN_GIRTH, Site.MAX_SIDE);
+		p.height = gene(g, "height", 12, 5, Site.MAX_HEIGHT);
 		p.taper = gene(g, "taper", 0, 0, 3);
 		p.balcony = gene(g, "balcony", 0, 0, 2);
 		p.foundation = gene(g, "foundation", 0, 0, 3);
@@ -50,6 +50,7 @@ public final class TowerPlan extends BuildingPlan {
 		p.roof = switch (g.get("roof_shape", 0)) {
 			case 1 -> RoofShape.FLAT;
 			case 2 -> RoofShape.GABLE;
+			case 3 -> RoofShape.DOME;
 			default -> RoofShape.SPIRE;
 		};
 		p.pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);

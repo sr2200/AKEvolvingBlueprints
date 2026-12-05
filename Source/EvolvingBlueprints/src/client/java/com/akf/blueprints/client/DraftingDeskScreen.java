@@ -60,11 +60,16 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 	private static final int TEXT = 0xFFE0E0E0;
 	private static final int MUTED = 0xFFA0A0A0;
+	/** 案の説明の1行（R35）。 */
+	private static final int DESCRIBE = 0xFFE8D890;
 	private static final int CARD_BG = 0xC0182028;
 	private static final int FIRST = 0xFFFFD040;
 	private static final int SECOND = 0xFF60C0FF;
 
 	private @Nullable DeskView shown;
+	/** 案の説明（R35）を作った状態と、枠ごとの行。届いた状態が変わったら作り直す。 */
+	private @Nullable DeskView describedView;
+	private List<List<Component>> descriptions = List.of();
 	private @Nullable Identifier pendingKind;
 	/** 「最初へ」を押して、確かめを待っているか（種類を変える確かめと同じ所に出す）。 */
 	private boolean pendingFirst;
@@ -533,6 +538,14 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				g.centeredText(font, Component.translatable("screen.ak_blueprints.desk.unknown_kind"), (x0 + x1) / 2, (y0 + y1) / 2, MUTED);
 			}
 			g.text(font, Component.literal(String.valueOf(i + 1)), x0 + 3, y0 + 3, order == 0 ? FIRST : order == 1 ? SECOND : MUTED);
+			// 案の説明（R35）：いちばん目立つ1つを、絵の下のはしに1行
+			List<Component> lines = descriptions(v, i);
+			if (!lines.isEmpty() && x1 - x0 > 20) {
+				// 掛け合わせた案は、どれも同じ「掛け合わせた」にならないよう、その次の行（いちばん目立つ違い）を出す
+				Component first = v.origin(i) == com.akf.blueprints.core.evolve.Origin.CROSSED && lines.size() > 1 ? lines.get(1) : lines.getFirst();
+				String line = font.plainSubstrByWidth(first.getString(), x1 - x0 - 6);
+				g.text(font, line, x0 + 3, y1 - font.lineHeight - 1, DESCRIBE);
+			}
 			if (v.wildSlot() == i) {
 				Component wild = Component.translatable("screen.ak_blueprints.desk.wild");
 				g.text(font, wild, x1 - 3 - font.width(wild), y0 + 3, 0xFF90E090);
@@ -586,13 +599,25 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		if (v == null) return;
 		int i = cardAt(mouseX, mouseY);
 		if (i >= 0 && dragging < 0) {
-			DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), v.candidates().get(i)).ifPresent(b ->
-					g.setTooltipForNextFrame(font, List.of(
-							Component.translatable("screen.ak_blueprints.desk.card.size", b.width(), b.depth(), b.height()),
-							Component.translatable("screen.ak_blueprints.desk.card.blocks", b.blocks()).withStyle(ChatFormatting.GRAY),
-							Component.translatable("screen.ak_blueprints.desk.card.hint").withStyle(ChatFormatting.DARK_GRAY)),
-							Optional.empty(), mouseX, mouseY));
+			List<Component> lines = descriptions(v, i);
+			DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), v.candidates().get(i)).ifPresent(b -> {
+				List<Component> tip = new ArrayList<>();
+				tip.add(Component.translatable("screen.ak_blueprints.desk.card.size", b.width(), b.depth(), b.height()));
+				tip.add(Component.translatable("screen.ak_blueprints.desk.card.blocks", b.blocks()).withStyle(ChatFormatting.GRAY));
+				for (Component line : lines) tip.add(line.copy().withStyle(ChatFormatting.YELLOW)); // 案の説明（R35）
+				tip.add(Component.translatable("screen.ak_blueprints.desk.card.hint").withStyle(ChatFormatting.DARK_GRAY));
+				g.setTooltipForNextFrame(font, tip, Optional.empty(), mouseX, mouseY);
+			});
 		}
+	}
+
+	/** 枠 {@code slot} の案の説明の行（R35、design.md 2.12）。分からなければ空。 */
+	private List<Component> descriptions(DeskView v, int slot) {
+		if (describedView != v) {
+			describedView = v;
+			descriptions = DeskDescriptions.of(v);
+		}
+		return slot < descriptions.size() ? descriptions.get(slot) : List.of();
 	}
 
 	// ---- マウス・キー ----

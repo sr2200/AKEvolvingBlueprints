@@ -220,7 +220,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		Site max = Definitions.current().kind(s.kind()).map(DeskRules::maxSite).orElse(state.site());
 		return new DeskView(s.kind(), s.palette(), state.site().width(), state.site().depth(), state.site().height(), max.width(), max.depth(), max.height(), s.generation(), s.candidates(),
 				s.wildSlot(), s.selected().stream().filter(i -> i != DeskRules.INPUT_SLOT || !input.isEmpty()).toList(), List.copyOf(state.locks()),
-				state.change().id(), state.canGoBack(), input.copy(), paperCost(player), notice == null ? "" : notice);
+				state.change().id(), state.canGoBack(), input.copy(), paperCost(player), notice == null ? "" : notice, s.parent().orElse(null), s.origins());
 	}
 
 	private void send(ServerPlayer player, @Nullable String notice) {

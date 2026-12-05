@@ -2,6 +2,7 @@ package com.akf.blueprints.config;
 
 import com.akf.blueprints.AkBlueprints;
 import com.akf.blueprints.core.Ranges;
+import com.akf.blueprints.core.layout.Site;
 import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -38,10 +39,11 @@ public final class ModConfig {
 	public static final int MAX_HISTORY_LIMIT = 200;
 	public static final int DEFAULT_MAX_SIDE = 15;
 	public static final int MIN_MAX_SIDE = 5;
-	public static final int MAX_MAX_SIDE = 31;
+	/** 上は Mod 全体の敷地の最大（{@link Site#MAX_SIDE}）。 */
+	public static final int MAX_MAX_SIDE = Site.MAX_SIDE;
 	public static final int DEFAULT_MAX_HEIGHT = 30;
 	public static final int MIN_MAX_HEIGHT = 8;
-	public static final int MAX_MAX_HEIGHT = 64;
+	public static final int MAX_MAX_HEIGHT = Site.MAX_HEIGHT;
 	public static final int DEFAULT_PAPER_COST = 1;
 	public static final int MIN_PAPER_COST = 0;
 	public static final int MAX_PAPER_COST = 16;

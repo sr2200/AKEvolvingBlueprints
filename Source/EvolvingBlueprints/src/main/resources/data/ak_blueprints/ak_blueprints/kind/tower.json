@@ -11,14 +11,24 @@
 		"girth": {
 			"group": "shape",
 			"min": 3,
-			"max": 9,
-			"default": 5
+			"max": 25,
+			"default": 5,
+			"fit_site": {
+				"axis": "side",
+				"minus": 6,
+				"at_least": 9
+			}
 		},
 		"height": {
 			"group": "shape",
 			"min": 8,
-			"max": 30,
-			"default": 14
+			"max": 60,
+			"default": 14,
+			"fit_site": {
+				"axis": "height",
+				"minus": 4,
+				"at_least": 30
+			}
 		},
 		"taper": {
 			"group": "shape",
@@ -41,7 +51,7 @@
 		"roof_shape": {
 			"group": "roof",
 			"min": 0,
-			"max": 2,
+			"max": 3,
 			"default": 0,
 			"swap": true
 		},
@@ -118,6 +128,12 @@
 		"wall_mix": {
 			"group": "decoration",
 			"min": 0,
+			"max": 3,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
 			"max": 2,
 			"default": 0
 		}
@@ -128,8 +144,8 @@
 		"height": 20
 	},
 	"max_site": {
-		"width": 15,
-		"depth": 15,
-		"height": 30
+		"width": 31,
+		"depth": 31,
+		"height": 64
 	}
 }

@@ -29,6 +29,33 @@ class GeneTest {
 		assertThrows(UnsupportedOperationException.class, () -> b.values().put("x", 1));
 	}
 
+	/** T42：出やすさ（R45）。自由に選ぶ時は重みどおりの割合、0 は選ばれない。 */
+	@Test
+	void weightsShapeFreePicks() {
+		GeneSpec g = new GeneSpec("eaves", "roof", 0, 3, 1, false, List.of(0, 1, 3));
+		SplittableRandom r = new SplittableRandom(45);
+		int[] n = new int[4];
+		for (int i = 0; i < 70_000; i++) n[g.pick(r)]++;
+		assertEquals(0, n[0], "0 は選ばれない");
+		assertEquals(10_000, n[1], 600);
+		assertEquals(30_000, n[2], 900);
+		assertEquals(30_000, n[3], 900, "短い並びは最後の数");
+		int[] o = new int[4];
+		for (int i = 0; i < 40_000; i++) o[g.pickOther(2, r)]++;
+		assertEquals(0, o[0]);
+		assertEquals(0, o[2], "今の値は選ばない");
+		assertEquals(10_000, o[1], 600);
+		assertEquals(30_000, o[3], 900);
+		assertTrue(g.weight(g.pickOther(9, r)) > 0, "範囲の外なら範囲の中から");
+		assertThrows(IllegalArgumentException.class, () -> new GeneSpec("x", "g", 0, 2, 0, false, List.of(0, 0)));
+		assertThrows(IllegalArgumentException.class, () -> new GeneSpec("x", "g", 0, 2, 0, false, List.of(1, -1)));
+		// 範囲を狭めて重み 0 の値だけ残っても選べる
+		GeneSpec narrow = g.withRange(0, 0, 0);
+		assertEquals(0, narrow.pick(r));
+		assertEquals(List.of(0, 1, 3), g.withRange(0, 2, 1).weights(), "上だけ狭めれば重みはそのまま");
+		assertEquals(g.weights(), new KindSpec("t", List.of(g)).withMax(Map.of("eaves", 2)).gene("eaves").orElseThrow().weights());
+	}
+
 	@Test
 	void groupsKeepTheirFirstOrder() {
 		assertEquals(List.of("shape", "roof"), SPEC.groups());
@@ -59,5 +86,20 @@ class GeneTest {
 			for (GeneSpec s : SPEC.genes()) assertTrue(s.contains(g.get(s.name(), -99)));
 		}
 		assertEquals(SPEC.random(new SplittableRandom(7)), SPEC.random(new SplittableRandom(7)));
+	}
+
+	@Test
+	void withMaxNarrowsOnlyTheNamedGenes() {
+		// T39：範囲の上を狭める。下より小さくせず、元の上より大きくしない。既定の値も収める
+		KindSpec s = SPEC.withMax(Map.of("width", 9, "floors", 99, "roof_shape", -5));
+		assertEquals(SPEC.id(), s.id());
+		GeneSpec w = s.gene("width").orElseThrow();
+		assertEquals(SPEC.gene("width").orElseThrow().min(), w.min());
+		assertEquals(9, w.max());
+		assertEquals(SPEC.gene("floors").orElseThrow(), s.gene("floors").orElseThrow());
+		GeneSpec roof = s.gene("roof_shape").orElseThrow();
+		assertEquals(roof.min(), roof.max());
+		assertTrue(roof.swap());
+		assertSame(SPEC, SPEC.withMax(Map.of()));
 	}
 }

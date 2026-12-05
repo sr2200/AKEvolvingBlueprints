@@ -106,17 +106,17 @@ public final class Mutation {
 		boolean near = nearGroups.contains(g.group());
 		int step = near ? random.nextInt(nearMinStep, nearMaxStep + 1) : random.nextInt(s.minStep(), s.maxStep() + 1);
 		int sign = random.nextBoolean() ? 1 : -1;
-		int v = reflect(g, cur + sign * step);
-		if (v == cur) v = reflect(g, cur - sign * step);
+		// 範囲の外の値（見本の設計図・狭めた範囲）は、まず範囲に収めてから動かす
+		int base = g.clamp(cur);
+		int v = reflect(g, base + sign * step);
+		if (v == cur) v = reflect(g, base - sign * step);
 		if (v == cur) v = otherValue(g, cur, random);
 		return v;
 	}
 
-	/** 範囲の中の、{@code cur} でない値（{@code cur} が範囲の外なら、範囲の中のどれか）。 */
+	/** 範囲の中の、{@code cur} でない値（{@code cur} が範囲の外なら、範囲の中のどれか）。出やすさを使う（R45）。 */
 	static int otherValue(GeneSpec g, int cur, RandomGenerator random) {
-		if (!g.contains(cur)) return random.nextInt(g.min(), g.max() + 1);
-		int v = random.nextInt(g.min(), g.max()); // 範囲の数 - 1 通り
-		return v >= cur ? v + 1 : v;
+		return g.pickOther(cur, random);
 	}
 
 	/** 範囲の外へ出た分を、はね返す。それでも外なら範囲に収める。 */

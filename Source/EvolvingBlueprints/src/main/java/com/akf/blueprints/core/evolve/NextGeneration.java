@@ -77,8 +77,17 @@ public final class NextGeneration {
 		}
 	}
 
+	/** 新しく作った案の遺伝子の仕上げ（材料の役割など、R44）。似すぎの判定より前に当てる。 */
+	@FunctionalInterface
+	public interface Polish {
+		Polish NONE = (kind, genome, locked) -> genome;
+
+		Genome apply(KindSpec kind, Genome genome, Set<String> locked);
+	}
+
 	private final Settings settings;
 	private final Appearance appearance;
+	private final Polish polish;
 
 	public NextGeneration(Settings settings) {
 		this(settings, Appearance.NONE);
@@ -86,8 +95,14 @@ public final class NextGeneration {
 
 	/** @param appearance 見た目の比べ方（R39）。{@link Settings#minVisible()} が 0 なら使わない */
 	public NextGeneration(Settings settings, Appearance appearance) {
+		this(settings, appearance, Polish.NONE);
+	}
+
+	/** @param polish 新しく作った案の仕上げ（R44）。残す案（選んだ案・今の案）には当てない */
+	public NextGeneration(Settings settings, Appearance appearance, Polish polish) {
 		this.settings = settings;
 		this.appearance = appearance;
+		this.polish = polish;
 	}
 
 	public Settings settings() {
@@ -97,7 +112,7 @@ public final class NextGeneration {
 	/** 最初の世代（机を置いた時・種類を変えた時）：全部が野生の案。 */
 	public Generation first(KindSpec kind, RandomGenerator random) {
 		List<Genome> genomes = fill(kind, List.of(), i -> kind.random(random), -1, null, Set.of(), random);
-		return new Generation(wrap(kind, genomes), null, -1);
+		return new Generation(wrap(kind, genomes), null, -1, origins(genomes.size(), -1, i -> Origin.WILD));
 	}
 
 	/**
@@ -115,7 +130,7 @@ public final class NextGeneration {
 			// 選んだ案を 1枠目に残し、残りを変えた案にする
 			int wild = wildSlot(1, random);
 			List<Genome> genomes = fill(kind, List.of(a.genome()), i -> MUTATION.mutate(kind, a.genome(), change.strength(), locked, random), wild, i -> a.genome(), locked, random);
-			return new Result.Made(new Generation(wrap(kind, genomes), a, wild));
+			return new Result.Made(new Generation(wrap(kind, genomes), a, wild, origins(genomes.size(), wild, i -> i == 0 ? Origin.KEPT : Origin.MUTATED)));
 		}
 		Candidate b = selected.get(1);
 		if (!Crossover.canCross(a.kind(), b.kind())) return new Result.Refused(Refusal.KIND_MISMATCH);
@@ -124,7 +139,7 @@ public final class NextGeneration {
 		List<Genome> genomes = fill(kind, List.of(), i -> i < count - 1
 				? Crossover.cross(kind, a.genome(), b.genome(), locked, random)
 				: MUTATION.mutate(kind, a.genome(), change.strength(), locked, random), wild, i -> a.genome(), locked, random);
-		return new Result.Made(new Generation(wrap(kind, genomes), a, wild));
+		return new Result.Made(new Generation(wrap(kind, genomes), a, wild, origins(genomes.size(), wild, i -> i < count - 1 ? Origin.CROSSED : Origin.MUTATED)));
 	}
 
 	/**
@@ -137,12 +152,12 @@ public final class NextGeneration {
 		if (Mutation.selectable(kind, locked).isEmpty()) return new Result.Refused(Refusal.ALL_LOCKED);
 		if (parent == null) {
 			IntFunction<Genome> base = i -> current.get(Math.min(i, current.size() - 1)).genome();
-			List<Genome> genomes = fill(kind, List.of(), i -> wild(kind, base.apply(i), locked, random), -1, null, Set.of(), random);
-			return new Result.Made(new Generation(wrap(kind, genomes), null, -1));
+			List<Genome> genomes = fill(kind, List.of(), i -> wild(kind, base.apply(i), locked, random), -1, null, locked, random);
+			return new Result.Made(new Generation(wrap(kind, genomes), null, -1, origins(genomes.size(), -1, i -> Origin.WILD)));
 		}
 		int wild = wildSlot(0, random);
 		List<Genome> genomes = fill(kind, List.of(), i -> MUTATION.mutate(kind, parent.genome(), Change.LARGE.strength(), locked, random), wild, i -> parent.genome(), locked, random);
-		return new Result.Made(new Generation(wrap(kind, genomes), parent, wild));
+		return new Result.Made(new Generation(wrap(kind, genomes), parent, wild, origins(genomes.size(), wild, i -> Origin.MUTATED)));
 	}
 
 	/**
@@ -167,7 +182,8 @@ public final class NextGeneration {
 			for (int i = 0; i < size && keep.size() < count; i++) keep.add(i);
 			from.addAll(keep);
 			List<Candidate> cs = from.stream().map(current::get).toList();
-			return new Resized(new Generation(cs, current.parent(), from.indexOf(current.wildSlot())), List.copyOf(from));
+			List<Origin> os = from.stream().map(current::origin).toList();
+			return new Resized(new Generation(cs, current.parent(), from.indexOf(current.wildSlot()), os), List.copyOf(from));
 		}
 		// 今の案は全部残し、後ろに足す：親がいれば親を変えた案、いなければ野生の案
 		Candidate parent = current.parent();
@@ -176,11 +192,13 @@ public final class NextGeneration {
 		IntFunction<Genome> maker = parent != null
 				? i -> MUTATION.mutate(kind, parent.genome(), change.strength(), locked, random)
 				: i -> wild(kind, kept.get(i % kept.size()), locked, random);
-		List<Genome> genomes = fill(kind, kept, maker, -1, null, Set.of(), random);
+		List<Genome> genomes = fill(kind, kept, maker, -1, null, locked, random);
 		for (int i = 0; i < genomes.size(); i++) from.add(i < size ? i : -1);
 		List<Candidate> cs = new ArrayList<>(current.candidates());
 		for (int i = size; i < genomes.size(); i++) cs.add(new Candidate(kind, genomes.get(i)));
-		return new Resized(new Generation(cs, parent, current.wildSlot()), List.copyOf(from));
+		List<Origin> os = new ArrayList<>(current.origins());
+		for (int i = size; i < genomes.size(); i++) os.add(parent != null ? Origin.MUTATED : Origin.WILD);
+		return new Resized(new Generation(cs, parent, current.wildSlot(), os), List.copyOf(from));
 	}
 
 	/** {@link #resize} の結果。{@code from} は新しい枠ごとの元の枠の番号（足した案は -1）。 */
@@ -207,7 +225,7 @@ public final class NextGeneration {
 	 *
 	 * @param wildSlot 野生の案にする枠（-1 なら無し）
 	 * @param wildBase 野生の案の止めたまとまりの元（{@code wildSlot} が -1 なら使わない）
-	 * @param locked   止めたまとまり（野生の案で {@code wildBase} のままにする）
+	 * @param locked   止めたまとまり（野生の案で {@code wildBase} のままにする。仕上げにも渡す）
 	 */
 	private List<Genome> fill(KindSpec kind, List<Genome> kept, IntFunction<Genome> maker, int wildSlot, IntFunction<Genome> wildBase, Set<String> locked, RandomGenerator random) {
 		List<Genome> out = new ArrayList<>(kept);
@@ -217,7 +235,7 @@ public final class NextGeneration {
 			Genome best = null;
 			long bestScore = -1;
 			for (int t = 0; t <= settings.maxRetries(); t++) {
-				Genome g = make.apply(slot);
+				Genome g = polish.apply(kind, make.apply(slot), locked);
 				int d = SIMILARITY.minDifference(kind, g, out);
 				int v = minVisible(g, out);
 				boolean geneOk = d >= settings.minDifference();
@@ -244,6 +262,13 @@ public final class NextGeneration {
 			if (min == 0) break;
 		}
 		return min;
+	}
+
+	/** 枠ごとの生まれ。野生の枠は {@link Origin#WILD}、ほかは {@code made}。 */
+	private static List<Origin> origins(int size, int wildSlot, IntFunction<Origin> made) {
+		List<Origin> out = new ArrayList<>(size);
+		for (int i = 0; i < size; i++) out.add(i == wildSlot ? Origin.WILD : made.apply(i));
+		return out;
 	}
 
 	private static List<Candidate> wrap(KindSpec kind, List<Genome> genomes) {

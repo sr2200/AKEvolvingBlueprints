@@ -1,5 +1,6 @@
 {
 	"block": "minecraft:polished_blackstone_bricks",
 	"stairs": "minecraft:polished_blackstone_brick_stairs",
-	"slab": "minecraft:polished_blackstone_brick_slab"
+	"slab": "minecraft:polished_blackstone_brick_slab",
+	"weathered": ["ak_blueprints:cracked_polished_blackstone_bricks"]
 }

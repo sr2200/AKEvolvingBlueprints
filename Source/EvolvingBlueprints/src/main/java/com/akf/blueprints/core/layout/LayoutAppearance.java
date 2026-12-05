@@ -52,7 +52,7 @@ public final class LayoutAppearance implements Appearance {
 		for (int x = 0; x < ga.width(); x++) {
 			for (int y = 0; y < ga.height(); y++) {
 				for (int z = 0; z < ga.depth(); z++) {
-					Cell ca = ga.get(x, y, z), cb = gb.get(x, y, z);
+					Cell ca = fresh(ga.get(x, y, z)), cb = fresh(gb.get(x, y, z));
 					if (ca.role().solid()) solidA++;
 					if (cb.role().solid()) solidB++;
 					if (!ca.role().solid() && !cb.role().solid()) continue;
@@ -62,6 +62,15 @@ public final class LayoutAppearance implements Appearance {
 		}
 		int solid = Math.max(1, Math.max(solidA, solidB));
 		return (int) Math.min(100, (diff * 100L + solid - 1) / solid);
+	}
+
+	/**
+	 * 古びたマスを元の役割にしたマス（R37）。古び具合は見た目の違いに数えない：古びない材料（木など）では見た目が変わらず、
+	 * 古び具合だけ違う案が「違う案」として並ぶのを防ぐため（design.md 2.13）。
+	 */
+	private static Cell fresh(Cell c) {
+		if (!(c.role() instanceof BuildingRole r) || r.fresh() == r) return c;
+		return Cell.of(r.fresh());
 	}
 
 	/** マスの材料の番号（材料を使わない役割は -1）。 */

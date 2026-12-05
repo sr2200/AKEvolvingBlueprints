@@ -41,6 +41,20 @@ class HouseFixRulesTest {
 		assertFalse(new FitSite().apply(p), "2回目は何も変えない");
 	}
 
+	/** T42：軒 2（R45）は、敷地が狭いと 1・0 に縮む。 */
+	@Test
+	void wideEavesShrinkOneByOne() {
+		HousePlan p = plan(Map.of("width", 7, "depth", 7, "eaves", 2), new Site(10, 15, 20));
+		assertEquals(2, p.eaves);
+		assertEquals(11, p.totalWidth());
+		assertTrue(new FitSite().apply(p));
+		assertEquals(1, p.eaves, "1 だけ縮めれば入る");
+		HousePlan q = plan(Map.of("width", 7, "depth", 7, "eaves", 2), new Site(8, 15, 20));
+		new FitSite().apply(q);
+		assertEquals(0, q.eaves);
+		assertEquals(7, q.width, "軒を縮めれば本体は縮めない");
+	}
+
 	@Test
 	void tooTallFlattensThePitchFirst() {
 		HousePlan p = plan(Map.of("width", 13, "depth", 13, "floors", 3, "floor_height", 5, "roof_pitch", 1, "eaves", 0), new Site(15, 15, 20));
@@ -103,6 +117,49 @@ class HouseFixRulesTest {
 		p.windows.addAll(List.of(new Window(Wall.LEFT, 0, 1, 1, 1), new Window(Wall.LEFT, 0, 2, 1, 1), new Window(Wall.LEFT, 0, 4, 1, 1)));
 		assertTrue(new WindowSpacing().apply(p));
 		assertEquals(List.of(1, 4), p.windows.stream().map(w -> w.along).toList());
+	}
+
+	/** T40：窓は列ごとにずれる。ずらせない時は、ふさがれた階だけ取る（R43）。 */
+	@Test
+	void windowColumnsMoveTogetherOrLoseOnlyTheBlockedFloor() {
+		HousePlan p = plan(Map.of("width", 9, "depth", 5, "floors", 2), BIG);
+		p.windows.clear();
+		Window down = new Window(Wall.FRONT, 0, p.doorAlong, 1, 1);
+		Window up = new Window(Wall.FRONT, 1, p.doorAlong, 1, 1);
+		p.windows.addAll(List.of(down, up));
+		assertTrue(new WindowsAvoid().apply(p));
+		assertNotEquals(p.doorAlong, down.along, "扉の上の窓はずれる");
+		assertEquals(down.along, up.along, "2階の窓もいっしょにずれる");
+
+		// 西の壁（長さ 5）：1階ははしごが along 1 をふさぐ。ずらす先は along 3 の列と近すぎる
+		p.stairs = false;
+		assertTrue(p.ladderOn(0));
+		p.windows.clear();
+		Window ladder0 = new Window(Wall.LEFT, 0, 1, 1, 1), ladder1 = new Window(Wall.LEFT, 1, 1, 1, 1);
+		Window other0 = new Window(Wall.LEFT, 0, 3, 1, 1), other1 = new Window(Wall.LEFT, 1, 3, 1, 1);
+		p.windows.addAll(List.of(ladder0, ladder1, other0, other1));
+		assertTrue(new WindowsAvoid().apply(p));
+		assertEquals(List.of(ladder1, other0, other1), p.windows, "ふさがれた1階の窓だけ取る");
+		assertEquals(1, ladder1.along, "2階の窓は列のまま");
+		assertTrue(BuildingChecks.house().passes(p));
+
+		// 近すぎる列は、全部の階で後の列を取る
+		p.windows.clear();
+		p.windows.addAll(List.of(new Window(Wall.BACK, 0, 1, 1, 1), new Window(Wall.BACK, 1, 2, 1, 1), new Window(Wall.BACK, 0, 2, 1, 1)));
+		assertTrue(new WindowSpacing().apply(p));
+		assertEquals(List.of(1), p.windows.stream().map(w -> w.along).toList());
+	}
+
+	@Test
+	void windowColumnsCheckFindsAnOffsetWindow() {
+		HousePlan p = plan(Map.of("width", 9, "depth", 7, "floors", 2), BIG);
+		p.windows.clear();
+		p.windows.addAll(List.of(new Window(Wall.BACK, 0, 2, 2, 1), new Window(Wall.BACK, 1, 3, 2, 1)));
+		assertFalse(BuildingChecks.house().passes(p), "列からずれた窓");
+		p.windows.get(1).along = 2;
+		assertTrue(BuildingChecks.house().passes(p));
+		p.windows.get(1).along = 5;
+		assertTrue(BuildingChecks.house().passes(p), "重ならなければ別の列");
 	}
 
 	@Test

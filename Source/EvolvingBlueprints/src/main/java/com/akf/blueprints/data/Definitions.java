@@ -5,6 +5,7 @@ import com.akf.blueprints.core.layout.LayoutBuilder;
 import com.akf.blueprints.core.layout.Layouts;
 import com.akf.blueprints.core.layout.MaterialGenes;
 import com.akf.blueprints.core.layout.Site;
+import com.akf.blueprints.core.layout.SiteFit;
 import com.akf.blueprints.core.shared.gene.GeneSpec;
 import com.akf.blueprints.core.shared.gene.KindSpec;
 import com.akf.blueprints.data.DecorationDef.Slot;
@@ -124,19 +125,44 @@ public final class Definitions {
 		}
 	}
 
-	private record GeneJson(String group, Optional<Integer> min, Optional<Integer> max, Optional<Integer> defaultValue, boolean swap) {
+	/** 遺伝子の {@code fit_site}（{@link SiteFit}）。{@code at_least} を省くと遺伝子の範囲の下。 */
+	private record FitJson(String axis, int minus, int per, Optional<Integer> atLeast) {
+		static final Codec<FitJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.STRING.fieldOf("axis").forGetter(FitJson::axis),
+				Codec.INT.optionalFieldOf("minus", 0).forGetter(FitJson::minus),
+				Codec.INT.optionalFieldOf("per", 1).forGetter(FitJson::per),
+				Codec.INT.optionalFieldOf("at_least").forGetter(FitJson::atLeast)
+		).apply(i, FitJson::new));
+
+		SiteFit toFit(String gene, int min) {
+			SiteFit.Axis a;
+			try {
+				a = SiteFit.Axis.valueOf(axis.toUpperCase(java.util.Locale.ROOT));
+			} catch (IllegalArgumentException e) {
+				throw new IllegalArgumentException("gene " + gene + ": unknown fit_site axis " + axis);
+			}
+			if (per < 1) throw new IllegalArgumentException("gene " + gene + ": fit_site per < 1");
+			return new SiteFit(a, minus, per, atLeast.orElse(min));
+		}
+	}
+
+	private record GeneJson(String group, Optional<Integer> min, Optional<Integer> max, Optional<Integer> defaultValue, boolean swap,
+			Optional<FitJson> fitSite, List<Integer> weights) {
 		static final Codec<GeneJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("group").forGetter(GeneJson::group),
 				Codec.INT.optionalFieldOf("min").forGetter(GeneJson::min),
 				Codec.INT.optionalFieldOf("max").forGetter(GeneJson::max),
 				Codec.INT.optionalFieldOf("default").forGetter(GeneJson::defaultValue),
-				Codec.BOOL.optionalFieldOf("swap", false).forGetter(GeneJson::swap)
+				Codec.BOOL.optionalFieldOf("swap", false).forGetter(GeneJson::swap),
+				FitJson.CODEC.optionalFieldOf("fit_site").forGetter(GeneJson::fitSite),
+				Codec.INT.listOf().optionalFieldOf("weights", List.of()).forGetter(GeneJson::weights)
 		).apply(i, GeneJson::new));
 
 		GeneSpec toSpec(String name) {
 			if (group.equals(MaterialGenes.GROUP)) return new GeneSpec(name, group, 0, 0, 0, swap); // 範囲は材料の組で決まる
 			if (min.isEmpty() || max.isEmpty()) throw new IllegalArgumentException("gene " + name + " needs min and max");
-			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap);
+			// 出やすさ（R45）：負の数・全部 0 は GeneSpec が断る（その種類は読まない）
+			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap, weights);
 		}
 	}
 
@@ -158,6 +184,25 @@ public final class Definitions {
 	}
 
 	private static final Codec<Map<String, Identifier>> MATERIAL_CODEC = Codec.unboundedMap(Codec.STRING, Identifier.CODEC);
+	/** 材料の一式の、古びた時の材料の項目（R37）。 */
+	private static final String WEATHERED = "weathered";
+
+	/** 材料の一式1つ（weathered を除いた形の一覧）を読む。 */
+	private static void parseMaterial(Identifier id, JsonElement json, Function<Identifier, Block> blocks, Map<Identifier, MaterialDef> materials,
+			List<String> warnings) {
+		parse("material", id, MATERIAL_CODEC, json, warnings).ifPresent(map -> {
+			EnumMap<Shape, Block> shapes = new EnumMap<>(Shape.class);
+			map.forEach((key, blockId) -> {
+				Optional<Shape> shape = Shape.byKey(key);
+				Block block = blocks.apply(blockId);
+				if (shape.isEmpty()) warnings.add("material " + id + ": unknown shape " + key);
+				else if (block == null) warnings.add("material " + id + ": unknown block " + blockId);
+				else shapes.put(shape.get(), block);
+			});
+			if (!shapes.containsKey(Shape.BLOCK)) warnings.add("material " + id + ": no usable block, skipped");
+			else materials.put(id, new MaterialDef(id, shapes));
+		});
+	}
 	private static final Codec<Map<String, List<Identifier>>> DECORATION_CODEC = Codec.unboundedMap(Codec.STRING, Identifier.CODEC.listOf());
 
 	/**
@@ -170,18 +215,31 @@ public final class Definitions {
 		List<String> warnings = new ArrayList<>();
 
 		Map<Identifier, MaterialDef> materials = new LinkedHashMap<>();
-		sorted(materialJson).forEach((id, json) -> parse("material", id, MATERIAL_CODEC, json, warnings).ifPresent(map -> {
-			EnumMap<Shape, Block> shapes = new EnumMap<>(Shape.class);
-			map.forEach((key, blockId) -> {
-				Optional<Shape> shape = Shape.byKey(key);
-				Block block = blocks.apply(blockId);
-				if (shape.isEmpty()) warnings.add("material " + id + ": unknown shape " + key);
-				else if (block == null) warnings.add("material " + id + ": unknown block " + blockId);
-				else shapes.put(shape.get(), block);
-			});
-			if (!shapes.containsKey(Shape.BLOCK)) warnings.add("material " + id + ": no usable block, skipped");
-			else materials.put(id, new MaterialDef(id, shapes));
-		}));
+		Map<Identifier, List<Identifier>> weatheredIds = new LinkedHashMap<>();
+		sorted(materialJson).forEach((id, raw) -> {
+			// weathered（古びた時の材料の並び、R37）は形ではないので、分けて読む
+			JsonElement json = raw;
+			if (raw.isJsonObject() && raw.getAsJsonObject().has(WEATHERED)) {
+				JsonObject copy = raw.getAsJsonObject().deepCopy();
+				JsonElement w = copy.remove(WEATHERED);
+				Identifier.CODEC.listOf().parse(JsonOps.INSTANCE, w).resultOrPartial(e -> warnings.add("material " + id + ": weathered: " + e))
+						.ifPresent(list -> weatheredIds.put(id, list));
+				json = copy;
+			}
+			parseMaterial(id, json, blocks, materials, warnings);
+		});
+		// 2回目：weathered の ID を材料の一式にする（無い ID は飛ばす）
+		weatheredIds.forEach((id, list) -> {
+			MaterialDef m = materials.get(id);
+			if (m == null) return;
+			List<MaterialDef> found = new ArrayList<>();
+			for (Identifier w : list) {
+				MaterialDef d = materials.get(w);
+				if (d == null) warnings.add("material " + id + ": unknown weathered material " + w);
+				else found.add(d);
+			}
+			materials.put(id, new MaterialDef(id, m.blocks(), found));
+		});
 
 		Map<Identifier, DecorationDef> decorations = new LinkedHashMap<>();
 		sorted(decorationJson).forEach((id, json) -> parse("decoration", id, DECORATION_CODEC, json, warnings).ifPresent(map -> {
@@ -242,10 +300,12 @@ public final class Definitions {
 				return;
 			}
 			try {
-				KindSpec spec = new KindSpec(id.toString(), genes(json));
-				Site max = k.maxSite().toSite(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+				Map<String, SiteFit> fits = new LinkedHashMap<>();
+				KindSpec spec = new KindSpec(id.toString(), genes(json, fits));
+				// Mod 全体の最大（Site.MAX_*）より大きい max_site は、そこまでにする
+				Site max = k.maxSite().toSite(Site.MAX_SIDE, Site.MAX_SIDE, Site.MAX_HEIGHT);
 				Site def = k.defaultSite().toSite(max.width(), max.depth(), max.height());
-				kinds.put(id, new KindDef(id, builder.get(), spec, def, max));
+				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits));
 			} catch (IllegalArgumentException | IllegalStateException e) {
 				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
 			}
@@ -254,14 +314,16 @@ public final class Definitions {
 		return new Loaded(new Definitions(kinds, palettes, materials, decorations), List.copyOf(warnings));
 	}
 
-	/** 種類の {@code genes}。JSON に書いた順に並べる（まとまりの順もこの順）。 */
-	private static List<GeneSpec> genes(JsonElement json) {
+	/** 種類の {@code genes}。JSON に書いた順に並べる（まとまりの順もこの順）。{@code fit_site} は {@code fits} に入れる。 */
+	private static List<GeneSpec> genes(JsonElement json, Map<String, SiteFit> fits) {
 		JsonElement genes = json.getAsJsonObject().get("genes");
 		if (genes == null || !genes.isJsonObject()) throw new IllegalArgumentException("no genes");
 		List<GeneSpec> out = new ArrayList<>();
 		for (Map.Entry<String, JsonElement> e : ((JsonObject) genes).entrySet()) {
 			GeneJson g = GeneJson.CODEC.parse(JsonOps.INSTANCE, e.getValue()).getOrThrow(msg -> new IllegalArgumentException("gene " + e.getKey() + ": " + msg));
-			out.add(g.toSpec(e.getKey()));
+			GeneSpec spec = g.toSpec(e.getKey());
+			out.add(spec);
+			if (g.fitSite().isPresent() && !spec.group().equals(MaterialGenes.GROUP)) fits.put(spec.name(), g.fitSite().get().toFit(spec.name(), spec.min()));
 		}
 		return out;
 	}

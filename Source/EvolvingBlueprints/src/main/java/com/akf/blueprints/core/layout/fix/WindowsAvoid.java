@@ -5,13 +5,17 @@ import com.akf.blueprints.core.layout.HousePlan.Wall;
 import com.akf.blueprints.core.layout.HousePlan.Window;
 import com.akf.blueprints.core.layout.HousePlan.Wing;
 import com.akf.blueprints.core.shared.fix.FixRule;
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * 小屋：窓は角・扉・張り出し・煙突・はしごの壁に重ならない。重なる窓は 1〜2 マスずらし、ずらせなければ取る。
+ * 小屋：窓は角・扉・張り出し・煙突・はしごの壁に重ならない（R43、design.md 2.15）。
+ * 窓は列（同じ壁・同じ {@code along}）ごとに見る。列の中の1つでもふさがれたら、列の全部を同じだけ 1〜2 マスずらす。
+ * ずらせなければ、ふさがれた階の窓だけ取る（その壁のその階の窓が無くなる時は、先に 3 マスまでずらしてみる）。
  */
 public final class WindowsAvoid implements FixRule<HousePlan> {
 	private static final int[] SHIFTS = {1, -1, 2, -2};
+	private static final int[] FAR_SHIFTS = {3, -3};
 
 	@Override
 	public String id() {
@@ -21,22 +25,61 @@ public final class WindowsAvoid implements FixRule<HousePlan> {
 	@Override
 	public boolean apply(HousePlan p) {
 		boolean changed = false;
-		for (Iterator<Window> it = p.windows.iterator(); it.hasNext(); ) {
-			Window w = it.next();
-			if (!blocked(p, w, w.along)) continue;
+		for (List<Window> column : columns(p.windows)) {
+			List<Window> blockedOnes = new ArrayList<>();
+			for (Window w : column) if (blocked(p, w, w.along)) blockedOnes.add(w);
+			if (blockedOnes.isEmpty()) continue;
 			changed = true;
-			int moved = -1;
-			for (int s : SHIFTS) {
-				int a = w.along + s;
-				if (!blocked(p, w, a) && spaced(p, w, a)) {
-					moved = a;
+			if (shift(p, column, SHIFTS)) continue;
+			boolean emptiesAWall = blockedOnes.stream().anyMatch(w -> onlyWindowOn(p, w));
+			if (emptiesAWall && shift(p, column, FAR_SHIFTS)) continue;
+			p.windows.removeAll(blockedOnes);
+		}
+		return changed;
+	}
+
+	/** 窓を列（同じ壁・同じ {@code along}）に分ける。並びは最初に出た順。 */
+	public static List<List<Window>> columns(List<Window> windows) {
+		List<List<Window>> out = new ArrayList<>();
+		for (Window w : windows) {
+			List<Window> col = null;
+			for (List<Window> c : out) {
+				Window first = c.get(0);
+				if (first.wall == w.wall && first.along == w.along) {
+					col = c;
 					break;
 				}
 			}
-			if (moved >= 0) w.along = moved;
-			else it.remove();
+			if (col == null) out.add(col = new ArrayList<>());
+			col.add(w);
 		}
-		return changed;
+		return out;
+	}
+
+	/** 列の全部を、どの階でもふさがれず、ほかの窓と間が空く所へずらす。できたら true。 */
+	private static boolean shift(HousePlan p, List<Window> column, int[] shifts) {
+		int along = column.get(0).along;
+		for (int s : shifts) {
+			int a = along + s;
+			boolean ok = true;
+			for (Window w : column) {
+				if (blocked(p, w, a) || !spaced(p, w, a, column)) {
+					ok = false;
+					break;
+				}
+			}
+			if (ok) {
+				for (Window w : column) w.along = a;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** その壁のその階に、窓が {@code w} しか無いか。 */
+	private static boolean onlyWindowOn(HousePlan p, Window w) {
+		for (Window o : p.windows) if (o != w && o.wall == w.wall && o.floor == w.floor) return false;
+		return true;
 	}
 
 	/** {@code along} に置いた窓 {@code w} が、角・扉・張り出し・煙突・はしごに重なるか。 */
@@ -51,11 +94,11 @@ public final class WindowsAvoid implements FixRule<HousePlan> {
 		return w.wall == Wall.LEFT && p.ladderOn(w.floor) && along <= 1;
 	}
 
-	/** {@code along} に置いた窓 {@code w} と、同じ壁・同じ階のほかの窓との間が1マス以上あるか。 */
-	static boolean spaced(HousePlan p, Window w, int along) {
+	/** {@code along} に置いた窓 {@code w} と、同じ壁・同じ階のほかの窓（{@code skip} の中は見ない）との間が1マス以上あるか。 */
+	static boolean spaced(HousePlan p, Window w, int along, List<Window> skip) {
 		int end = along + w.width - 1;
 		for (Window o : p.windows) {
-			if (o == w || o.wall != w.wall || o.floor != w.floor) continue;
+			if (skip.contains(o) || o.wall != w.wall || o.floor != w.floor) continue;
 			if (o.along <= end + 1 && o.end() >= along - 1) return false;
 		}
 		return true;

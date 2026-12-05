@@ -25,4 +25,9 @@ public final class BuildingChecks {
 				new Reachable(layout.start(), layout.rooms(), CLEARANCE, MAX_DROP),
 				new Covered(layout.inside(), r -> r == BuildingRole.KEEP)));
 	}
+
+	/** 小屋の形（直した後の {@link HousePlan}）の確かめ：窓の列（R43）。 */
+	public static Checker<HousePlan> house() {
+		return new Checker<>(List.of(new WindowColumns()));
+	}
 }

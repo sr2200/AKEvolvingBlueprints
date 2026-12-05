@@ -93,6 +93,33 @@ public final class Roof {
 		}
 	}
 
+	/**
+	 * 屋根のふち（高さの表の長方形のいちばん外のマス）を縁取りにする。{@link #place} の後に呼ぶ。
+	 * 屋根の役割のマスだけを、同じ形（向き・角）の縁取りの役割に変える。変えた数を返す。
+	 */
+	public static int trim(RoleGrid g, int rx0, int rz0, int[][] lv, int baseY) {
+		int rw = lv.length, rd = lv[0].length, n = 0;
+		for (int i = 0; i < rw; i++) {
+			for (int j = 0; j < rd; j++) {
+				if (i != 0 && j != 0 && i != rw - 1 && j != rd - 1) continue;
+				int x = rx0 + i, y = baseY + lv[i][j], z = rz0 + j;
+				if (!g.inBounds(x, y, z)) continue;
+				Cell c = g.get(x, y, z);
+				if (c == null || !(c.role() instanceof BuildingRole r)) continue;
+				BuildingRole to = switch (r) {
+					case ROOF -> BuildingRole.ROOF_TRIM;
+					case ROOF_EDGE -> BuildingRole.ROOF_TRIM_EDGE;
+					case ROOF_TOP -> BuildingRole.ROOF_TRIM_TOP;
+					default -> null;
+				};
+				if (to == null) continue;
+				g.set(x, y, z, new Cell(to, c.facing(), c.corner()));
+				n++;
+			}
+		}
+		return n;
+	}
+
 	static boolean open(RoleGrid g, int x, int y, int z) {
 		var r = g.role(x, y, z);
 		return r == BuildingRole.KEEP || r == BuildingRole.AIR;

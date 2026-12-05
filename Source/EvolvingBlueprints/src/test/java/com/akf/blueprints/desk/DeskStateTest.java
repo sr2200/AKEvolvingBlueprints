@@ -88,6 +88,23 @@ class DeskStateTest {
 	}
 
 	@Test
+	void firstReturnsToTheFirstGeneration() {
+		assertEquals(Optional.of(Notice.NO_HISTORY), desk.first(defs));
+		DeskState.Snapshot start = desk.current();
+		desk.select(2, false);
+		desk.next(defs, null, random);
+		desk.reject(defs, random);
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		assertEquals(2, desk.current().generation());
+		assertEquals(Optional.empty(), desk.first(defs));
+		assertEquals(0, desk.current().generation());
+		assertEquals(start.candidates(), desk.current().candidates());
+		assertEquals(List.of(2), desk.current().selected(), "first restores how the designs were picked");
+		assertFalse(desk.canGoBack(), "the later history is gone");
+	}
+
+	@Test
 	void crossTwoAndRejectAndAllLocked() {
 		desk.select(0, false);
 		desk.select(1, false);

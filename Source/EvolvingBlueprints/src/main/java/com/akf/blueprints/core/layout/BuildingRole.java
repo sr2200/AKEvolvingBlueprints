@@ -22,6 +22,14 @@ public enum BuildingRole implements Role {
 	ROOF_EDGE(true, false, true, false),
 	/** 屋根のてっぺんと、段の差を埋める所（全部のブロック）。 */
 	ROOF_TOP(true, false, true, false),
+	/** 屋根のふちの縁取り（柱と梁の材料の階段）。向き・角の形は {@link #ROOF} と同じ。 */
+	ROOF_TRIM(true, false, true, false),
+	/** 屋根のふちの縁取り（柱と梁の材料のハーフブロック）。 */
+	ROOF_TRIM_EDGE(true, false, true, false),
+	/** 屋根のふちの縁取り（柱と梁の材料の全部のブロック）。 */
+	ROOF_TRIM_TOP(true, false, true, false),
+	/** 張り出しの下の腕木（柱と梁の材料の、逆さの階段）。向きは、はり付く壁の方。 */
+	BRACKET(true, false, true, false),
 	WINDOW(true, false, true, false),
 	DOOR_LOWER(true, true, false, false),
 	DOOR_UPPER(true, true, false, false),

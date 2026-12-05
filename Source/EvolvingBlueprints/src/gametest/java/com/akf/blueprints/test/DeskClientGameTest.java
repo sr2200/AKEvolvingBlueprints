@@ -1,6 +1,11 @@
 package com.akf.blueprints.test;
 
 import com.akf.blueprints.block.DraftingDeskBlockEntity;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.client.input.KeyEvent;
 import com.akf.blueprints.client.ClientDefinitions;
 import com.akf.blueprints.client.DeskMeshes;
 import com.akf.blueprints.client.DraftingDeskScreen;
@@ -60,14 +65,31 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_next");
 
+			// 最初へ：確かめが出て、「戻す」で最初の世代に戻る
+			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.first").getString()));
+			context.waitTicks(2);
+			context.takeScreenshot("desk_screen_first_ask");
+			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.first.confirm").getString()));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().generation() == 0 && !m.view().canBack(), 100);
+
 			// 塔に変える
 			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:tower", 0, 0, 0)));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("tower"), 100);
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_tower");
 
-			context.setScreen(() -> null);
+			// 閉じるボタンで閉じる
+			context.runOnClient(c -> press(c.gui.screen(), "×"));
+			context.waitFor(c -> c.gui.screen() == null && !(c.player.containerMenu instanceof DeskMenu), 100);
 			context.waitTicks(2);
 		}
+	}
+
+	/** 画面の中の、文字が {@code text} の見えていて押せるボタンを押す。 */
+	private static void press(Screen screen, String text) {
+		Button button = screen.children().stream()
+				.filter(w -> w instanceof Button b && b.visible && b.active && b.getMessage().getString().equals(text)).map(w -> (Button) w)
+				.findFirst().orElseThrow(() -> new AssertionError("no button: " + text));
+		button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
 	}
 }

@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
  * 机の操作（design.md 4.4）。
  *
  * @param containerId 開いている机のメニューの番号
- * @param action      {@code select}・{@code next}・{@code reject}・{@code back}・{@code lock}・{@code change}・{@code kind}・{@code palette}・{@code site}・{@code take_input}
+ * @param action      {@code select}・{@code next}・{@code reject}・{@code back}・{@code first}・{@code lock}・{@code change}・{@code kind}・{@code palette}・{@code site}・{@code take_input}
  * @param text        まとまりの ID・変化の大きさ・種類や材料の組の ID（使わない時は空）
  * @param a           枠の番号・敷地の幅（使わない時は 0）
  * @param b           敷地の奥行き

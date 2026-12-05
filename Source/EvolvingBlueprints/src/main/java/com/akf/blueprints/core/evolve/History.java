@@ -40,6 +40,13 @@ public final class History<T> {
 		return Optional.ofNullable(steps.pollLast());
 	}
 
+	/** 覚えている中でいちばん前に戻る。それより後の覚えは消える。覚えが無ければ空。 */
+	public Optional<T> first() {
+		Optional<T> oldest = Optional.ofNullable(steps.peekFirst());
+		steps.clear();
+		return oldest;
+	}
+
 	public boolean canGoBack() {
 		return !steps.isEmpty();
 	}

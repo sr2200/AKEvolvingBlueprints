@@ -37,6 +37,7 @@ public final class TowerLayout implements LayoutBuilder {
 			GeneSpec.of("foundation", "shape", 0, 2, 0),
 			new GeneSpec("roof_shape", "roof", 0, 2, 0, true),
 			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
+			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			new GeneSpec("door_pos", "openings", 0, 3, 0, true),
 			GeneSpec.of("slit_gap", "openings", 2, 5, 3),
 			GeneSpec.of("wall", "materials", 0, 7, 0),
@@ -162,7 +163,8 @@ public final class TowerLayout implements LayoutBuilder {
 				if (base.edge(x, front)) g.set(x, f + 2, front + 1, Cell.of(DECOR_LIGHT, Dir.SOUTH));
 			}
 		}
-		if (p.banner) g.set(cx, f + 3, front + 1, Cell.of(DECOR_BANNER, Dir.SOUTH));
+		// 旗は扉の上端から1マス空ける（壁の旗は下へ垂れるので、すぐ上だと扉にかかる）
+		if (p.banner) g.set(cx, f + 4, front + 1, Cell.of(DECOR_BANNER, Dir.SOUTH));
 
 		// 見張り台
 		if (p.balcony == 1 && n >= 2 || p.balcony == 2) {
@@ -196,7 +198,11 @@ public final class TowerLayout implements LayoutBuilder {
 				}
 			}
 			Roof.place(g, r0, r0, lv, top + 1);
+			if (p.roofTrim) Roof.trim(g, r0, r0, lv, top + 1);
 		}
+
+		// はり付ける壁の無い明かり・旗を取る（細い窓の前の旗など）
+		DecorSupport.prune(g);
 
 		// 扉の前1マスは空ける
 		g.set(cx, f + 1, front + 1, AIR);

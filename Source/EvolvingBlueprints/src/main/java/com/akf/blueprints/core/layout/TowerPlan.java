@@ -23,6 +23,8 @@ public final class TowerPlan extends BuildingPlan {
 	public int balcony;
 	public RoofShape roof;
 	public int pitch;
+	/** 屋根のふちを柱と梁の材料で縁取るか。 */
+	public boolean roofTrim;
 	/** 屋根の軒の出（とんがり・切妻で 1。はみ出す時は 0）。 */
 	public int roofEave = 1;
 	/** 扉の面（0 南・1 西・2 北・3 東）。 */
@@ -44,6 +46,7 @@ public final class TowerPlan extends BuildingPlan {
 		p.taper = gene(g, "taper", 0, 0, 3);
 		p.balcony = gene(g, "balcony", 0, 0, 2);
 		p.foundation = gene(g, "foundation", 0, 0, 3);
+		p.roofTrim = g.get("roof_trim", 0) != 0;
 		p.roof = switch (g.get("roof_shape", 0)) {
 			case 1 -> RoofShape.FLAT;
 			case 2 -> RoofShape.GABLE;

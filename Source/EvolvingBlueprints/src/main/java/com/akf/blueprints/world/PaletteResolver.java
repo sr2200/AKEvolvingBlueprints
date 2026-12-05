@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 
 /**
@@ -64,6 +65,10 @@ public final class PaletteResolver {
 			case ROOF -> stairs("roof_mat", facing, cell.corner());
 			case ROOF_EDGE -> block("roof_mat", Shape.SLAB);
 			case ROOF_TOP -> block("roof_mat", Shape.BLOCK);
+			case ROOF_TRIM -> stairs("frame", facing, cell.corner());
+			case ROOF_TRIM_EDGE -> block("frame", Shape.SLAB);
+			case ROOF_TRIM_TOP -> block("frame", Shape.BLOCK);
+			case BRACKET -> stairs("frame", facing, Corner.STRAIGHT).trySetValue(BlockStateProperties.HALF, Half.TOP);
 			case WINDOW -> block("glass", Shape.PANE);
 			case DOOR_LOWER -> door(facing, DoubleBlockHalf.LOWER);
 			case DOOR_UPPER -> door(facing, DoubleBlockHalf.UPPER);

@@ -267,6 +267,15 @@ public final class DeskState {
 		return Optional.empty();
 	}
 
+	/** 最初へ（R7）：覚えている中でいちばん前の世代に一度に戻す。それより後の記録は消える（「戻る」を続けて押したのと同じ）。 */
+	public Optional<Notice> first(Definitions defs) {
+		Optional<Snapshot> oldest = history.first();
+		if (oldest.isEmpty()) return Optional.of(Notice.NO_HISTORY);
+		current = oldest.get();
+		resolve(defs).ifPresent(r -> site = DeskRules.clampSite(r.kind(), site.width(), site.depth(), site.height()));
+		return Optional.empty();
+	}
+
 	/** まとまりを止める・止めない（R6）。種類に無いまとまりは何もしない。 */
 	public void toggleLock(Definitions defs, String group) {
 		Optional<Resolved> r = resolve(defs);

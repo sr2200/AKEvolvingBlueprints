@@ -111,6 +111,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 			case "next" -> state.next(defs, BlueprintItem.blueprint(input), random());
 			case "reject" -> state.reject(defs, random());
 			case "back" -> state.back(defs);
+			case "first" -> state.first(defs);
 			case "lock" -> {
 				state.toggleLock(defs, text);
 				yield Optional.empty();

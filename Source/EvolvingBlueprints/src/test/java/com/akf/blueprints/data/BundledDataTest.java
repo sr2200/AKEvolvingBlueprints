@@ -37,6 +37,9 @@ class BundledDataTest {
 			"tea_house", "torii", "stone_lantern", "bell_tower_jp");
 	/** 洋風の種類（段階12g、R60）。 */
 	static final List<String> WESTERN = List.of("tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle");
+	/** 現代の種類（段階12g、R58）。 */
+	static final List<String> MODERN = List.of("modern_house", "apartment", "mansion", "office", "shop", "station", "school", "garage",
+			"greenhouse");
 
 	@Test
 	void bundledDataHasNoWarnings() {
@@ -47,6 +50,7 @@ class BundledDataTest {
 				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate"));
 		kinds.addAll(JAPANESE); // 段階12g
 		kinds.addAll(WESTERN);
+		kinds.addAll(MODERN);
 		assertEquals(kinds, defs.kinds().stream().map(k -> k.id().getPath()).collect(Collectors.toSet()));
 		assertEquals(PALETTES, defs.palettes().stream().map(p -> p.id().getPath()).collect(Collectors.toSet()));
 		// 使われていない材料・飾りが無い（書き間違いの見落としを防ぐ）

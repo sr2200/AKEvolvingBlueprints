@@ -42,6 +42,26 @@ KINDS = {
                         default_site=(17, 15, 16), max_site=(23, 19, 20)),
     'castle': dict(name=('洋風の城', 'Castle'), base='cottage', order=560, category='large', tab='western', default_palette='medieval',
                    default_site=(27, 27, 24), max_site=(31, 31, 40)),
+    # ---- 現代（R58） ----
+    'modern_house': dict(name=('現代の家', 'Modern House'), base='cottage', order=700, category='main', tab='modern', default_palette='modern',
+                         default_site=(15, 13, 14), max_site=(19, 17, 18)),
+    'apartment': dict(name=('アパート', 'Apartment'), base='cottage', order=710, category='main', tab='modern', default_palette='modern',
+                      default_site=(19, 13, 18), max_site=(25, 17, 22)),
+    'mansion': dict(name=('マンション', 'Apartment Block'), base='cottage', order=720, category='large', tab='modern', default_palette='modern',
+                    default_site=(19, 17, 22), max_site=(25, 21, 26)),
+    'office': dict(name=('ビル', 'Office Building'), base='cottage', order=730, category='large', tab='modern', default_palette='modern',
+                   default_site=(17, 17, 22), max_site=(23, 21, 28),
+                   fit_site={'floors': {'axis': 'height', 'minus': 4, 'per': 5, 'at_least': 3}}),
+    'shop': dict(name=('お店', 'Shop'), base='cottage', order=740, category='small', tab='modern', default_palette='modern',
+                 default_site=(13, 11, 10), max_site=(17, 15, 14)),
+    'station': dict(name=('駅', 'Station'), base='gazebo', order=750, category='large', tab='modern', default_palette='modern',
+                    default_site=(13, 13, 10), max_site=(17, 17, 12), min_site=(9, 9, 7)),
+    'school': dict(name=('学校', 'School'), base='cottage', order=760, category='large', tab='modern', default_palette='modern',
+                   default_site=(25, 17, 18), max_site=(31, 21, 24)),
+    'garage': dict(name=('ガレージ', 'Garage'), base='barn', order=770, category='small', tab='modern', default_palette='modern',
+                   default_site=(13, 15, 10), max_site=(15, 17, 12), min_site=(9, 11, 8)),
+    'greenhouse': dict(name=('温室', 'Greenhouse'), base='cottage', order=780, category='main', tab='modern', default_palette='modern',
+                       default_site=(13, 15, 10), max_site=(17, 19, 14)),
 }
 
 # (元の種類, 遺伝子, 値) → (ja, en)。元の種類に名前が無い値

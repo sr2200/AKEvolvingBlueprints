@@ -355,4 +355,192 @@ public final class Presets {
 			.build();
 
 	public static final List<LayoutBuilder> WESTERN = List.of(CHURCH, CLOCK_TOWER, CASTLE, TAVERN, SMITHY, BAKERY, MARKET_HALL);
+
+	// ---- 手を加える処理（現代から） ----
+
+	/** 壁の面：正面（扉の側）・横・裏。 */
+	enum Face {
+		FRONT, SIDE, BACK
+	}
+
+	/**
+	 * 外が空いている壁を窓（ガラス）にする（R58）。{@code faces} の面の、{@code ground}（いちばん下の階）か {@code upper}（その上の階）の壁だけ。
+	 * はしごの付いた壁と、扉の上の壁は残す。
+	 */
+	static PresetLayout.Finish glassWalls(java.util.Set<Face> faces, boolean ground, boolean upper) {
+		return (l, genome, site) -> {
+			RoleGrid g = l.grid();
+			Object[] d = door(g);
+			if (d == null) return l;
+			int[] p = (int[]) d[0];
+			Dir out = (Dir) d[1];
+			int top = p[1] + Math.max(2, genome.get("floor_height", 3)) - 1; // いちばん下の階の天井の下
+			List<int[]> to = new ArrayList<>();
+			g.forEach((x, y, z, c) -> {
+				if (!(c.role() instanceof BuildingRole r) || !wallLike(r)) return;
+				if (y < p[1] || (y <= top ? !ground : !upper)) return;
+				if (x == p[0] && z == p[2] && y > p[1]) return; // 扉の上
+				Dir face = null;
+				for (Dir dir : Dir.values()) {
+					int nx = x + dir.dx(), nz = z + dir.dz();
+					if (g.inBounds(nx, y, nz) && (g.role(nx, y, nz) == LADDER || g.role(nx, y, nz) == DECOR_SIGN)) return; // はしご・看板の付いた壁は残す
+					if (outside(g, x, y, z, dir)) face = dir;
+				}
+				if (face == null) return;
+				Face f = face == out ? Face.FRONT : face == out.opposite() ? Face.BACK : Face.SIDE;
+				if (faces.contains(f)) to.add(new int[] {x, y, z});
+			});
+			for (int[] q : to) {
+				Cell c = g.get(q[0], q[1], q[2]);
+				g.set(q[0], q[1], q[2], new Cell(WINDOW, c.facing(), c.corner()));
+			}
+			DecorSupport.prune(g);
+			return l;
+		};
+	}
+
+	/** {@code (x, y, z)} から {@code dir} へまっすぐ、空いたマスだけで敷地の端まで行けるか（その向きが外か）。 */
+	private static boolean outside(RoleGrid g, int x, int y, int z, Dir dir) {
+		int nx = x + dir.dx(), nz = z + dir.dz();
+		if (!g.inBounds(nx, y, nz)) return false;
+		for (; g.inBounds(nx, y, nz); nx += dir.dx(), nz += dir.dz()) {
+			if (!(g.role(nx, y, nz) instanceof BuildingRole r) || !r.open()) return false;
+		}
+		return true;
+	}
+
+	/** 扉の上の、いちばん高い外が空いた壁に、時計の文字盤を1つ付ける（学校）。 */
+	static Layout clockAboveDoor(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		Object[] d = door(g);
+		if (d == null) return l;
+		int[] p = (int[]) d[0];
+		Dir out = (Dir) d[1];
+		for (int y = g.height() - 1; y > p[1] + 1; y--) {
+			if (!(g.role(p[0], y, p[2]) instanceof BuildingRole r) || !wallLike(r)) continue;
+			int ox = p[0] + out.dx(), oz = p[2] + out.dz();
+			if (!g.inBounds(ox, y, oz) || !((BuildingRole) g.role(ox, y, oz)).open()) continue;
+			g.set(p[0], y, p[2], DECOR_CLOCK);
+			return l;
+		}
+		return l;
+	}
+
+	/** 中の床に、1列おきに畑（耕した土と育った作物）を作る（温室）。扉からまっすぐの列は通り道に残す。行けない所ができるなら作らない。 */
+	static Layout cropsInside(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		Object[] d = door(g);
+		if (d == null) return l;
+		int[] p = (int[]) d[0];
+		Dir out = (Dir) d[1];
+		Dir side = out.clockwise();
+		int y = p[1];
+		List<Pos> crops = new ArrayList<>();
+		for (int x = 0; x < g.width(); x++) {
+			for (int z = 0; z < g.depth(); z++) {
+				int s = (x - p[0]) * side.dx() + (z - p[2]) * side.dz();
+				if (s % 2 == 0) continue; // 扉の列と、1列おきは通り道
+				if (g.role(x, y, z) != AIR || g.role(x, y - 1, z) != FLOOR || !g.inBounds(x, y + 1, z) || g.role(x, y + 1, z) != AIR) continue;
+				boolean nearStairs = false, nearWall = true;
+				int walls = 0;
+				for (Dir dir : Dir.values()) {
+					BuildingRole r = (BuildingRole) g.role(x + dir.dx(), y, z + dir.dz());
+					if (r == STAIR || r == LADDER || r == DOOR_LOWER || r == FURNACE) nearStairs = true;
+					if (r != AIR && r != CROP) walls++;
+				}
+				if (nearStairs || walls > 2) continue;
+				crops.add(new Pos(x, y, z));
+			}
+		}
+		if (crops.isEmpty()) return l;
+		for (Pos q : crops) {
+			g.set(q.x(), q.y() - 1, q.z(), FARMLAND);
+			g.set(q.x(), q.y(), q.z(), CROP);
+		}
+		java.util.Set<Pos> at = new java.util.HashSet<>(crops);
+		List<List<Pos>> rooms = new ArrayList<>();
+		for (List<Pos> room : l.rooms()) rooms.add(room.stream().filter(q -> !at.contains(q)).toList());
+		List<Pos> inside = l.inside().stream().filter(q -> !at.contains(q)).toList();
+		Layout done = new Layout(g, l.start(), rooms, inside, l.materials(), l.fixes());
+		if (BuildingChecks.of(done).passes(g)) return done;
+		for (Pos q : crops) {
+			g.set(q.x(), q.y() - 1, q.z(), FLOOR);
+			g.set(q.x(), q.y(), q.z(), AIR);
+		}
+		return l;
+	}
+
+	// ---- 現代（R58） ----
+
+	private static final java.util.Set<Face> ALL_FACES = java.util.EnumSet.allOf(Face.class);
+
+	/** 現代の家の元：平らな屋根・煙突なし・よろい戸なし。 */
+	private static PresetLayout.Builder modern(String id) {
+		return cottage(id).fix("plan", 0).fix("engawa", 0).fix("dormers", 0).fix("chimney", 0).fix("shutters", 0).fix("window_boxes", 0)
+				.fix("window_shape", 0).fix("lower_wall", 0);
+	}
+
+	/** 現代の家：平らな屋根の箱、2階の張り出し（上の箱のずれ）、裏は全面ガラス。 */
+	public static final PresetLayout MODERN_HOUSE = modern("modern_house")
+			.range("width", 7, 13, 9).range("depth", 7, 11, 9).range("floors", 1, 2, 2).range("jetty", 0, 1, 1)
+			.fix("roof_shape", 3).range("window_size", 1, 2, 2).fix("banner", 0)
+			.finish(glassWalls(java.util.EnumSet.of(Face.BACK), true, true))
+			.build();
+
+	/** アパート：横に長い 2〜3階。窓が並ぶ。 */
+	public static final PresetLayout APARTMENT = modern("apartment")
+			.range("width", 11, 19, 13).range("depth", 7, 11, 9).range("floors", 2, 3, 3)
+			.choose("roof_shape", 0, 3, 0).range("window_gap", 2, 3, 2).fix("window_size", 1).fix("jetty", 0).fix("porch", 0)
+			.build();
+
+	/** マンション：4階建て、平らな屋根、大きな窓、明かり。 */
+	public static final PresetLayout MANSION = modern("mansion")
+			.range("width", 11, 19, 13).range("depth", 9, 15, 11).fix("floors", 4).fix("floor_height", 3)
+			.fix("roof_shape", 3).range("window_gap", 2, 3, 2).range("window_size", 1, 2, 2).fix("jetty", 0).fix("lights", 1)
+			.build();
+
+	/** ビル：3〜4階、上の階は全面ガラス。入口のひさし（ポーチ）。 */
+	public static final PresetLayout OFFICE = modern("office")
+			.range("width", 9, 17, 11).range("depth", 9, 15, 11).range("floors", 3, 4, 4).range("floor_height", 3, 4, 3)
+			.fix("roof_shape", 3).fix("window_size", 2).fix("jetty", 0).range("porch", 0, 1, 1).fix("planters", 0)
+			.finish(glassWalls(ALL_FACES, false, true))
+			.build();
+
+	/** お店：平屋、正面は全面ガラス、扉の横に看板。 */
+	public static final PresetLayout SHOP = modern("shop")
+			.range("width", 7, 11, 7).range("depth", 5, 9, 7).fix("floors", 1)
+			.choose("roof_shape", 0, 3, 0, 1).fix("window_size", 2).fix("jetty", 0).range("porch", 0, 1, 1)
+			.finish(Presets::signByDoor).finish(glassWalls(java.util.EnumSet.of(Face.FRONT), true, false))
+			.build();
+
+	/** 駅：高い床（ホーム）の上に、柱と屋根。ベンチと明かり。 */
+	public static final PresetLayout STATION = PresetLayout.of("station", Layouts.GAZEBO)
+			.fix("plan", 0).range("size", 9, 13, 11).range("post_height", 3, 4, 3).fix("floor_raise", 1)
+			.fix("roof_shape", 0).fix("railing", 0).fix("benches", 1).fix("lights", 1)
+			.minSite(new Site(9, 9, 7))
+			.build();
+
+	/** 学校：横に長い 2階建て。窓の列。正面の上に時計。 */
+	public static final PresetLayout SCHOOL = modern("school")
+			.range("width", 15, 25, 19).range("depth", 9, 13, 11).fix("floors", 2)
+			.choose("roof_shape", 1, 0, 1, 3).range("window_gap", 2, 3, 2).range("window_size", 1, 2, 1).fix("jetty", 0)
+			.range("porch", 0, 1, 1)
+			.finish(Presets::clockAboveDoor)
+			.build();
+
+	/** ガレージ：納屋の作りで、大きな入口。屋根裏・馬房・干し草なし。 */
+	public static final PresetLayout GARAGE = PresetLayout.of("garage", Layouts.BARN)
+			.range("width", 7, 11, 9).range("depth", 9, 13, 9).range("wall_height", 4, 5, 4).fix("loft", 0).fix("lean_to", 0)
+			.choose("roof_shape", 0, 0, 2).choose("big_door", 0, 0, 2).fix("stalls", 0).fix("hay", 0).fix("lower_wall", 0)
+			.build();
+
+	/** 温室：平屋、壁は全面ガラス、中に畑。 */
+	public static final PresetLayout GREENHOUSE = modern("greenhouse")
+			.range("width", 7, 13, 9).range("depth", 7, 13, 11).fix("floors", 1).fix("floor_height", 4)
+			.choose("roof_shape", 0, 0, 1).fix("window_size", 2).fix("jetty", 0).fix("porch", 0).fix("planters", 0).fix("lights", 0)
+			.fix("banner", 0).fix("wall_depth", 0)
+			.finish(glassWalls(ALL_FACES, true, true)).finish(Presets::cropsInside)
+			.build();
+
+	public static final List<LayoutBuilder> MODERN = List.of(MODERN_HOUSE, APARTMENT, MANSION, OFFICE, SHOP, STATION, SCHOOL, GARAGE, GREENHOUSE);
 }

@@ -33,7 +33,7 @@ public final class Layouts {
 	/** 全部の手順。{@link Presets} がこのクラスの手順を使うので、初めて使う時に作る（初期化の順で null にならないように）。 */
 	private static final class All {
 		static final List<LayoutBuilder> LIST = join(List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER,
-				LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED), Presets.JAPANESE, Presets.WESTERN);
+				LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED), Presets.JAPANESE, Presets.WESTERN, Presets.MODERN);
 
 		@SafeVarargs
 		private static List<LayoutBuilder> join(List<LayoutBuilder>... lists) {

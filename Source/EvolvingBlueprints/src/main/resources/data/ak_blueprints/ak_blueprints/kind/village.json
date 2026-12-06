@@ -3,6 +3,7 @@
 	"order": 290,
 	"category": "large",
 	"tab": "basic",
+	"hidden": true,
 	"default_site": {
 		"width": 31,
 		"depth": 31,

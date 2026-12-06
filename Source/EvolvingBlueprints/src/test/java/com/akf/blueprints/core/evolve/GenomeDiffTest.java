@@ -52,7 +52,7 @@ class GenomeDiffTest {
 		Generation one = ((NextGeneration.Result.Made) next.select(List.of(first.get(1)), com.akf.blueprints.core.evolve.Change.NORMAL, java.util.Set.of(), r)).generation();
 		assertEquals(List.of(Origin.KEPT, Origin.MUTATED, Origin.MUTATED, Origin.MUTATED), one.origins());
 		Generation two = ((NextGeneration.Result.Made) next.select(List.of(first.get(1), first.get(2)), com.akf.blueprints.core.evolve.Change.NORMAL, java.util.Set.of(), r)).generation();
-		assertEquals(List.of(Origin.CROSSED, Origin.CROSSED, Origin.CROSSED, Origin.MUTATED), two.origins());
+		assertEquals(List.of(Origin.CROSSED, Origin.CROSSED, Origin.MUTATED, Origin.MUTATED_SECOND), two.origins());
 		Generation rejected = ((NextGeneration.Result.Made) next.reject(one, java.util.Set.of(), r)).generation();
 		assertEquals(List.of(Origin.MUTATED, Origin.MUTATED, Origin.MUTATED, Origin.MUTATED), rejected.origins());
 		assertEquals(List.of(Origin.UNKNOWN, Origin.UNKNOWN), new Generation(List.of(first.get(0), first.get(1)), null, -1).origins(), "分からない");

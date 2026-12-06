@@ -72,6 +72,13 @@
 			"max": 1,
 			"default": 1
 		},
+		"roof_shape": {
+			"group": "roof",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true
+		},
 		"roof_pitch": {
 			"group": "roof",
 			"min": 1,

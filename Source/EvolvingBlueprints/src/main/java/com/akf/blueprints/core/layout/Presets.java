@@ -480,10 +480,10 @@ public final class Presets {
 				.fix("window_shape", 0).fix("lower_wall", 0);
 	}
 
-	/** 現代の家：平らな屋根の箱、2階の張り出し（上の箱のずれ）、裏は全面ガラス。 */
+	/** 現代の家：箱、2階の張り出し（上の箱のずれ）、裏は全面ガラス。屋根は平ら（既定）・片流れ・切妻・寄棟（2026-12-06 に選べるようにした）。 */
 	public static final PresetLayout MODERN_HOUSE = modern("modern_house")
 			.range("width", 7, 13, 9).range("depth", 7, 11, 9).range("floors", 1, 2, 2).range("jetty", 0, 1, 1)
-			.fix("roof_shape", 3).range("window_size", 1, 2, 2).fix("banner", 0)
+			.choose("roof_shape", 0, 3, 2, 0, 1).range("window_size", 1, 2, 2).fix("banner", 0)
 			.finish(glassWalls(java.util.EnumSet.of(Face.BACK), true, true))
 			.build();
 

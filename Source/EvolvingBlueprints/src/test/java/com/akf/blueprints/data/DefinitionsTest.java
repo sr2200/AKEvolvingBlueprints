@@ -232,6 +232,19 @@ class DefinitionsTest {
 	}
 
 	@Test
+	void kindsReadHidden() {
+		// T64：hidden を読む。省くと false（2026-12-06、design.md 7.1）
+		String site = "\"default_site\": {\"width\": 9, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";
+		String genes = "\"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 9}}";
+		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
+		k.putAll(TestDefinitions.one("plain", "{\"layout\": \"cottage\", " + genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("secret", "{\"layout\": \"cottage\", \"hidden\": true, " + genes + ", " + site + "}"));
+		Definitions d = build(k, Map.of(), Map.of(), Map.of()).definitions();
+		assertFalse(d.kind(id("plain")).orElseThrow().hidden());
+		assertTrue(d.kind(id("secret")).orElseThrow().hidden());
+	}
+
+	@Test
 	void kindsReadOrderCategoryAndMinSite() {
 		// T46：order・category・min_site を読む。おかしな値の種類は読まない（段階11、design.md 7.1）
 		String site = "\"default_site\": {\"width\": 2, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";

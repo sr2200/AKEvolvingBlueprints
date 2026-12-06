@@ -1,5 +1,6 @@
 package com.akf.blueprints.client;
 
+import com.akf.blueprints.config.ModConfig;
 import com.akf.blueprints.item.BlueprintItem;
 import com.akf.blueprints.marker.MarkerView;
 import com.akf.blueprints.menu.MarkerMenu;
@@ -33,6 +34,8 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	private static final int MUTED = 0xFFA0A0A0;
 	private static final int DONE = 0xFF80E080;
 	private static final int PANEL = 0xE0182028;
+	/** 濃さの「−」「＋」と数の欄の幅。 */
+	private static final int OPACITY_W = 84;
 
 	private Button allButton;
 	private Button downButton;
@@ -65,6 +68,12 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 		allButton = addRenderableWidget(Button.builder(Component.empty(), b -> toggleAll()).bounds(x, y, 70, ROW_H).build());
 		downButton = addRenderableWidget(Button.builder(Component.literal("▼"), b -> moveLayer(-1)).bounds(x + 74, y, 18, ROW_H).build());
 		upButton = addRenderableWidget(Button.builder(Component.literal("▲"), b -> moveLayer(1)).bounds(x + 150, y, 18, ROW_H).build());
+		// 半透明の濃さ（R70）：2段目の右。押すと設定 ghost_opacity を 0.1 ずつ変えて保存する（この PC だけ）
+		int ox = left() + W - 8 - OPACITY_W;
+		addRenderableWidget(Button.builder(Component.literal("-"), b -> changeOpacity(-1)).bounds(ox, top() + 18, 14, ROW_H)
+				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.opacity.tooltip"))).build());
+		addRenderableWidget(Button.builder(Component.literal("+"), b -> changeOpacity(1)).bounds(ox + OPACITY_W - 14, top() + 18, 14, ROW_H)
+				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.opacity.tooltip"))).build());
 		instantButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.marker.instant"),
 				b -> ClientPlayNetworking.send(new InstantBuildC2S(menu.containerId))).bounds(left() + W - 8 - 100, top() + H - 8 - ROW_H, 100, ROW_H).build());
 		refresh();
@@ -89,6 +98,14 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 		if (v == null) return 1;
 		return ClientDefinitions.current().kind(v.blueprint().kind()).map(k -> k.clampSite(v.blueprint().site().width(), v.blueprint().site().depth(),
 				v.blueprint().site().height()).height()).orElse(height(v));
+	}
+
+	/** 半透明の濃さを 1 段（0.1）変えて保存する（R70、design.md 2.18）。 */
+	private void changeOpacity(int sign) {
+		ModConfig config = ModConfig.get();
+		double next = Math.round((config.ghostOpacity + sign * 0.1) * 10) / 10.0;
+		config.ghostOpacity = Math.max(ModConfig.MIN_GHOST_OPACITY, Math.min(ModConfig.MAX_GHOST_OPACITY, next));
+		ModConfig.save(config);
 	}
 
 	private void toggleAll() {
@@ -137,6 +154,8 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 		Component progress = v.total() == 0 ? Component.translatable("screen.ak_blueprints.marker.counting")
 				: Component.translatable("screen.ak_blueprints.marker.progress", percent, v.matched(), v.total());
 		g.text(font, progress, x0 + 8, y0 + 22, v.total() > 0 && v.matched() == v.total() ? DONE : TEXT);
+		int opacity = (int) Math.round(ModConfig.get().ghostOpacity * 100);
+		g.centeredText(font, Component.translatable("screen.ak_blueprints.marker.opacity", opacity), x0 + W - 8 - OPACITY_W / 2, y0 + 22, TEXT);
 
 		Integer layer = BuildGhosts.INSTANCE.layer(menu.pos());
 		if (layer != null) {

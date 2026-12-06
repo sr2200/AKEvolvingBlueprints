@@ -50,12 +50,12 @@ public final class Describe {
 				return out;
 			}
 			case CROSSED -> out.add(Component.translatable(PREFIX + "crossed"));
-			case MUTATED -> {
+			case MUTATED, MUTATED_SECOND -> {
 			}
 		}
 		List<Change> changes = GenomeDiff.top(GenomeDiff.diff(spec, parent, candidate), visible, GenomeDiff.LIMIT);
 		for (Change c : changes) out.add(change(kindPath, c, hasKey, materialName));
-		if (changes.isEmpty() && origin == Origin.MUTATED) out.add(Component.translatable(PREFIX + "no_change"));
+		if (changes.isEmpty() && (origin == Origin.MUTATED || origin == Origin.MUTATED_SECOND)) out.add(Component.translatable(PREFIX + "no_change"));
 		return out;
 	}
 

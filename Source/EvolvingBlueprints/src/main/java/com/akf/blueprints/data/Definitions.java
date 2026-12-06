@@ -215,7 +215,7 @@ public final class Definitions {
 	private static final String ATTACH_KIND = "attach_kind";
 
 	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite, Optional<SiteJson> minSite, int order, String category,
-			List<AttachmentJson> attachments, Optional<Identifier> defaultPalette, String tab) {
+			List<AttachmentJson> attachments, Optional<Identifier> defaultPalette, String tab, boolean hidden) {
 		static final Codec<KindJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("layout").forGetter(KindJson::layout),
 				SiteJson.CODEC.fieldOf("default_site").forGetter(KindJson::defaultSite),
@@ -225,7 +225,8 @@ public final class Definitions {
 				Codec.STRING.optionalFieldOf("category", KindDef.Category.MAIN.key()).forGetter(KindJson::category),
 				AttachmentJson.CODEC.listOf().optionalFieldOf("attachments", List.of()).forGetter(KindJson::attachments),
 				Identifier.CODEC.optionalFieldOf("default_palette").forGetter(KindJson::defaultPalette),
-				Codec.STRING.optionalFieldOf("tab", KindDef.Tab.BASIC.key()).forGetter(KindJson::tab)
+				Codec.STRING.optionalFieldOf("tab", KindDef.Tab.BASIC.key()).forGetter(KindJson::tab),
+				Codec.BOOL.optionalFieldOf("hidden", false).forGetter(KindJson::hidden)
 		).apply(i, KindJson::new));
 	}
 
@@ -448,7 +449,7 @@ public final class Definitions {
 					warnings.add("kind " + id + ": unknown default_palette " + defaultPalette.get());
 					defaultPalette = Optional.empty();
 				}
-				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category, defaultPalette, tab));
+				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category, defaultPalette, tab, k.hidden()));
 				if (!k.attachments().isEmpty() || spec.gene(ATTACH_KIND).isPresent()) attachmentJson.put(id, k.attachments());
 			} catch (IllegalArgumentException | IllegalStateException e) {
 				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
@@ -493,7 +494,7 @@ public final class Definitions {
 			out.add(made);
 		}
 		return new KindDef(k.id(), house.withAttachments(out), k.spec(), k.defaultSite(), k.maxSite(), k.siteFits(), k.minSite(), k.order(), k.category(),
-				k.defaultPalette(), k.tab());
+				k.defaultPalette(), k.tab(), k.hidden());
 	}
 
 	/** 種類の {@code genes}。JSON に書いた順に並べる（まとまりの順もこの順）。{@code fit_site} は {@code fits} に入れる。 */

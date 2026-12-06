@@ -111,6 +111,13 @@ public class DeskClientGameTest implements FabricClientGameTest {
 				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
 				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != -1) throw new AssertionError("Esc did not close the compare view");
 			});
+			// 比べる表示の「戻る」（R68）。開いている間は、世代の「戻る」は押せない
+			context.runOnClient(c -> {
+				call(c.gui.screen(), "openCompare", 0);
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.compare.back").getString());
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != -1) throw new AssertionError("Back did not close the compare view");
+				if (c.player.containerMenu instanceof DeskMenu m && m.view().generation() != 1) throw new AssertionError("the generation moved");
+			});
 
 			// 最初へ：確かめが出て、「戻す」で最初の世代に戻る
 			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.first").getString()));
@@ -189,11 +196,26 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.runOnClient(c -> call(c.gui.screen(), "toggleColorList"));
 			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:cottage", 0, 0, 0)));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("cottage"), 100);
+			// 色・屋根の小窓（R67・R72）：「戻る」は何も変えず、「決める」で選んだ物を送る
 			context.runOnClient(c -> {
-				ClientPlayNetworking.send(new DeskActionC2S(id, "color", "main_color", 9, 0, 0));
-				ClientPlayNetworking.send(new DeskActionC2S(id, "color", "accent_color", 8, 0, 0));
+				call(c.gui.screen(), "toggleColorList");
+				@SuppressWarnings("unchecked")
+				java.util.Map<String, Integer> pending = (java.util.Map<String, Integer>) field(c.gui.screen(), "pendingFixed", java.util.Map.class);
+				pending.put("main_color", 3);
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.color.back").getString());
+				call(c.gui.screen(), "toggleColorList");
+				pending.put("main_color", 9);
+				pending.put("accent_color", 8);
+				pending.put("roof_shape", 2);
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.color.ok").getString());
 			});
-			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().fixedColor("accent_color") == 8, 100);
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().fixedColor("accent_color") == 8
+					&& m.view().fixed("roof_shape", -1) == 2, 100);
+			context.runOnClient(c -> {
+				DeskView v = ((DeskMenu) c.player.containerMenu).view();
+				if (v.fixedColor("main_color") != 9) throw new AssertionError("main color is " + v.fixedColor("main_color"));
+				for (var g : v.candidates()) if (g.get("roof_shape", -1) != 2) throw new AssertionError("roof shape was not applied");
+			});
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_colored");
 

@@ -98,7 +98,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 	public void ensureStarted() {
 		if (state.started() || level == null) return;
 		Definitions defs = Definitions.current();
-		Optional<KindDef> kind = defs.kinds().stream().findFirst();
+		Optional<KindDef> kind = defs.kinds().stream().filter(k -> !k.hidden()).findFirst();
 		Optional<PaletteDef> palette = defs.paletteFor(level.getBiome(worldPosition));
 		if (kind.isEmpty() || palette.isEmpty()) return;
 		state.start(kind.get(), palette.get(), random());

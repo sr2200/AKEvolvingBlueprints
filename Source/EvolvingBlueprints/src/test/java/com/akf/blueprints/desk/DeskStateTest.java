@@ -309,6 +309,41 @@ class DeskStateTest {
 		assertTrue(old.fixedColors().isEmpty(), "前の版の机は選んでいない");
 	}
 
+	/** T67：屋根の形を決めると、全部の案と親がその形になり、後の世代でも変わらず、保存しても残る。おまかせ（-1）で外れる（R72）。 */
+	@Test
+	void chosenRoofSticks() {
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		assertEquals(Optional.empty(), desk.setColor(defs, DeskState.ROOF_SHAPE, 5));
+		for (Genome g : desk.current().candidates()) assertEquals(5, g.get("roof_shape", 0));
+		assertEquals(5, desk.current().parent().orElseThrow().get("roof_shape", 0));
+		for (int round = 0; round < 10; round++) {
+			desk.select(round % 4, false);
+			desk.select((round + 1) % 4, false);
+			desk.next(defs, null, random);
+			desk.reject(defs, random);
+			for (Genome g : desk.current().candidates()) assertEquals(5, g.get("roof_shape", 0), "掛け合わせ・突然変異・野生の案でも変えない");
+		}
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(java.util.Map.of("roof_shape", 5), loaded.fixedColors());
+		loaded.setColor(defs, DeskState.ROOF_SHAPE, -1);
+		assertTrue(loaded.fixedColors().isEmpty(), "おまかせで外れる");
+	}
+
+	/** T66：種類を変えると、止めるの印と決めた屋根の形・色が外れる（R66）。 */
+	@Test
+	void changingKindClearsLocksAndRoof() {
+		desk.toggleLock(defs, "roof");
+		desk.toggleLock(defs, "shape");
+		desk.setColor(defs, DeskState.ROOF_SHAPE, 2);
+		desk.setColor(defs, "main_color", 4);
+		assertEquals(Optional.empty(), desk.setKind(defs, TOWER, random));
+		assertTrue(desk.locks().isEmpty(), "止めるの印は外れる");
+		assertTrue(desk.fixedColors().isEmpty(), "屋根の形も色も外れる");
+	}
+
 	/** T45：前に保存した机の敷地は、既定が変わっても変わらない（R48）。 */
 	@Test
 	void savedDeskKeepsItsSite() {

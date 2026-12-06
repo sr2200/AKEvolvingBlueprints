@@ -179,6 +179,8 @@ class BundledDataTest {
 		assertEquals(List.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain",
 				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate", "village"),
 				defs.kinds().stream().filter(k -> k.tab() == KindDef.Tab.BASIC).map(k -> k.id().getPath()).toList());
+		// 村の区画図は、見直してから出すので机の一覧に出さない（2026-12-06、T64）
+		assertEquals(List.of("village"), defs.kinds().stream().filter(KindDef::hidden).map(k -> k.id().getPath()).toList());
 		for (KindDef k : defs.kinds()) {
 			assertEquals(k.builder().minSite(), k.minSite(), k.id().toString());
 			if (k.order() < 100 || k.tab() != KindDef.Tab.BASIC) continue;

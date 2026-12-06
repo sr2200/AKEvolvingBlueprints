@@ -159,7 +159,7 @@ public final class DeskState {
 				Graft.of(r.kind().builder()));
 	}
 
-	/** 選んだ色を遺伝子に入れる（種類にその遺伝子があれば。範囲に収める）。 */
+	/** 選んだ色・屋根の形を遺伝子に入れる（種類にその遺伝子があれば。範囲に収める。R63・R72）。 */
 	private static Genome withColors(KindSpec kind, Genome genome, Map<String, Integer> fixed) {
 		Genome out = genome;
 		for (Map.Entry<String, Integer> e : fixed.entrySet()) {
@@ -175,7 +175,11 @@ public final class DeskState {
 	private Change change = Change.NORMAL;
 	private History<Snapshot> history = new History<>(DeskRules.historyLimit());
 	private List<Parent> lineage = List.of();
-	/** 机で選んだ色（色の遺伝子の名前 → 番号。R63）。おまかせは入れない。 */
+	/** 机で決められる遺伝子：色（R63）と屋根の形（R72）。 */
+	public static final String ROOF_SHAPE = "roof_shape";
+	public static final List<String> FIXABLE_GENES = List.of(MaterialGenes.MAIN_COLOR, MaterialGenes.ACCENT_COLOR, ROOF_SHAPE);
+
+	/** 机で選んだ色と屋根の形（遺伝子の名前 → 値。R63・R72）。おまかせは入れない。保存の名前は前の版と同じ {@code fixed_colors}。 */
 	private final Map<String, Integer> fixedColors = new TreeMap<>();
 
 	// ---- 読む ----
@@ -185,7 +189,9 @@ public final class DeskState {
 	 * 掛け合わせた案が無い世代・記録に前の世代が無い時は空。記録は「戻る」で戻した時も、その世代を作った時の選び方を持っている。
 	 */
 	public Optional<Genome> secondParent() {
-		if (current == null || current.parent().isEmpty() || !current.originList().contains(com.akf.blueprints.core.evolve.Origin.CROSSED)) return Optional.empty();
+		if (current == null || current.parent().isEmpty()) return Optional.empty();
+		List<com.akf.blueprints.core.evolve.Origin> origins = current.originList();
+		if (!origins.contains(com.akf.blueprints.core.evolve.Origin.CROSSED) && !origins.contains(com.akf.blueprints.core.evolve.Origin.MUTATED_SECOND)) return Optional.empty();
 		List<Snapshot> entries = history.entries();
 		if (entries.isEmpty()) return Optional.empty();
 		Snapshot prev = entries.getLast();
@@ -414,6 +420,9 @@ public final class DeskState {
 			Optional<PaletteDef> style = defs.palette(kind.get().defaultPalette().get());
 			if (style.isPresent()) palette = style;
 		}
+		// 止めるの印と、決めた屋根の形・色を外す（R66。屋根の形の番号の意味は種類ごとに違う。色はおまかせを初めの値とする）。最初の世代に使わないよう、作る前に
+		locks.clear();
+		fixedColors.clear();
 		start(kind.get(), palette.get(), random);
 		return Optional.empty();
 	}
@@ -440,6 +449,7 @@ public final class DeskState {
 	 * それからは突然変異で変えない。0（おまかせ）なら選びを外す（案は 0 にする）。メインと差し色が同じになれば、選んでいない方を動かす。
 	 */
 	public Optional<Notice> setColor(Definitions defs, String gene, int value) {
+		if (gene.equals(ROOF_SHAPE)) return setRoof(defs, value);
 		if (!MaterialGenes.COLOR_GENES.contains(gene)) return Optional.empty();
 		Optional<Resolved> desk = resolve(defs);
 		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
@@ -451,6 +461,28 @@ public final class DeskState {
 		MaterialLookup lookup = desk.get().palette().lookup();
 		Set<String> fixed = fixedColors.keySet();
 		java.util.function.UnaryOperator<Genome> set = g -> DistinctRoles.apply(spec, spec.normalize(g, false).with(gene, v), lookup, locks, fixed);
+		current = new Snapshot(current.kind(), current.palette(), current.generation(), current.candidates().stream().map(set).toList(),
+				current.parent().map(set), current.wildSlot(), current.selected(), current.origins());
+		return Optional.empty();
+	}
+
+	/**
+	 * 屋根の形を決める（R72、design.md 2.18）：今の世代の全部の案と親の {@code roof_shape} を {@code value} にし、それからは新しい案でも
+	 * 同じ値にする。負の値（おまかせ）なら外す（案はそのまま）。種類に屋根の形が無ければ何もしない。
+	 */
+	private Optional<Notice> setRoof(Definitions defs, int value) {
+		Optional<Resolved> desk = resolve(defs);
+		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
+		KindSpec spec = desk.get().spec();
+		Optional<com.akf.blueprints.core.shared.gene.GeneSpec> gene = spec.gene(ROOF_SHAPE);
+		if (gene.isEmpty()) return Optional.empty();
+		if (value < 0) {
+			fixedColors.remove(ROOF_SHAPE);
+			return Optional.empty();
+		}
+		int v = gene.get().clamp(value);
+		fixedColors.put(ROOF_SHAPE, v);
+		java.util.function.UnaryOperator<Genome> set = g -> spec.normalize(g, false).with(ROOF_SHAPE, v);
 		current = new Snapshot(current.kind(), current.palette(), current.generation(), current.candidates().stream().map(set).toList(),
 				current.parent().map(set), current.wildSlot(), current.selected(), current.origins());
 		return Optional.empty();
@@ -503,7 +535,7 @@ public final class DeskState {
 		lineage = List.copyOf(saved.lineage());
 		fixedColors.clear();
 		saved.fixedColors().forEach((gene, v) -> {
-			if (MaterialGenes.COLOR_GENES.contains(gene) && v > 0) fixedColors.put(gene, v);
+			if (MaterialGenes.COLOR_GENES.contains(gene) ? v > 0 : gene.equals(ROOF_SHAPE) && v >= 0) fixedColors.put(gene, v);
 		});
 	}
 

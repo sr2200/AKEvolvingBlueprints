@@ -83,6 +83,12 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private boolean paletteListOpen;
 	/** 一覧の小窓が色の一覧か（R63）。 */
 	private boolean colorListOpen;
+	/** 色・屋根の小窓で選んでいる値（遺伝子 → 値。「決める」まで送らない。R67・R72）。 */
+	private final java.util.Map<String, Integer> pendingFixed = new java.util.HashMap<>();
+	/** 比べる表示の「戻る」（R68）。 */
+	private @Nullable Button compareBack;
+	/** 敷地の数の欄の幅。 */
+	private static final int SITE_VALUE_W = 40;
 	/** 色の一覧の色見本（{x, y, 色}）。ボタンの上に描く。 */
 	private final List<int[]> colorSwatches = new ArrayList<>();
 	private Button colorButton;
@@ -211,19 +217,24 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 		// 1段目：種類・材料の組・敷地
 		int x = M;
-		int kindW = Math.min(90, avail / 5);
+		int kindW = Math.min(90, avail / 6);
 		kindButton = addRenderableWidget(Button.builder(Component.empty(), b -> {
 			if (shift()) cycleKind();
 			else toggleKindList();
 		}).bounds(x, TOP1, kindW, ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.kind.tooltip"))).build());
 		x += kindW + 2;
-		int palW = Math.min(100, avail / 4);
+		int palW = Math.min(100, avail / 5);
 		paletteButton = addRenderableWidget(Button.builder(Component.empty(), b -> {
 			if (shift()) cyclePalette();
 			else togglePaletteList();
 		}).bounds(x, TOP1, palW, ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.palette.tooltip"))).build());
-		x += palW + 8;
-		int valueW = 46;
+		x += palW + 2;
+		// 色・屋根（R67・R72）：材料の組の横
+		Component colorText = Component.translatable("screen.ak_blueprints.desk.color");
+		colorButton = addRenderableWidget(Button.builder(colorText, b -> toggleColorList())
+				.bounds(x, TOP1, fit(colorText, 30), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.color.tooltip"))).build());
+		x += colorButton.getWidth() + 8;
+		int valueW = SITE_VALUE_W;
 		for (int i = 0; i < SITE_AXES.size(); i++) {
 			int axis = i;
 			siteMinus.add(addRenderableWidget(Button.builder(Component.literal("-"), b -> changeSite(axis, -1)).bounds(x, TOP1, 12, ROW_H)
@@ -286,9 +297,6 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		bookButton = addRenderableWidget(Button.builder(bookText, b -> ClientPlayNetworking.send(new BookActionC2S("open", 0)))
 				.bounds(x, y1, fit(bookText, 50), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.book.tooltip"))).build());
 		x += bookButton.getWidth() + 2;
-		Component colorText = Component.translatable("screen.ak_blueprints.desk.color");
-		colorButton = addRenderableWidget(Button.builder(colorText, b -> toggleColorList())
-				.bounds(x, y1, fit(colorText, 30), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.color.tooltip"))).build());
 		int inputRight = width - M;
 		inputTakeButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.input.take"), b -> send("take_input", "", 0, 0, 0))
 				.bounds(inputRight - 50, y1, 50, ROW_H).build());
@@ -356,7 +364,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	/** 前の種類へ（Shift を押しながら種類のボタン）。 */
 	private void cycleKind() {
 		DeskView v = menu.view();
-		List<Identifier> kinds = ClientDefinitions.current().kinds().stream().map(KindDef::id).toList();
+		List<Identifier> kinds = ClientDefinitions.current().kinds().stream().filter(k -> !k.hidden()).map(KindDef::id).toList();
 		if (v == null || kinds.isEmpty()) return;
 		choose(step(kinds, v.kind(), -1));
 	}
@@ -392,7 +400,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		closeKindList();
 		DeskView v = menu.view();
 		if (v == null) return;
-		List<KindDef> all = ClientDefinitions.current().kinds();
+		// 隠した種類（hidden。2026-12-06：村の区画図）は出さない
+		List<KindDef> all = ClientDefinitions.current().kinds().stream().filter(k -> !k.hidden()).toList();
 		List<KindDef.Tab> tabs = java.util.Arrays.stream(KindDef.Tab.values()).filter(t -> all.stream().anyMatch(k -> k.tab() == t)).toList();
 		if (kindTab == null || !tabs.contains(kindTab)) kindTab = tabs.isEmpty() ? KindDef.Tab.BASIC : tabs.getFirst();
 		int headerY = CARDS_TOP + 4;
@@ -485,55 +494,120 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	}
 
 	/**
-	 * 色の一覧（R63、design.md 2.17）を開く・閉じる。列はメインの色と差し色。列の中は「おまかせ」と色の番号の順（2列に分ける）。
-	 * 左に色見本を描く。種類にその色の遺伝子が無ければ、その列は出さない。
+	 * 色・屋根の小窓（R63・R67・R72、design.md 2.17・2.18）を開く・閉じる。列はメインの色・差し色・屋根の形（種類にその遺伝子がある列だけ）。
+	 * 押すと {@link #pendingFixed} が変わるだけで、「決める」で変えた列だけ送る。「戻る」・Esc は何もせずに閉じる。
 	 */
 	private void toggleColorList() {
 		if (kindListOpen && colorListOpen) {
 			closeKindList();
 			return;
 		}
+		DeskView v = menu.view();
+		if (v == null) return;
+		pendingFixed.clear();
+		for (String gene : com.akf.blueprints.desk.DeskState.FIXABLE_GENES) pendingFixed.put(gene, v.fixed(gene, autoValue(gene)));
+		openColorList();
+	}
+
+	/** 「おまかせ」の値：色は 0、屋根の形は -1。 */
+	private static int autoValue(String gene) {
+		return gene.equals(com.akf.blueprints.desk.DeskState.ROOF_SHAPE) ? -1 : 0;
+	}
+
+	/** 色・屋根の小窓を、{@link #pendingFixed} で作り直す。 */
+	private void openColorList() {
 		closeKindList();
 		DeskView v = menu.view();
 		if (v == null) return;
 		Definitions defs = ClientDefinitions.current();
 		Optional<KindDef> kind = defs.kind(v.kind());
-		List<String> genes = com.akf.blueprints.core.layout.MaterialGenes.COLOR_GENES.stream()
-				.filter(gene -> kind.isPresent() && kind.get().spec().gene(gene).isPresent()).toList();
-		int cols = 2;
-		int colW = (width - 2 * M - (cols - 1) * M) / cols;
+		if (kind.isEmpty()) return;
+		// 種類に無い遺伝子の列も出し、「この種類では選べない」とだけ書く（列を消すと、どこで選ぶのか分からないため）
+		List<String> genes = com.akf.blueprints.desk.DeskState.FIXABLE_GENES;
 		int top = CARDS_TOP + 4 + font.lineHeight + 4;
-		int count = defs.colors().size() + 1;
-		int perColumn = Math.max(1, Math.min((count + 1) / 2, (cardsBottom() - top) / (ROW_H + 2)));
-		int sub = (count + perColumn - 1) / perColumn; // 入りきらなければ列を3つ以上に分ける
-		int subW = colW / sub;
+		int bottom = cardsBottom() - ROW_H - 8; // 下に「決める」「戻る」
+		int fitRows = Math.max(1, (bottom - top) / (ROW_H + 2));
+		// 列ごとの値と、列の中のボタンの列数。幅はボタンの列数の割合で分ける（GUI が小さい時に名前が切れにくいように）
+		List<List<Integer>> valuesOf = new ArrayList<>();
+		int[] subs = new int[genes.size()];
+		int units = 0;
 		for (int c = 0; c < genes.size(); c++) {
 			String gene = genes.get(c);
-			int x = M + c * (colW + M);
-			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.color." + (c == 0 && gene.equals("main_color") ? "main" : "accent"), x});
-			int chosen = v.fixedColor(gene);
-			for (int i = 0; i < count; i++) {
-				int value = i;
+			List<Integer> values = new ArrayList<>();
+			if (kind.get().spec().gene(gene).isEmpty()) {
+				values.add(Integer.MIN_VALUE); // 押せないボタン「この種類では選べない」
+			} else if (gene.equals(com.akf.blueprints.desk.DeskState.ROOF_SHAPE)) {
+				var spec = kind.get().spec().gene(gene).orElseThrow();
+				values.add(-1);
+				for (int r = spec.min(); r <= spec.max(); r++) values.add(r);
+			} else {
+				for (int i = 0; i <= defs.colors().size(); i++) values.add(i);
+			}
+			valuesOf.add(values);
+			int perColumn = Math.max(1, Math.min((values.size() + 1) / 2, fitRows));
+			subs[c] = (values.size() + perColumn - 1) / perColumn;
+			units += subs[c];
+		}
+		int unitW = (width - 2 * M - (genes.size() - 1) * M) / Math.max(1, units);
+		int nextX = M;
+		for (int c = 0; c < genes.size(); c++) {
+			String gene = genes.get(c);
+			int x = nextX;
+			nextX += subs[c] * unitW + M;
+			boolean roof = gene.equals(com.akf.blueprints.desk.DeskState.ROOF_SHAPE);
+			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.color." + (roof ? "roof" : gene.equals("main_color") ? "main" : "accent"), x});
+			List<Integer> values = valuesOf.get(c);
+			int sub = subs[c];
+			int perColumn = (values.size() + sub - 1) / sub;
+			int subW = unitW;
+			int chosen = pendingFixed.getOrDefault(gene, autoValue(gene));
+			int swatch = roof ? 0 : 12;
+			if (values.size() == 1 && values.getFirst() == Integer.MIN_VALUE) {
+				Component none = Component.translatable("screen.ak_blueprints.desk.color.none");
+				Button b = addRenderableWidget(Button.builder(none, x2 -> {}).bounds(x + 4, top, subW - 8, ROW_H).tooltip(Tooltip.create(none)).build());
+				b.active = false;
+				kindListButtons.add(b);
+				continue;
+			}
+			for (int i = 0; i < values.size(); i++) {
+				int value = values.get(i);
 				int bx = x + (i / perColumn) * subW, by = top + (i % perColumn) * (ROW_H + 2);
-				Component name = DeskDescriptions.colorName(value);
+				Component name = roof ? (value < 0 ? Component.translatable("color.ak_blueprints.auto")
+						: Component.translatable("gene.ak_blueprints." + v.kind().getPath() + "." + gene + "." + value))
+						: DeskDescriptions.colorName(value);
 				Component label = value == chosen ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
-				kindListButtons.add(addRenderableWidget(Button.builder(label, b -> chooseColor(gene, value)).bounds(bx + 4 + 12, by, subW - 8 - 12, ROW_H).build()));
+				kindListButtons.add(addRenderableWidget(Button.builder(label, b -> {
+					pendingFixed.put(gene, value);
+					openColorList();
+				}).bounds(bx + 4 + swatch, by, subW - 8 - swatch, ROW_H).tooltip(Tooltip.create(name)).build()));
 				// 色見本は差し色のいちばん前の材料（色の付く材料）の地図の色。壁の材料は色がにぶいものがある（苔むした石など）
-				defs.color(value).ifPresent(color -> {
+				if (!roof) defs.color(value).ifPresent(color -> {
 					int rgb = color.accent().getFirst().getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK).defaultMapColor().col;
 					colorSwatches.add(new int[] {bx + 4, by + 2, 0xFF000000 | rgb});
 				});
 			}
 		}
+		// 決める・戻る（R67）
+		Component okText = Component.translatable("screen.ak_blueprints.desk.color.ok");
+		Component backText = Component.translatable("screen.ak_blueprints.desk.color.back");
+		int okW = fit(okText, 60), backW = fit(backText, 60);
+		int bx = (width - okW - 6 - backW) / 2, by = cardsBottom() - ROW_H - 4;
+		kindListButtons.add(addRenderableWidget(Button.builder(okText, b -> applyFixed()).bounds(bx, by, okW, ROW_H).build()));
+		kindListButtons.add(addRenderableWidget(Button.builder(backText, b -> closeKindList()).bounds(bx + okW + 6, by, backW, ROW_H).build()));
 		kindListOpen = true;
 		colorListOpen = true;
 		zoomed = -1;
 		refresh();
 	}
 
-	private void chooseColor(String gene, int value) {
+	/** 色・屋根の小窓の「決める」：変えた列だけ送って閉じる。 */
+	private void applyFixed() {
 		DeskView v = menu.view();
-		if (v != null && v.fixedColor(gene) != value) send("color", gene, value, 0, 0);
+		if (v != null) {
+			pendingFixed.forEach((gene, value) -> {
+				if (v.fixed(gene, autoValue(gene)) != value) send("color", gene, value, 0, 0);
+			});
+		}
 		closeKindList();
 	}
 
@@ -549,12 +623,18 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		compareSecond = false;
 		compareYaw = yawOffset[slot];
 		compareKey = null;
+		// 2つ目の親を変えた案（R65）は、2つ目の親と比べる
+		if (v.origin(slot) == com.akf.blueprints.core.evolve.Origin.MUTATED_SECOND && v.secondParent() != null) compareSecond = true;
+		// 戻る（R68）：文の欄のいちばん下の左。掛け合わせた案なら、右に「親を切りかえる」
+		Rect r = compareText();
+		Component backText = Component.translatable("screen.ak_blueprints.desk.compare.back");
+		compareBack = addRenderableWidget(Button.builder(backText, b -> closeKindList()).bounds(r.x0(), r.y1() - ROW_H, fit(backText, 40), ROW_H).build());
 		if (v.origin(slot) == com.akf.blueprints.core.evolve.Origin.CROSSED && v.secondParent() != null) {
-			Rect r = compareText();
+			int sx = compareBack.getX() + compareBack.getWidth() + 2;
 			compareSwitch = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.compare.switch"), b -> {
 				compareSecond = !compareSecond;
 				compareKey = null;
-			}).bounds(r.x0(), r.y1() - ROW_H, r.x1() - r.x0(), ROW_H).build());
+			}).bounds(sx, r.y1() - ROW_H, r.x1() - sx, ROW_H).build());
 		}
 		kindListOpen = true;
 		zoomed = -1;
@@ -601,10 +681,12 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		Object key = java.util.List.of(v, compareSlot, compareSecond);
 		if (!key.equals(compareKey)) {
 			compareKey = key;
-			compareLines = DeskDescriptions.compare(v, parent, candidate);
+			// 掛け合わせた案は、まとまりごとにどちらの親から来たかも出す（R68）
+			boolean crossed = v.origin(compareSlot) == com.akf.blueprints.core.evolve.Origin.CROSSED && v.secondParent() != null;
+			compareLines = DeskDescriptions.compare(v, parent, candidate, crossed ? v.parent() : null, crossed ? v.secondParent() : null);
 		}
 		int tx = text.x0(), tw = text.x1() - text.x0(), ty = text.y0();
-		int bottom = compareSwitch != null ? compareSwitch.getY() - 2 : text.y1();
+		int bottom = compareBack != null ? compareBack.getY() - 2 : text.y1();
 		if (pb.isPresent() && cb.isPresent()) {
 			DeskMeshes.Built p = pb.get(), c = cb.get();
 			String size = p.width() + "×" + p.depth() + "×" + p.height();
@@ -644,7 +726,9 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				same.add(group);
 				continue;
 			}
-			addRows(rows, style, Component.translatable("screen.ak_blueprints.desk.compare.changed", group), 0, FIRST, tw);
+			Component head = Component.translatable("screen.ak_blueprints.desk.compare.changed", group);
+			if (l.source() != null) head = Component.translatable(l.source()).append(" ").append(head);
+			addRows(rows, style, head, 0, FIRST, tw);
 			for (Component sentence : l.sentences().subList(0, Math.min(keep, l.sentences().size()))) addRows(rows, style, sentence, 8, DESCRIBE, tw);
 		}
 		if (!same.isEmpty()) {
@@ -686,6 +770,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		colorSwatches.clear();
 		if (compareSwitch != null) removeWidget(compareSwitch);
 		compareSwitch = null;
+		if (compareBack != null) removeWidget(compareBack);
+		compareBack = null;
 		compareSlot = -1;
 		if (kindListOpen) {
 			kindListOpen = false;
@@ -846,6 +932,13 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		backButton.active = v.canBack();
 		firstButton.active = v.canBack();
 		if (!v.canBack()) pendingFirst = false;
+		// 一覧・小窓・比べる表示を開いている間は、世代を動かすボタンを押せない（小窓の「戻る」と、世代の「戻る」を取りちがえないため。R67・R68）
+		if (kindListOpen) {
+			nextButton.active = false;
+			rejectButton.active = false;
+			backButton.active = false;
+			firstButton.active = false;
+		}
 
 		boolean hasInput = !v.input().isEmpty();
 		inputSelectButton.visible = hasInput;
@@ -929,7 +1022,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		int[] value = {v.width(), v.depth(), v.height()};
 		for (int i = 0; i < 3; i++) {
 			Button minus = siteMinus.get(i);
-			g.centeredText(font, Component.translatable(keys[i], value[i]), minus.getX() + 12 + 23, TOP1 + 4, TEXT);
+			g.centeredText(font, Component.translatable(keys[i], value[i]), minus.getX() + 12 + SITE_VALUE_W / 2, TOP1 + 4, TEXT);
 		}
 		// 種類の一覧（R52）：開いている間は案を描かない（絵が一覧の上に重ならないように）
 		if (kindListOpen) {
@@ -973,7 +1066,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			}
 		}
 		// 下の段の文字：枠
-		int inputLeft = colorButton.getX() + colorButton.getWidth() + 10;
+		int inputLeft = bookButton.getX() + bookButton.getWidth() + 10;
 		BlueprintComponent input = v.inputBlueprint();
 		if (input != null) {
 			int right = inputSelectButton.getX() - 4;

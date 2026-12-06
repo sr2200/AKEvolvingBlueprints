@@ -58,7 +58,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * <li>book.png：設計図帳（お気に入りに見本を入れたところ）
  * <li>styles.png：同じ形の小屋を、様式（和風・中国・イタリア・オランダ・北欧・現代）を変えて並べたところ
  * <li>kinds.png：和風・洋風・現代・そのほかの種類を並べたところ
- * <li>village.png：村の区画図を建てて、斜め上から見たところ
+ * （village.png：村の区画図は、見直してから出すので 2026-12-06 から撮らない。撮り方 {@link #village} は残す）
  * </ul>
  * どの絵も GUI（手・ホットバー・チャット）を隠して撮る。進捗の知らせが出ないように、印は持ち主なしで置き、半分より少なく建てる。
  */
@@ -105,7 +105,6 @@ public class PostScreenshots implements FabricClientGameTest {
 			shot(failed, "book", () -> book(context, world, dir));
 			shot(failed, "styles", () -> styles(context, world, dir, ground.offset(-110, 0, -10)));
 			shot(failed, "kinds", () -> kinds(context, world, dir, ground.offset(0, 0, -150)));
-			shot(failed, "village", () -> village(context, world, dir, ground.offset(0, 0, 150)));
 		} finally {
 			context.runOnClient(client -> hideHud(client, false));
 			context.getInput().resizeWindow(854, 480);
@@ -267,7 +266,8 @@ public class PostScreenshots implements FabricClientGameTest {
 		save(context, dir, "kinds");
 	}
 
-	/** 村の区画図：見本の小屋・塔と、井戸・お店の設計図を道に沿って並べて建て、斜め上から見る（R55）。 */
+	/** 村の区画図：見本の小屋・塔と、井戸・お店の設計図を道に沿って並べて建て、斜め上から見る（R55）。2026-12-06 から撮らない（見直してから出す）。 */
+	@SuppressWarnings("unused")
 	private static void village(ClientGameTestContext context, TestSingleplayerContext world, Path dir, BlockPos center) {
 		world.getServer().runCommand("gamemode spectator @a");
 		world.getServer().runOnServer(server -> {

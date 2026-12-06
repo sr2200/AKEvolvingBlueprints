@@ -16,11 +16,11 @@ import java.util.random.RandomGenerator;
  * 次の世代の案の作り方（design.md 2.2・2.14、R3〜R10・R38・R39）。机の遊び方に合わせた所。乱数は外から渡す。
  *
  * <ul>
- * <li>1つ選ぶ：選んだ案そのもの（1枠目）＋ 変えた案</li>
- * <li>2つ選ぶ：2つを掛け合わせた子 ＋ 1つ目の案を変えた案（最後の枠）</li>
+ * <li>1つ選ぶ：選んだ案そのもの（1枠目）＋ 野生の案1つ（R64）＋ 変えた案</li>
+ * <li>2つ選ぶ：2つを掛け合わせた子（前の {@link #crossCount} 枠。R65）＋ 1つ目・2つ目の案を交互に変えた案</li>
  * <li>どれもいや：前の世代の親を「大きく」で変えた案（親が無ければ野生の案）</li>
  * </ul>
- * 作り直した案のうち1つを、確率 {@link Settings#wildChance()} で野生の案にする。案のどの2つも、遺伝子の違いが
+ * 作り直した案のうち1つを、確率 {@link Settings#wildChance()} で野生の案にする（1つ選んだ時は、確率が 0 でなければ必ず。R64）。案のどの2つも、遺伝子の違いが
  * {@link Settings#minDifference()} 以上、見た目の違い（{@link Appearance}）が {@link Settings#minVisible()}% 以上になるよう、
  * 足りない案を作り直す（最大 {@link Settings#maxRetries()} 回）。
  */
@@ -134,8 +134,8 @@ public final class NextGeneration {
 		if (Mutation.selectable(kind, locked).isEmpty()) return new Result.Refused(Refusal.ALL_LOCKED);
 		int count = settings.count();
 		if (selected.size() == 1) {
-			// 選んだ案を 1枠目に残し、残りを変えた案にする
-			int wild = wildSlot(1, random);
+			// 選んだ案を 1枠目に残し、1つを野生の案（R64）、残りを変えた案にする
+			int wild = settings.wildChance() > 0 ? random.nextInt(1, count) : -1;
 			List<Genome> genomes = fill(kind, List.of(a.genome()), i -> MUTATION.mutate(kind, a.genome(), change.strength(), locked, random), wild, i -> a.genome(), locked, random);
 			return new Result.Made(new Generation(wrap(kind, genomes), a, wild, origins(genomes.size(), wild, i -> i == 0 ? Origin.KEPT : Origin.MUTATED)));
 		}
@@ -146,12 +146,23 @@ public final class NextGeneration {
 			if (graft.canGraft(b.kind(), a.kind())) return grafted(b, a, change, locked, random);
 			return new Result.Refused(Refusal.KIND_MISMATCH);
 		}
-		// 掛け合わせた子を前の枠に、1つ目の案を変えた案を最後の枠に
-		int wild = wildSlot(0, random);
-		List<Genome> genomes = fill(kind, List.of(), i -> i < count - 1
-				? Crossover.cross(kind, a.genome(), b.genome(), locked, random)
-				: MUTATION.mutate(kind, a.genome(), change.strength(), locked, random), wild, i -> a.genome(), locked, random);
-		return new Result.Made(new Generation(wrap(kind, genomes), a, wild, origins(genomes.size(), wild, i -> i < count - 1 ? Origin.CROSSED : Origin.MUTATED)));
+		// 掛け合わせた子を前の枠に、残りは1つ目・2つ目の案を交互に変えた案（R65）
+		int crosses = crossCount(count);
+		int wild = wildSlot(crosses, random);
+		IntFunction<Origin> origin = i -> i < crosses ? Origin.CROSSED : (i - crosses) % 2 == 0 ? Origin.MUTATED : Origin.MUTATED_SECOND;
+		// 2つ目の案を変える時も、止めたまとまりは1つ目の案のもの
+		Genome second = keepLocked(kind, b.genome(), a.genome(), locked);
+		List<Genome> genomes = fill(kind, List.of(), i -> switch (origin.apply(i)) {
+			case CROSSED -> Crossover.cross(kind, a.genome(), b.genome(), locked, random);
+			case MUTATED_SECOND -> MUTATION.mutate(kind, second, change.strength(), locked, random);
+			default -> MUTATION.mutate(kind, a.genome(), change.strength(), locked, random);
+		}, wild, i -> a.genome(), locked, random);
+		return new Result.Made(new Generation(wrap(kind, genomes), a, wild, origins(genomes.size(), wild, origin)));
+	}
+
+	/** 2つ選んだ時の、掛け合わせた子の数（R65、Q50）：案の数の半分（切り捨て）。1つ以上、案の数 − 1 まで。 */
+	public static int crossCount(int count) {
+		return Math.max(1, Math.min(count - 1, count / 2));
 	}
 
 	/**
@@ -246,7 +257,16 @@ public final class NextGeneration {
 		return g;
 	}
 
-	/** 野生の案にする枠（{@code kept} 番から後のどれか）。出なければ -1。 */
+	/** {@code genome} の止めたまとまりを {@code from} のものにする。 */
+	private static Genome keepLocked(KindSpec kind, Genome genome, Genome from, Set<String> locked) {
+		Genome out = genome;
+		for (GeneSpec s : kind.genes()) {
+			if (locked.contains(s.group())) out = out.with(s.name(), from.get(s.name(), s.defaultValue()));
+		}
+		return out;
+	}
+
+		/** 野生の案にする枠（{@code kept} 番から後のどれか）。出なければ -1。 */
 	private int wildSlot(int kept, RandomGenerator random) {
 		if (settings.wildChance() <= 0 || random.nextDouble() >= settings.wildChance()) return -1;
 		return random.nextInt(kept, settings.count());

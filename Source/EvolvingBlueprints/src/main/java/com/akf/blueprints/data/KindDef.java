@@ -24,9 +24,11 @@ import net.minecraft.resources.Identifier;
  * @param category    机の一覧の列（段階11、R52）
  * @param defaultPalette おすすめの様式（材料の組の ID。段階12、R62）
  * @param tab         机の一覧のタブ（{@code tab}。省くと {@link Tab#BASIC}。段階12、R58〜R61）
+ * @param hidden      机の種類の一覧に出さない（{@code hidden}。省くと false）。作り終えたが、まだ遊ぶ人に出さない種類に使う
+ *                    （2026-12-06：村の区画図）。データ・設計図・コマンドではふつうに使える
  */
 public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits,
-		Site minSite, int order, Category category, Optional<Identifier> defaultPalette, Tab tab) {
+		Site minSite, int order, Category category, Optional<Identifier> defaultPalette, Tab tab, boolean hidden) {
 	/** {@code order} を省いた時の値。 */
 	public static final int DEFAULT_ORDER = 1000;
 
@@ -70,6 +72,12 @@ public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site 
 
 	public KindDef {
 		siteFits = Map.copyOf(siteFits);
+	}
+
+	/** 一覧に出す種類。 */
+	public KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits,
+			Site minSite, int order, Category category, Optional<Identifier> defaultPalette, Tab tab) {
+		this(id, builder, spec, defaultSite, maxSite, siteFits, minSite, order, category, defaultPalette, tab, false);
 	}
 
 	/** タブの無い種類（段階12e までの形。タブは {@link Tab#BASIC}）。 */

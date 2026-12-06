@@ -79,6 +79,11 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		return fixedColors.getOrDefault(gene, 0);
 	}
 
+	/** 机で決めた遺伝子の値（色・屋根の形。R63・R72）。決めていなければ {@code otherwise}。 */
+	public int fixed(String gene, int otherwise) {
+		return fixedColors.getOrDefault(gene, otherwise);
+	}
+
 	/** 枠の生まれ（分からなければ {@code UNKNOWN}）。 */
 	public com.akf.blueprints.core.evolve.Origin origin(int slot) {
 		return slot >= 0 && slot < origins.size() ? com.akf.blueprints.core.evolve.Origin.byId(origins.get(slot))

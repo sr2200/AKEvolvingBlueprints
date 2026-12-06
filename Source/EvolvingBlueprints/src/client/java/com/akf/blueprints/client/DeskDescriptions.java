@@ -80,9 +80,14 @@ final class DeskDescriptions {
 		}
 		Genome parent = v.parent() == null ? null : ctx.spec().normalize(v.parent(), false);
 		Predicate<Change> visible = parent == null ? c -> true : ctx.visible(parent);
+		// 2つ目の親を変えた案（R65）は、2つ目の親と比べる
+		Genome second = v.parent() == null || v.secondParent() == null ? null : ctx.spec().normalize(v.secondParent(), false);
+		Predicate<Change> visibleSecond = second == null ? null : ctx.visible(second);
 		Language language = Language.getInstance();
 		for (int i = 0; i < v.candidates().size(); i++) {
-			out.add(Describe.lines(ctx.kindPath(), ctx.spec(), v.origin(i), parent, v.candidates().get(i), visible, language::has, ctx.materialName()));
+			boolean fromSecond = second != null && v.origin(i) == com.akf.blueprints.core.evolve.Origin.MUTATED_SECOND;
+			out.add(Describe.lines(ctx.kindPath(), ctx.spec(), v.origin(i), fromSecond ? second : parent, v.candidates().get(i),
+					fromSecond ? visibleSecond : visible, language::has, ctx.materialName()));
 		}
 		return out;
 	}
@@ -90,23 +95,41 @@ final class DeskDescriptions {
 	/** 比べる表示で、まとまりごとに出す文の数（多くて）。 */
 	static final int COMPARE_SENTENCES = GenomeDiff.LIMIT;
 
-	/** 比べる表示の、まとまり1つの行（R56）。{@code sentences} は変わったまとまりの R35 の文（3つまで）。 */
-	record GroupLine(String group, boolean changed, List<Component> sentences) {
+	/**
+	 * 比べる表示の、まとまり1つの行（R56）。{@code sentences} は変わったまとまりの R35 の文（3つまで）。
+	 * {@code source} は掛け合わせた案で、そのまとまりをどちらの親から受け継いだかの翻訳キー（R68。分からなければ null）。
+	 */
+	record GroupLine(String group, boolean changed, List<Component> sentences, @org.jspecify.annotations.Nullable String source) {
 	}
 
 	/** 親 {@code parent} と案 {@code candidate} を、まとまりごとに比べる（R56）。種類・材料の組が分からなければ空。 */
-	static List<GroupLine> compare(DeskView v, Genome parent, Genome candidate) {
+	static List<GroupLine> compare(DeskView v, Genome parent, Genome candidate, @org.jspecify.annotations.Nullable Genome first,
+			@org.jspecify.annotations.Nullable Genome second) {
 		Context ctx = Context.of(v);
 		if (ctx == null) return List.of();
 		Genome p = ctx.spec().normalize(parent, false);
 		Genome c = ctx.spec().normalize(candidate, false);
+		Genome a = first == null ? null : ctx.spec().normalize(first, false);
+		Genome b = second == null ? null : ctx.spec().normalize(second, false);
 		Language language = Language.getInstance();
 		List<GroupLine> out = new ArrayList<>();
 		for (GroupDiff d : GroupDiff.of(ctx.spec(), p, c, ctx.visible(p), COMPARE_SENTENCES)) {
 			List<Component> sentences = d.changes().stream().map(ch -> Describe.change(ctx.kindPath(), ch, language::has, ctx.materialName())).toList();
-			out.add(new GroupLine(d.group(), d.changed(), sentences));
+			out.add(new GroupLine(d.group(), d.changed(), sentences, a == null || b == null ? null : source(ctx.spec(), d.group(), c, a, b)));
 		}
 		return out;
+	}
+
+	/** まとまり {@code group} を、どちらの親から受け継いだか（R68）。どちらとも違えば null。 */
+	private static @org.jspecify.annotations.Nullable String source(KindSpec spec, String group, Genome c, Genome a, Genome b) {
+		boolean sameA = true, sameB = true;
+		for (var g : spec.genesIn(group)) {
+			int value = c.get(g.name(), g.defaultValue());
+			sameA &= value == a.get(g.name(), g.defaultValue());
+			sameB &= value == b.get(g.name(), g.defaultValue());
+		}
+		String prefix = "screen.ak_blueprints.desk.compare.from_";
+		return sameA && sameB ? prefix + "both" : sameA ? prefix + "first" : sameB ? prefix + "second" : null;
 	}
 
 	/** 色の番号の名前（0 はおまかせ。R63）。 */

@@ -97,6 +97,34 @@
 			"max": 1,
 			"default": 0
 		},
+		"wing1_height": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"active_if": {"gene": "wing_count", "min": 1}
+		},
+		"wing2_height": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"active_if": {"gene": "wing_count", "min": 2}
+		},
+		"plan": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true,
+			"weights": [6, 1]
+		},
+		"engawa": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
 		"roof_shape": {
 			"group": "roof",
 			"min": 0,

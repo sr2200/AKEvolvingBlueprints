@@ -7,7 +7,7 @@ import com.akf.blueprints.core.layout.RoofShape;
 import com.akf.blueprints.core.shared.fix.FixRule;
 
 /**
- * 小屋：敷地からはみ出さない（横）。はみ出す向きで、くっつけた塔 → 出した柱（R57）→ 軒 →ポーチ → 正面の飾り → 張り出し → 煙突 → 土台（踏み段）→ 本体 の順に縮める。
+ * 小屋：敷地からはみ出さない（横）。はみ出す向きで、くっつけた塔 → 出した柱（R57）→ 軒 → ポーチ → 縁側 → 正面の飾り → 張り出し → 煙突 → 土台（踏み段）→ 本体 の順に縮める。
  * 塔は小さく → 取る。庭に置く物は、本体が入った後に、本体を反対の側へ寄せる → 小さく → 取る（R51、design.md 2.16）。
  */
 public final class FitSite implements FixRule<HousePlan> {
@@ -30,6 +30,7 @@ public final class FitSite implements FixRule<HousePlan> {
 			} else if (p.postsOut() && p.eaves > 0 && p.roof != RoofShape.FLAT) p.wallDepth--; // 軒を縮めると柱は出せない（R57）
 			else if (p.eaves > 0 && p.roof != RoofShape.FLAT) p.eaves--;
 			else if (deep && p.porch > 0) p.porch--;
+			else if (deep && p.hasEngawa()) p.engawa = false;
 			else if (deep && p.frontDecor()) clearFrontDecor(p);
 			else if (shrinkWing(p, wide, deep)) continue;
 			else if (wide && (p.chimney == Side.LEFT || p.chimney == Side.RIGHT) || deep && p.chimney == Side.BACK) p.chimney = null;

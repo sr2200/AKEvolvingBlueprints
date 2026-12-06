@@ -20,7 +20,7 @@ public final class WingRoofBelowBody implements FixRule<HousePlan> {
 		p.wingRoofCap = cap;
 		boolean changed = false;
 		for (Wing w : p.wings) {
-			if ((w.ext - 1) / Math.max(1, p.pitch) > cap) changed = true;
+			if (!w.full && (w.ext - 1) / Math.max(1, p.pitch) > cap) changed = true;
 		}
 		return changed;
 	}

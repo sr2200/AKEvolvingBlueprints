@@ -19,6 +19,12 @@ public final class HousePlan extends BuildingPlan {
 	public static final int MIN_FLOOR_HEIGHT = 3;
 	public static final int MAX_PITCH = 6;
 	public static final int MIN_WING_EXT = 3;
+	/** ロの字（R53）にできる本体の幅・奥行きの下（Q36）。 */
+	public static final int MIN_COURT_BODY = 11;
+	/** ロの字の中庭の幅・奥行きの下（Q36）。 */
+	public static final int MIN_COURT = 3;
+	/** ロの字の棟の奥行きの上。 */
+	public static final int MAX_RING = 5;
 
 	/** 張り出しの場所（正面から見て）。 */
 	public enum Side { LEFT, RIGHT, BACK }
@@ -37,6 +43,8 @@ public final class HousePlan extends BuildingPlan {
 		public int offset;
 		/** 本体の壁の、張り出しへの出入口の場所（壁のはしからの番号）。 */
 		public int opening;
+		/** 本体と同じ高さの棟（R53。false なら1階だけで、片流れの屋根）。 */
+		public boolean full;
 
 		public Wing(Side side, int ext, int len, int offset) {
 			this.side = side;
@@ -115,6 +123,10 @@ public final class HousePlan extends BuildingPlan {
 	public int wallDepth;
 	/** 出窓（R57。正面の1階の、扉からいちばん遠い窓。{@link #bay()}）。 */
 	public boolean bayWindow;
+	/** 平面の形（R53。0 箱・1 ロの字）。 */
+	public int plan;
+	/** 縁側（R53。1階の正面に、床の高さの板の段と軒）。 */
+	public boolean engawa;
 	/** 1階から2階へは階段（false ならはしご）。2階より上は、いつもはしご。 */
 	public boolean stairs;
 	/** 左・右の壁の外に要る余り（水車小屋の車。段階11、design.md 2.16）。小屋では 0。 */
@@ -180,7 +192,9 @@ public final class HousePlan extends BuildingPlan {
 			int size = gene(g, "wing" + i + "_size", 1, 0, 2);
 			int along = side == Side.BACK ? p.width : p.depth;
 			int len = Math.max(MIN_BODY, along * (2 + size) / 5);
-			p.wings.add(new Wing(side, MIN_WING_EXT + size, len, (along - len) / 2));
+			Wing w = new Wing(side, MIN_WING_EXT + size, len, (along - len) / 2);
+			w.full = g.get("wing" + i + "_height", 0) != 0;
+			p.wings.add(w);
 		}
 		int roof = g.get("roof_shape", 0);
 		p.roof = switch (roof) {
@@ -217,6 +231,8 @@ public final class HousePlan extends BuildingPlan {
 		p.detail = gene(g, "detail", 0, 0, 2);
 		p.wallDepth = gene(g, "wall_depth", 0, 0, 3);
 		p.bayWindow = g.get("bay_window", 0) != 0;
+		p.plan = gene(g, "plan", 0, 0, 1);
+		p.engawa = g.get("engawa", 0) != 0;
 		p.updateDoor();
 		return p;
 	}
@@ -259,20 +275,132 @@ public final class HousePlan extends BuildingPlan {
 		return floors >= 2 ? jetty : 0;
 	}
 
+	/** 張り出しが本体の外へ出る長さ（棟は屋根の軒も入れる）。 */
 	public int wingExt(Side side) {
 		int e = 0;
-		for (Wing w : wings) if (w.side == side) e = Math.max(e, w.ext);
+		for (Wing w : wings) if (w.side == side) e = Math.max(e, w.ext + (w.full ? eavesOut() : 0));
 		return e;
 	}
+
+	// ---- ロの字（R53） ----
+
+	public boolean court() {
+		return plan == 1;
+	}
+
+	/** ロの字の棟の奥行き（外の壁と中庭の側の壁を入れる）。 */
+	public int ring() {
+		return Math.min(MAX_RING, (Math.min(width, depth) - MIN_COURT) / 2);
+	}
+
+	/** 中庭（壁を入れない）：{x0, z0, x1, z1}。ロの字でなければ null。 */
+	public int[] courtBox() {
+		if (!court()) return null;
+		int t = ring();
+		return new int[] {x0() + t, z0() + t, x1() - t, z1() - t};
+	}
+
+	/** 中庭へ出る扉の x（正面の棟の、中庭の側の壁。扉の場所に近い所）。 */
+	public int courtDoorX() {
+		int[] c = courtBox();
+		return Math.max(c[0], Math.min(c[2], x0() + doorAlong));
+	}
+
+	/** 平面で建物のあるマスか（本体から中庭を除いた所と、棟の張り出し）。 */
+	public boolean inFootprint(int x, int z) {
+		if (x >= x0() && x <= x1() && z >= z0() && z <= zTop()) {
+			int[] c = courtBox();
+			return c == null || x < c[0] || x > c[2] || z < c[1] || z > c[3];
+		}
+		for (Wing w : wings) {
+			if (!w.full) continue;
+			int[] b = HouseLayout.wingBox(this, w);
+			if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return true;
+		}
+		return false;
+	}
+
+	/** 平面の外のふち（横の隣のどれかが建物の外か中庭）か。 */
+	public boolean footprintEdge(int x, int z) {
+		return inFootprint(x, z) && (!inFootprint(x - 1, z) || !inFootprint(x + 1, z) || !inFootprint(x, z - 1) || !inFootprint(x, z + 1));
+	}
+
+	/**
+	 * 屋根の高さの表：本体（ロの字なら4つの棟）と、本体と同じ高さの張り出し（棟）を、それぞれの軒の広さで作って重ね、高い方を取る。
+	 * 屋根の無いマスは -1。表の西・北のはしは {@link #roofOrigin()}。棟の向きは、張り出しは本体から外へ、ロの字の棟は長い向き。
+	 */
+	public int[][] mergedRoof() {
+		List<int[]> parts = roofParts();
+		if (parts.size() == 1 && !court()) return roofLevels();
+		int[] o = roofOrigin(parts);
+		int maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+		for (int[] r : parts) {
+			maxX = Math.max(maxX, r[0] + r[2] - 1);
+			maxZ = Math.max(maxZ, r[1] + r[3] - 1);
+		}
+		int[][] lv = new int[maxX - o[0] + 1][maxZ - o[1] + 1];
+		for (int[] col : lv) Arrays.fill(col, -1);
+		for (int[] r : parts) {
+			int[][] part = Roof.levels(roof, r[2], r[3], pitch, r[4] == 1);
+			for (int i = 0; i < r[2]; i++) {
+				for (int j = 0; j < r[3]; j++) {
+					int a = r[0] - o[0] + i, b = r[1] - o[1] + j;
+					lv[a][b] = Math.max(lv[a][b], part[i][j]);
+				}
+			}
+		}
+		return lv;
+	}
+
+	/** {@link #mergedRoof()} の表の西・北のはし {x, z}。 */
+	public int[] roofOrigin() {
+		return roofOrigin(roofParts());
+	}
+
+	private static int[] roofOrigin(List<int[]> parts) {
+		int x = Integer.MAX_VALUE, z = Integer.MAX_VALUE;
+		for (int[] r : parts) {
+			x = Math.min(x, r[0]);
+			z = Math.min(z, r[1]);
+		}
+		return new int[] {x, z};
+	}
+
+	/** 屋根の長方形の一覧 {西のはし, 北のはし, 幅, 奥行き, 棟が x の向きなら 1}（軒を入れる）。 */
+	private List<int[]> roofParts() {
+		int e = eavesOut(), x0 = x0(), z0 = z0(), x1 = x1(), zt = zTop();
+		List<int[]> parts = new ArrayList<>();
+		if (court()) {
+			int t = ring();
+			parts.add(new int[] {x0 - e, z0 - e, width + 2 * e, t + 2 * e, 1});
+			parts.add(new int[] {x0 - e, zt - (t - 1) - jettyOut() - e, width + 2 * e, t + jettyOut() + 2 * e, 1});
+			parts.add(new int[] {x0 - e, z0 - e, t + 2 * e, depth + jettyOut() + 2 * e, 0});
+			parts.add(new int[] {x1 - (t - 1) - e, z0 - e, t + 2 * e, depth + jettyOut() + 2 * e, 0});
+		} else {
+			parts.add(new int[] {x0 - e, z0 - e, width + 2 * e, depth + jettyOut() + 2 * e, ridgeAlongX ? 1 : 0});
+		}
+		for (Wing w : wings) {
+			if (!w.full) continue;
+			int[] b = HouseLayout.wingBox(this, w);
+			parts.add(new int[] {b[0] - e, b[1] - e, b[2] - b[0] + 1 + 2 * e, b[3] - b[1] + 1 + 2 * e, w.side == Side.BACK ? 0 : 1});
+		}
+		return parts;
+	}
+
 
 	/** 正面の外の飾り（植え込み・明かり・旗・窓の飾り）があるか。 */
 	public boolean frontDecor() {
 		return wantPlanters || lights || banner || windowBoxes || shutters;
 	}
 
+	/** 縁側を置くか（ポーチがあればポーチを先にする）。 */
+	public boolean hasEngawa() {
+		return engawa && porch == 0;
+	}
+
 	/** 正面の外の踏み段（ポーチか、土台がある時の踏み台＋階段）の奥行き。 */
 	public int stepsDepth() {
-		int landing = porch > 0 ? porch : (foundation > 0 ? 1 : 0);
+		int landing = porch > 0 ? porch : (foundation > 0 || engawa ? 1 : 0);
 		return landing + Math.max(0, foundation - 1);
 	}
 
@@ -354,11 +482,11 @@ public final class HousePlan extends BuildingPlan {
 	}
 
 	public int roofTopY() {
-		return roofBase() + (roof == RoofShape.FLAT ? 0 : Roof.max(roofLevels()));
+		return roofBase() + (roof == RoofShape.FLAT ? 0 : Roof.max(mergedRoof()));
 	}
 
 	public int chimneyTopY() {
-		return roofBase() + Math.max(1, roof == RoofShape.FLAT ? 0 : Roof.max(roofLevels()));
+		return roofBase() + Math.max(1, roof == RoofShape.FLAT ? 0 : Roof.max(mergedRoof()));
 	}
 
 	/** いちばん上のブロックまでの高さ（段の数。くっつけた塔も入れる）。 */

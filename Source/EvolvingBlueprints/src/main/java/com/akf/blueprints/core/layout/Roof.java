@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * 屋根を作る。屋根の広さ（長方形）のマスごとに「何段目か」を決め（高さの表）、それを階段・ハーフブロック・全部のブロックにする。
- * 長方形の添え字は {@code [i][j]}（i が x、j が z）。
+ * 長方形の添え字は {@code [i][j]}（i が x、j が z）。段が -1 のマスは屋根が無い（いくつかの屋根を重ねた表。R53）。
  */
 public final class Roof {
 	private Roof() {
@@ -113,13 +113,14 @@ public final class Roof {
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
 				int level = lv[i][j];
+				if (level < 0) continue; // 屋根の無いマス（重ねた屋根の外。R53）
 				int x = rx0 + i, z = rz0 + j;
 				g.set(x, baseY + level, z, cell(lv, i, j, max));
 				int low = level;
 				Dir lower = Dir.NORTH;
 				for (Dir d : Dir.values()) {
 					int ni = i + d.dx(), nj = j + d.dz();
-					if (ni >= 0 && nj >= 0 && ni < rw && nj < rd && lv[ni][nj] < low) {
+					if (ni >= 0 && nj >= 0 && ni < rw && nj < rd && lv[ni][nj] >= 0 && lv[ni][nj] < low) {
 						low = lv[ni][nj];
 						lower = d;
 					}
@@ -140,7 +141,7 @@ public final class Roof {
 		int rw = lv.length, rd = lv[0].length, n = 0;
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
-				if (i != 0 && j != 0 && i != rw - 1 && j != rd - 1) continue;
+				if (lv[i][j] < 0 || !rim(lv, i, j)) continue;
 				int x = rx0 + i, y = baseY + lv[i][j], z = rz0 + j;
 				if (!g.inBounds(x, y, z)) continue;
 				Cell c = g.get(x, y, z);
@@ -157,6 +158,13 @@ public final class Roof {
 			}
 		}
 		return n;
+	}
+
+	/** 屋根のふちのマスか（表のいちばん外か、横の隣に屋根の無いマス（-1）がある）。 */
+	private static boolean rim(int[][] lv, int i, int j) {
+		int rw = lv.length, rd = lv[0].length;
+		if (i == 0 || j == 0 || i == rw - 1 || j == rd - 1) return true;
+		return lv[i - 1][j] < 0 || lv[i + 1][j] < 0 || lv[i][j - 1] < 0 || lv[i][j + 1] < 0;
 	}
 
 	static boolean open(RoleGrid g, int x, int y, int z) {

@@ -62,6 +62,13 @@ KINDS = {
                    default_site=(13, 15, 10), max_site=(15, 17, 12), min_site=(9, 11, 8)),
     'greenhouse': dict(name=('温室', 'Greenhouse'), base='cottage', order=780, category='main', tab='modern', default_palette='modern',
                        default_site=(13, 15, 10), max_site=(17, 19, 14)),
+    # ---- そのほか（R61） ----
+    'wizard_tower': dict(name=('魔法使いの塔', 'Wizard Tower'), base='tower', order=900, category='main', tab='other',
+                         default_site=(11, 11, 28), max_site=(15, 15, 44)),
+    'treehouse': dict(name=('ツリーハウス', 'Treehouse'), base='cottage', order=910, category='main', tab='other',
+                      default_site=(13, 13, 18), max_site=(15, 15, 24), min_site=(9, 9, 12)),
+    'harbor': dict(name=('港の倉庫', 'Harbor Warehouse'), base='barn', order=920, category='large', tab='other',
+                   default_site=(15, 17, 14), max_site=(21, 29, 16), min_site=(9, 11, 8)),
 }
 
 # (元の種類, 遺伝子, 値) → (ja, en)。元の種類に名前が無い値
@@ -101,4 +108,16 @@ DESCRIBE = {
     'tier_shrink.up': ('上の層ほど細くなった', 'Upper tiers narrow more'),
     'tier_shrink.down': ('上の層の細り方がゆるくなった', 'Upper tiers narrow less'),
     'cap_shape.changed': ('笠が%sから%sになった', 'Cap: %s → %s'),
+    'tree_height.up': ('幹が高くなった', 'Taller trunk'),
+    'tree_height.down': ('幹が低くなった', 'Shorter trunk'),
+    'trunk_size.up': ('幹が太くなった', 'Thicker trunk'),
+    'trunk_size.down': ('幹が細くなった', 'Thinner trunk'),
+    'canopy.up': ('葉が増えた', 'More leaves'),
+    'canopy.down': ('葉が減った', 'Fewer leaves'),
+    'pier_length.up': ('桟橋が長くなった', 'Longer pier'),
+    'pier_length.down': ('桟橋が短くなった', 'Shorter pier'),
+    'pier_rail.on': ('桟橋に手すりを付けた', 'Added a pier railing'),
+    'pier_rail.off': ('桟橋の手すりを外した', 'Removed the pier railing'),
+    'pens.up': ('外の囲いが増えた', 'More outdoor pens'),
+    'pens.down': ('外の囲いが減った', 'Fewer outdoor pens'),
 }

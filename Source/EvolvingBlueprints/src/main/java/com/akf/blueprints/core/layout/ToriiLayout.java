@@ -15,7 +15,7 @@ import java.util.List;
  * 鳥居の組み立て（段階12g、design.md 2.17）。敷地の真ん中に、東西に並ぶ2本の柱と、上の横木（笠木と島木）、2本目の横木（貫）を置く。部屋は無い。
  * 柱と横木は差し色、笠木は屋根の材料。正面（南）から柱の間を通れる。
  */
-public final class ToriiLayout implements LayoutBuilder {
+public final class ToriiLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "torii";
 	public static final Site MIN_SITE = new Site(7, 1, 6);
 
@@ -27,6 +27,20 @@ public final class ToriiLayout implements LayoutBuilder {
 			GeneSpec.of("nuki", "decoration", 0, 1, 1)),
 			SmallKit.materials("accent", "roof_mat", "base_mat"),
 			List.of(GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
+
+	/** 小屋の庭に置く時の読み方（大きさ・高さ・形の型・屋根の型。段階12g）。 */
+	private static final List<Reading> READINGS = java.util.Arrays.asList(new Reading("span", 1, 3, 5), new Reading("pillar_height", 4, 5, 7), new Reading("nuki", 0, 1, 1),
+			new Reading("kasagi", 0, 1, 1));
+
+	@Override
+	public java.util.Set<Attachment.Mode> attachModes() {
+		return java.util.Set.of(Attachment.Mode.YARD);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
+	}
 
 	@Override
 	public String id() {

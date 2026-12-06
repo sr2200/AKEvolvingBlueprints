@@ -1,0 +1,202 @@
+{
+	"layout": "wizard_tower",
+	"order": 900,
+	"category": "main",
+	"tab": "other",
+	"default_site": {
+		"width": 11,
+		"depth": 11,
+		"height": 28
+	},
+	"max_site": {
+		"width": 15,
+		"depth": 15,
+		"height": 44
+	},
+	"genes": {
+		"girth": {
+			"group": "shape",
+			"min": 5,
+			"max": 9,
+			"default": 5,
+			"fit_site": {
+				"axis": "side",
+				"minus": 6,
+				"at_least": 9
+			}
+		},
+		"height": {
+			"group": "shape",
+			"min": 14,
+			"max": 40,
+			"default": 22,
+			"fit_site": {
+				"axis": "height",
+				"minus": 4,
+				"at_least": 30
+			}
+		},
+		"taper": {
+			"group": "shape",
+			"min": 1,
+			"max": 2,
+			"default": 1
+		},
+		"balcony": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"foundation": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"roof_shape": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true
+		},
+		"roof_pitch": {
+			"group": "roof",
+			"min": 2,
+			"max": 3,
+			"default": 3
+		},
+		"roof_trim": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"door_pos": {
+			"group": "openings",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true
+		},
+		"slit_gap": {
+			"group": "openings",
+			"min": 2,
+			"max": 5,
+			"default": 3
+		},
+		"wall": {
+			"group": "materials"
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"roof_mat": {
+			"group": "materials"
+		},
+		"floor": {
+			"group": "materials"
+		},
+		"glass": {
+			"group": "materials"
+		},
+		"accent": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"wall_mix_mat": {
+			"group": "materials"
+		},
+		"planters": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"lights": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"banner": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"wall_mix": {
+			"group": "decoration",
+			"min": 0,
+			"max": 3,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"main_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		"accent_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		"banner_pattern": {
+			"group": "decoration",
+			"min": 0,
+			"max": 8,
+			"default": 0,
+			"swap": true,
+			"active_if": {
+				"gene": "banner",
+				"min": 1
+			}
+		}
+	}
+}

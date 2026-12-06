@@ -40,6 +40,8 @@ class BundledDataTest {
 	/** 現代の種類（段階12g、R58）。 */
 	static final List<String> MODERN = List.of("modern_house", "apartment", "mansion", "office", "shop", "station", "school", "garage",
 			"greenhouse");
+	/** そのほかの種類（段階12g、R61）。 */
+	static final List<String> OTHER = List.of("wizard_tower", "treehouse", "harbor");
 
 	@Test
 	void bundledDataHasNoWarnings() {
@@ -51,6 +53,7 @@ class BundledDataTest {
 		kinds.addAll(JAPANESE); // 段階12g
 		kinds.addAll(WESTERN);
 		kinds.addAll(MODERN);
+		kinds.addAll(OTHER);
 		assertEquals(kinds, defs.kinds().stream().map(k -> k.id().getPath()).collect(Collectors.toSet()));
 		assertEquals(PALETTES, defs.palettes().stream().map(p -> p.id().getPath()).collect(Collectors.toSet()));
 		// 使われていない材料・飾りが無い（書き間違いの見落としを防ぐ）

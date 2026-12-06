@@ -138,6 +138,12 @@
 			"max": 2,
 			"default": 1
 		},
+		"pens": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
 		"lower_wall": {
 			"group": "decoration",
 			"min": 0,

@@ -106,7 +106,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
 			GeneSpec.of("weathering", "decoration", 0, 2, 0),
 			GeneSpec.of("detail", "decoration", 0, 2, 0),
-			new GeneSpec("attach_kind", ATTACHMENT, 0, 7, 0, true, List.of(8, 2, 1, 1, 1, 1, 1, 1)),
+			new GeneSpec("attach_kind", ATTACHMENT, 0, 9, 0, true, List.of(10, 2, 1, 1, 1, 1, 1, 1, 1, 1)),
 			new GeneSpec("attach_place", ATTACHMENT, 0, 3, 0, true).withActiveIf(ATTACHED),
 			GeneSpec.of("attach_size", ATTACHMENT, 0, 2, 0).withActiveIf(ATTACHED),
 			GeneSpec.of("attach_height", ATTACHMENT, 0, 2, 0).withActiveIf(ATTACHED),

@@ -40,6 +40,7 @@ public final class BarnLayout implements LayoutBuilder {
 			SmallKit.materials(BuildingPlan.BUILDING_MATERIAL_GENES.toArray(String[]::new)),
 			List.of(GeneSpec.of("stalls", "decoration", 0, 2, 1),
 					GeneSpec.of("hay", "decoration", 0, 2, 1),
+					GeneSpec.of("pens", "decoration", 0, 2, 0),
 					GeneSpec.of("lower_wall", "decoration", 0, 2, 0),
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
@@ -107,8 +108,13 @@ public final class BarnLayout implements LayoutBuilder {
 		return Genome.of(m);
 	}
 
+	/** 外の囲い（R61）の幅：外のフェンスから納屋の壁まで（中は3マス）。 */
+	static final int PEN = 4;
+
 	@Override
 	public Layout build(Genome genome, Site site, MaterialLookup materials) {
+		int pens = Math.max(0, Math.min(2, genome.get("pens", 0)));
+		if (pens > 0) return withPens(genome, site, materials, pens);
 		List<String> fixes = new ArrayList<>();
 		HousePlan p = HousePlan.fromGenome(houseGenome(genome), site, materials);
 		p.floorHeight = Math.max(HousePlan.MIN_FLOOR_HEIGHT, Math.min(7, genome.get("wall_height", 4)));
@@ -200,6 +206,50 @@ public final class BarnLayout implements LayoutBuilder {
 		// 扉でふさがない出入口（フェンスゲートの上・開いた口）は外とつながるので、屋根の確かめをしない
 		List<Pos> inside = e.bigDoor == 0 ? house.inside() : List.of();
 		return new Layout(g, house.start(), rooms, inside, house.materials(), allFixes);
+	}
+
+	/**
+	 * 外の囲い（家畜小屋。R61、design.md 2.17）：納屋を囲いの分だけ細い敷地で組み立て、横（1 なら左、2 なら両側）に柵の囲いを置く。
+	 * 囲いは納屋の奥の角から正面の角まで、正面にフェンスゲート、奥の壁ぎわに干し草（えさ）。敷地が狭ければ囲いを付けない。
+	 */
+	private Layout withPens(Genome genome, Site site, MaterialLookup materials, int pens) {
+		Genome none = genome.with("pens", 0);
+		Site inner = new Site(site.width() - PEN * pens, site.depth(), site.height());
+		if (inner.width() < MIN_SITE.width()) {
+			Layout l = build(none, site, materials);
+			List<String> fixes = new ArrayList<>(l.fixes());
+			if (!fixes.contains("fit_site")) fixes.add("fit_site");
+			return new Layout(l.grid(), l.start(), l.rooms(), l.inside(), l.materials(), fixes);
+		}
+		Layout l = Embed.shift(build(none, inner, materials), site, PEN, 0, 0, List.of());
+		RoleGrid g = l.grid();
+		int[] bb = {Integer.MAX_VALUE, -1, Integer.MAX_VALUE, -1};
+		g.forEach((x, y, z, c) -> {
+			if (y >= 1 && c.role() == FRAME) {
+				bb[0] = Math.min(bb[0], x);
+				bb[1] = Math.max(bb[1], x);
+				bb[2] = Math.min(bb[2], z);
+				bb[3] = Math.max(bb[3], z);
+			}
+		});
+		if (bb[1] < 0) return l;
+		int y = 1, z0 = bb[2], z1 = bb[3];
+		for (int s = 0; s < pens; s++) {
+			int step = s == 0 ? -1 : 1, wallX = s == 0 ? bb[0] : bb[1], outX = wallX + PEN * step;
+			setIfOpen(g, wallX + 2 * step, y, z1, Cell.of(FENCE_GATE, Dir.SOUTH));
+			for (int k = 1; k <= PEN; k++) {
+				setIfOpen(g, wallX + k * step, y, z0, Cell.of(FENCE));
+				setIfOpen(g, wallX + k * step, y, z1, Cell.of(FENCE));
+			}
+			for (int z = z0; z <= z1; z++) setIfOpen(g, outX, y, z, Cell.of(FENCE));
+			setIfOpen(g, wallX + step, y, z0 + 1, Cell.of(HAY));
+		}
+		return l;
+	}
+
+	/** 空いた所（{@link BuildingRole#KEEP}・空気）だけに置く。 */
+	private static void setIfOpen(RoleGrid g, int x, int y, int z, Cell cell) {
+		if (g.inBounds(x, y, z) && (g.role(x, y, z) == KEEP || g.role(x, y, z) == AIR)) g.set(x, y, z, cell);
 	}
 
 	/** 納屋だけの所を、直した後の小屋の形に合わせて決める。 */

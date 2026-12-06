@@ -141,7 +141,7 @@ public final class Presets {
 	// ---- 手を加える処理（洋風から） ----
 
 	/** いちばん下の扉（無ければ null）。{@code [x, y, z]} と外の向き。 */
-	private static Object[] door(RoleGrid g) {
+	static Object[] door(RoleGrid g) {
 		Object[] found = {null};
 		g.forEach((x, y, z, c) -> {
 			if (c.role() == DOOR_LOWER && (found[0] == null || y < ((int[]) ((Object[]) found[0])[0])[1])) {
@@ -531,7 +531,7 @@ public final class Presets {
 	/** ガレージ：納屋の作りで、大きな入口。屋根裏・馬房・干し草なし。 */
 	public static final PresetLayout GARAGE = PresetLayout.of("garage", Layouts.BARN)
 			.range("width", 7, 11, 9).range("depth", 9, 13, 9).range("wall_height", 4, 5, 4).fix("loft", 0).fix("lean_to", 0)
-			.choose("roof_shape", 0, 0, 2).choose("big_door", 0, 0, 2).fix("stalls", 0).fix("hay", 0).fix("lower_wall", 0)
+			.choose("roof_shape", 0, 0, 2).choose("big_door", 0, 0, 2).fix("stalls", 0).fix("hay", 0).fix("pens", 0).fix("lower_wall", 0)
 			.build();
 
 	/** 温室：平屋、壁は全面ガラス、中に畑。 */
@@ -543,4 +543,35 @@ public final class Presets {
 			.build();
 
 	public static final List<LayoutBuilder> MODERN = List.of(MODERN_HOUSE, APARTMENT, MANSION, OFFICE, SHOP, STATION, SCHOOL, GARAGE, GREENHOUSE);
+
+	// ---- そのほか（R61） ----
+
+	/** 魔法使いの塔：細く高い塔、細る胴、とんがり屋根か玉ねぎ屋根。 */
+	public static final PresetLayout WIZARD_TOWER = PresetLayout.of("wizard_tower", Layouts.TOWER)
+			.fix("plan", 0).range("girth", 5, 9, 5).range("height", 14, 40, 22).range("taper", 1, 2, 1)
+			.choose("roof_shape", 0, 0, 4).range("roof_pitch", 2, 3, 3)
+			.build();
+
+	/** ツリーハウスの小屋（種類にはしない。ツリーハウスの上に置く）。 */
+	static final PresetLayout TREEHOUSE_HUT = cottage("treehouse_hut")
+			.range("width", 5, 7, 5).range("depth", 5, 7, 5).fix("floors", 1)
+			.fix("plan", 0).fix("jetty", 0).fix("engawa", 0).fix("foundation", 0)
+			.choose("roof_shape", 0, 0, 1, 4).fix("dormers", 0)
+			.fix("porch", 0).fix("chimney", 0).fix("planters", 0).fix("lower_wall", 0)
+			.build();
+
+	/** ツリーハウス：幹の上の小屋。はしごで上る。屋根のまわりに葉。 */
+	public static final TreehouseLayout TREEHOUSE = new TreehouseLayout(TREEHOUSE_HUT);
+
+	/** 港の倉庫の建物（種類にはしない）：高い土台の納屋。 */
+	static final PresetLayout HARBOR_WAREHOUSE = PresetLayout.of("harbor_warehouse", Layouts.BARN)
+			.range("width", 9, 15, 11).range("depth", 9, 17, 11).range("wall_height", 4, 6, 5).range("loft", 0, 1, 1).fix("lean_to", 0)
+			.fix("foundation", 1).choose("roof_shape", 0, 0, 2).choose("big_door", 1, 0, 2)
+			.fix("stalls", 0).fix("hay", 0).fix("pens", 0)
+			.build();
+
+	/** 港の倉庫：倉庫と、正面の桟橋（柱の上の板の道）。 */
+	public static final HarborLayout HARBOR = new HarborLayout(HARBOR_WAREHOUSE);
+
+	public static final List<LayoutBuilder> OTHER = List.of(WIZARD_TOWER, TREEHOUSE, HARBOR);
 }

@@ -353,11 +353,11 @@
 - [x] 和風の 12（使い回しの種類 `PresetLayout`、鳥居・石灯籠の手順、`tools/kindgen` で種類のデータを書き出す。2026-12-06）
 - [x] 洋風の 7（扉の横の看板・中のかまど・時計の文字盤・1階を柱だけにする仕上げ。2026-12-06）
 - [x] 現代の 9（全面ガラス・中の畑・扉の上の時計の仕上げ。2026-12-06）
-- [ ] そのほかの 3
-- [ ] 種類ごとに：手順（`*Layout`）、`kind/<id>.json`（`order`・`tab`・`category`・`min_site`・`default_palette`）、`defaultSpec`、言語ファイル 2つ（名前・遺伝子の文と値の名前）。既定・最小・最大の敷地を design.md 2.17 の表に書き足す
-- [ ] 納屋の `pens`（家畜小屋）
-- [ ] 鳥居・石灯籠・鐘つき堂・茶室を、小屋・神社・寺の `attachments`（庭に置く）に足す
-- [ ] テスト T60
+- [x] そのほかの 3（ツリーハウス `TreehouseLayout`・港の倉庫 `HarborLayout`。元の形を大きな格子へ写す `Embed`。2026-12-06）
+- [x] 種類ごとに：手順（`*Layout`）、`kind/<id>.json`（`order`・`tab`・`category`・`min_site`・`default_palette`）、`defaultSpec`、言語ファイル 2つ（名前・遺伝子の文と値の名前）。既定・最小・最大の敷地を design.md 2.17 の表に書き足す
+- [x] 納屋の `pens`（家畜小屋。2026-12-06）
+- [x] 鳥居・石灯籠を、小屋の `attachments`（庭に置く）に足す（2026-12-06）。鐘つき堂・茶室と、神社・寺に付ける物を持たせるのは後で（TODO.todo）
+- [x] テスト T60（`JapaneseKindsTest`・`WesternKindsTest`・`ModernKindsTest`・`OtherKindsTest`）
 - [ ] 机で種類ごとに見て、範囲と既定の敷地を直す（ゲームの中で）。高い建物（64）の重さを見る
 
 ### 12h 村の区画図（R55）

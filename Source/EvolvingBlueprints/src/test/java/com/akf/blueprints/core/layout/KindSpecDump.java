@@ -13,7 +13,8 @@ class KindSpecDump {
 				sb.append(b.id()).append('|').append(g.name()).append('|').append(g.group()).append('|').append(g.min()).append('|').append(g.max()).append('|')
 						.append(g.defaultValue()).append('|').append(g.swap()).append('|').append(g.weights()).append('|')
 						.append(g.activeIf() == null ? "" : g.activeIf().gene() + ":" + g.activeIf().min()).append('\n');
-				if (b instanceof PresetLayout p && g.swap()) {
+				PresetLayout p = b instanceof PresetLayout pl ? pl : b instanceof TreehouseLayout t ? t.hut() : b instanceof HarborLayout h ? h.warehouse() : null;
+				if (p != null && g.swap() && p.defaultSpec().gene(g.name()).isPresent()) {
 					int[] v = p.values(g.name());
 					sb.append("#map|").append(b.id()).append('|').append(g.name()).append('|').append(p.base().id()).append('|')
 							.append(v == null ? "same" : java.util.Arrays.toString(v)).append('\n');

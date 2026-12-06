@@ -15,7 +15,7 @@ import java.util.List;
  * 石灯籠の組み立て（段階12g、design.md 2.17）。台・竿（柱）・火袋（明かり）・笠・宝珠を、敷地の真ん中に積む。部屋は無い。
  * 台と竿は土台の材料、笠は土台の材料か屋根の材料。
  */
-public final class StoneLanternLayout implements LayoutBuilder {
+public final class StoneLanternLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "stone_lantern";
 	public static final Site MIN_SITE = new Site(3, 3, 5);
 
@@ -26,6 +26,19 @@ public final class StoneLanternLayout implements LayoutBuilder {
 			GeneSpec.of("finial", "decoration", 0, 1, 1)),
 			SmallKit.materials("base_mat", "roof_mat"),
 			List.of(GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
+
+	/** 小屋の庭に置く時の読み方（大きさ・高さ・形の型・屋根の型。段階12g）。 */
+	private static final List<Reading> READINGS = java.util.Arrays.asList(new Reading("base", 0, 1, 1), new Reading("post_height", 1, 2, 3), null, new Reading("cap_shape", 0, 1, 1));
+
+	@Override
+	public java.util.Set<Attachment.Mode> attachModes() {
+		return java.util.Set.of(Attachment.Mode.YARD);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
+	}
 
 	@Override
 	public String id() {

@@ -12,6 +12,8 @@ public final class Layouts {
 	public static final GazeboLayout GAZEBO = new GazeboLayout();
 	public static final StallLayout STALL = new StallLayout();
 	public static final WatchtowerLayout WATCHTOWER = new WatchtowerLayout();
+	public static final ToriiLayout TORII = new ToriiLayout();
+	public static final StoneLanternLayout STONE_LANTERN = new StoneLanternLayout();
 	/**
 	 * 小屋。付ける物は同梱の種類のデータ（{@code kind/cottage.json} の {@code attachments}）と同じ並び（R51、design.md 2.16）。
 	 * 読み込んだデータの並びは、種類ごとに {@link HouseLayout#withAttachments} で入れかえる。
@@ -19,7 +21,7 @@ public final class Layouts {
 	public static final HouseLayout COTTAGE = new HouseLayout(List.of(
 			attachment(TOWER, Attachment.Mode.JOIN), attachment(WELL, Attachment.Mode.YARD), attachment(STREETLAMP, Attachment.Mode.YARD),
 			attachment(GAZEBO, Attachment.Mode.YARD), attachment(WATCHTOWER, Attachment.Mode.YARD), attachment(STALL, Attachment.Mode.YARD),
-			attachment(FOUNTAIN, Attachment.Mode.YARD)));
+			attachment(FOUNTAIN, Attachment.Mode.YARD), attachment(TORII, Attachment.Mode.YARD), attachment(STONE_LANTERN, Attachment.Mode.YARD)));
 	public static final LighthouseLayout LIGHTHOUSE = new LighthouseLayout();
 	public static final GateLayout GATE = new GateLayout();
 	public static final WindmillLayout WINDMILL = new WindmillLayout();
@@ -28,12 +30,10 @@ public final class Layouts {
 	public static final BridgeLayout BRIDGE = new BridgeLayout();
 	/** 層を重ねる作り（段階12f）。五重塔・和風の城が使う（段階12g）。 */
 	public static final TieredLayout TIERED = new TieredLayout();
-	public static final ToriiLayout TORII = new ToriiLayout();
-	public static final StoneLanternLayout STONE_LANTERN = new StoneLanternLayout();
 	/** 全部の手順。{@link Presets} がこのクラスの手順を使うので、初めて使う時に作る（初期化の順で null にならないように）。 */
 	private static final class All {
 		static final List<LayoutBuilder> LIST = join(List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER,
-				LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED), Presets.JAPANESE, Presets.WESTERN, Presets.MODERN);
+				LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED), Presets.JAPANESE, Presets.WESTERN, Presets.MODERN, Presets.OTHER);
 
 		@SafeVarargs
 		private static List<LayoutBuilder> join(List<LayoutBuilder>... lists) {

@@ -181,6 +181,19 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		return height - BOTTOM_ROWS;
 	}
 
+	/** 区画図の建物の枠1つの幅。 */
+	private static final int MEMBER_W = 17;
+
+	/** 区画図の建物の枠の左のはし（下の2段目の右に寄せる）。 */
+	private int memberX0() {
+		return width - M - com.akf.blueprints.core.layout.VillageLayout.MEMBER_SLOTS * MEMBER_W;
+	}
+
+	/** 今の種類が区画図か（R55）。 */
+	private static boolean village(DeskView v) {
+		return ClientDefinitions.current().kind(v.kind()).map(k -> k.builder() instanceof com.akf.blueprints.core.layout.VillageLayout).orElse(false);
+	}
+
 	private int bottom2() {
 		return bottom1() + ROW_H + 3;
 	}
@@ -565,8 +578,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				x0 + 3, CARDS_TOP + 3, MUTED);
 		g.text(font, Component.translatable("screen.ak_blueprints.desk.compare.candidate", compareSlot + 1), mid + 3, CARDS_TOP + 3, FIRST);
 		g.fill(mid, CARDS_TOP + 2, mid + 1, y1 - 2, 0xFF404048);
-		Optional<DeskMeshes.Built> pb = DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), parent);
-		Optional<DeskMeshes.Built> cb = DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), candidate);
+		Optional<DeskMeshes.Built> pb = DeskMeshes.get(v, parent);
+		Optional<DeskMeshes.Built> cb = DeskMeshes.get(v, candidate);
 		if (pb.isPresent() && cb.isPresent()) {
 			// 同じ大きさで並べる（小さい方の倍率にそろえる）
 			float scale = Math.min(PreviewRenderState.fitScale(pb.get().mesh(), mid - x0, y1 - y0, PITCH), PreviewRenderState.fitScale(cb.get().mesh(), x1 - mid, y1 - y0, PITCH));
@@ -927,7 +940,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			int order = v.selected().indexOf(i);
 			if (order >= 0) g.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, order == 0 ? FIRST : SECOND);
 			Genome genome = v.candidates().get(i);
-			Optional<DeskMeshes.Built> built = DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), genome);
+			Optional<DeskMeshes.Built> built = DeskMeshes.get(v, genome);
 			if (built.isPresent()) {
 				DeskMeshes.Built b = built.get();
 				float scale = PreviewRenderState.fitScale(b.mesh(), x1 - x0, y1 - y0, PITCH);
@@ -967,6 +980,25 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				g.setTooltipForNextFrame(font, Tooltip.splitTooltip(minecraft, Component.translatable("screen.ak_blueprints.desk.input.empty.tooltip")), mouseX, mouseY);
 			}
 		}
+		// 区画図の建物の枠（R55）：下の2段目の右
+		if (village(v)) {
+			int mx0 = memberX0(), my = bottom2();
+			Component label = Component.translatable("screen.ak_blueprints.desk.members");
+			int lx = mx0 - 4 - font.width(label);
+			if (lx > exportButton.getX() + exportButton.getWidth() + 2) g.text(font, label, lx, my + 4, TEXT);
+			for (int i = 0; i < com.akf.blueprints.core.layout.VillageLayout.MEMBER_SLOTS; i++) {
+				int sx = mx0 + i * MEMBER_W;
+				g.fill(sx, my, sx + MEMBER_W - 1, my + ROW_H, 0xFF303030);
+				g.fill(sx + 1, my + 1, sx + MEMBER_W - 2, my + ROW_H - 1, 0xFF181818);
+				boolean filled = i < v.members().size();
+				if (filled) g.item(v.members().get(i), sx, my);
+				if (mouseX >= sx && mouseX < sx + MEMBER_W - 1 && mouseY >= my && mouseY < my + ROW_H) {
+					Component tip = filled ? Component.translatable("screen.ak_blueprints.desk.members.take", v.members().get(i).getHoverName())
+							: Component.translatable("screen.ak_blueprints.desk.members.empty");
+					g.setTooltipForNextFrame(font, Tooltip.splitTooltip(minecraft, tip), mouseX, mouseY);
+				}
+			}
+		}
 		// 知らせ・世代（いちばん下の右）
 		int noticeY = bottom2() + ROW_H + 3;
 		Component gen = Component.translatable("screen.ak_blueprints.desk.generation", v.generation());
@@ -1003,7 +1035,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		int i = cardAt(mouseX, mouseY);
 		if (i >= 0 && dragging < 0) {
 			List<Component> lines = descriptions(v, i);
-			DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), v.candidates().get(i)).ifPresent(b -> {
+			DeskMeshes.get(v, v.candidates().get(i)).ifPresent(b -> {
 				List<Component> tip = new ArrayList<>();
 				tip.add(Component.translatable("screen.ak_blueprints.desk.card.size", b.width(), b.depth(), b.height()));
 				tip.add(Component.translatable("screen.ak_blueprints.desk.card.blocks", b.blocks()).withStyle(ChatFormatting.GRAY));
@@ -1059,6 +1091,13 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			askBox();
 			if (askConfirm.isMouseOver(event.x(), event.y())) askConfirm.mouseClicked(event, doubleClick);
 			else if (askCancel.isMouseOver(event.x(), event.y())) askCancel.mouseClicked(event, doubleClick);
+			return true;
+		}
+		// 区画図の建物の枠：押すと取り出す（R55）
+		DeskView mv = menu.view();
+		if (mv != null && village(mv) && event.y() >= bottom2() && event.y() < bottom2() + ROW_H && event.x() >= memberX0()) {
+			int i = (int) ((event.x() - memberX0()) / MEMBER_W);
+			if (i >= 0 && i < mv.members().size()) send("take_member", "", i, 0, 0);
 			return true;
 		}
 		if (compareSlot >= 0 && event.y() >= CARDS_TOP && event.y() < cardsBottom()) {

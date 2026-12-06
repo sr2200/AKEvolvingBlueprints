@@ -1,0 +1,209 @@
+{
+	"layout": "village",
+	"order": 290,
+	"category": "large",
+	"tab": "basic",
+	"default_site": {
+		"width": 31,
+		"depth": 31,
+		"height": 16
+	},
+	"max_site": {
+		"width": 48,
+		"depth": 48,
+		"height": 64
+	},
+	"min_site": {
+		"width": 15,
+		"depth": 15,
+		"height": 8
+	},
+	"genes": {
+		"arrangement": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true
+		},
+		"house_count": {
+			"group": "shape",
+			"min": 2,
+			"max": 8,
+			"default": 4
+		},
+		"spacing": {
+			"group": "shape",
+			"min": 1,
+			"max": 3,
+			"default": 1
+		},
+		"road_width": {
+			"group": "shape",
+			"min": 1,
+			"max": 3,
+			"default": 2
+		},
+		"member_1": {
+			"group": "shape",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true
+		},
+		"member_2": {
+			"group": "shape",
+			"min": 0,
+			"max": 3,
+			"default": 1,
+			"swap": true
+		},
+		"member_3": {
+			"group": "shape",
+			"min": 0,
+			"max": 3,
+			"default": 2,
+			"swap": true,
+			"active_if": {
+				"gene": "house_count",
+				"min": 3
+			}
+		},
+		"member_4": {
+			"group": "shape",
+			"min": 0,
+			"max": 3,
+			"default": 3,
+			"swap": true,
+			"active_if": {
+				"gene": "house_count",
+				"min": 4
+			}
+		},
+		"member_5": {
+			"group": "shape",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true,
+			"active_if": {
+				"gene": "house_count",
+				"min": 5
+			}
+		},
+		"member_6": {
+			"group": "shape",
+			"min": 0,
+			"max": 3,
+			"default": 1,
+			"swap": true,
+			"active_if": {
+				"gene": "house_count",
+				"min": 6
+			}
+		},
+		"member_7": {
+			"group": "shape",
+			"min": 0,
+			"max": 3,
+			"default": 2,
+			"swap": true,
+			"active_if": {
+				"gene": "house_count",
+				"min": 7
+			}
+		},
+		"member_8": {
+			"group": "shape",
+			"min": 0,
+			"max": 3,
+			"default": 3,
+			"swap": true,
+			"active_if": {
+				"gene": "house_count",
+				"min": 8
+			}
+		},
+		"plaza": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true
+		},
+		"wall": {
+			"group": "materials"
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"roof_mat": {
+			"group": "materials"
+		},
+		"floor": {
+			"group": "materials"
+		},
+		"glass": {
+			"group": "materials"
+		},
+		"accent": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"wall_mix_mat": {
+			"group": "materials"
+		},
+		"road_mat": {
+			"group": "materials"
+		},
+		"main_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		"accent_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		}
+	}
+}

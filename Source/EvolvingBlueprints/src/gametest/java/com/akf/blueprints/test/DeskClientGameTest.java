@@ -222,7 +222,7 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			"pagoda", "japanese_castle", "tea_house", "torii", "stone_lantern", "bell_tower_jp",
 			"tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle",
 			"modern_house", "apartment", "mansion", "office", "shop", "station", "school", "garage", "greenhouse",
-			"wizard_tower", "treehouse", "harbor");
+			"wizard_tower", "treehouse", "harbor", "village");
 
 	/** 画面の private なメソッドを呼ぶ（案の欄の場所を知るため）。 */
 	private static Object call(Screen screen, String name, int... args) {

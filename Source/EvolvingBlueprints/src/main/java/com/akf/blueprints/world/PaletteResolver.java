@@ -39,7 +39,7 @@ import net.minecraft.world.level.block.state.properties.StairsShape;
  * 役割のマスを、ブロックの状態に置き換える（design.md 2.5 の「役割 → ブロック」）。
  * 向きはマスの向きをそのまま使い、まわりは見ない（同じマスならいつも同じ状態、R12）。
  */
-public final class PaletteResolver {
+public class PaletteResolver {
 	/** 水のマスに要るアイテム。 */
 	public static final String WATER_BUCKET = "minecraft:water_bucket";
 	/** 耕した土に要るアイテム（土を置いて耕す。段階12）。 */

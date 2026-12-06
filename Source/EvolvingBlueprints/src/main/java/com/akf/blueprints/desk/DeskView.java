@@ -32,10 +32,11 @@ import org.jspecify.annotations.Nullable;
  * @param notice     断った訳の翻訳キー（無ければ空）
  * @param parent     この世代の親の遺伝子（案の説明の比べる相手、R35。無ければ null）
  * @param origins    枠ごとの生まれ（R35。{@link com.akf.blueprints.core.evolve.Origin#id()}。前の版の机は空）
+ * @param members    区画図（R55）の建物の枠の設計図（入れた順。4つまで）
  */
 public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation, List<Genome> candidates, int wildSlot,
 		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice, @Nullable Genome parent,
-		List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent) {
+		List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, DeskView> STREAM_CODEC = StreamCodec.of(DeskView::write, DeskView::read);
 
 	public DeskView {
@@ -44,6 +45,25 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		locks = List.copyOf(locks);
 		origins = origins == null ? List.of() : List.copyOf(origins);
 		fixedColors = fixedColors == null ? Map.of() : Map.copyOf(fixedColors);
+		members = members == null ? List.of() : List.copyOf(members);
+	}
+
+	/** 区画図の建物の枠が無い形（段階12g まで）。 */
+	public DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation,
+			List<Genome> candidates, int wildSlot, List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost,
+			String notice, @Nullable Genome parent, List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent) {
+		this(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input,
+				paperCost, notice, parent, origins, fixedColors, secondParent, List.of());
+	}
+
+	/** 建物の枠の設計図（読めない物は除く）。 */
+	public List<BlueprintComponent> memberBlueprints() {
+		List<BlueprintComponent> out = new ArrayList<>();
+		for (ItemStack s : members) {
+			BlueprintComponent b = com.akf.blueprints.item.BlueprintItem.blueprint(s);
+			if (b != null) out.add(b);
+		}
+		return out;
 	}
 
 	/** 色を選んでいない形（段階12c まで）。 */
@@ -106,6 +126,8 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		});
 		buf.writeBoolean(v.secondParent != null);
 		if (v.secondParent != null) writeGenome(buf, v.secondParent);
+		buf.writeVarInt(v.members.size());
+		for (ItemStack m : v.members) ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, m);
 	}
 
 	private static void writeGenome(RegistryFriendlyByteBuf buf, Genome g) {
@@ -157,7 +179,10 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		Map<String, Integer> fixed = new TreeMap<>();
 		for (int i = 0; i < f; i++) fixed.put(buf.readUtf(64), buf.readVarInt());
 		Genome second = buf.readBoolean() ? readGenome(buf) : null;
+		int mc = Math.min(com.akf.blueprints.core.layout.VillageLayout.MEMBER_SLOTS, buf.readVarInt());
+		List<ItemStack> members = new ArrayList<>(mc);
+		for (int i = 0; i < mc; i++) members.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
 		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice,
-				parent, origins, fixed, second);
+				parent, origins, fixed, second, members);
 	}
 }

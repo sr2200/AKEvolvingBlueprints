@@ -44,7 +44,7 @@ public final class MaterialCount {
 	}
 
 	private static String item(Cell cell, Function<Cell, String> itemOf) {
-		BuildingRole r = (BuildingRole) cell.role();
+		BuildingRole r = com.akf.blueprints.core.layout.MemberRole.base(cell.role());
 		return r.open() ? null : itemOf.apply(cell);
 	}
 

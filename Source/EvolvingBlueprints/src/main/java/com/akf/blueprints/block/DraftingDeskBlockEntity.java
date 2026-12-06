@@ -2,6 +2,7 @@ package com.akf.blueprints.block;
 
 import com.akf.blueprints.core.evolve.Change;
 import com.akf.blueprints.core.layout.Site;
+import com.akf.blueprints.core.layout.VillageLayout;
 import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.data.KindDef;
 import com.akf.blueprints.data.PaletteDef;
@@ -16,6 +17,7 @@ import com.akf.blueprints.net.DeskStateS2C;
 import com.akf.blueprints.registry.ModBlockEntities;
 import com.akf.blueprints.world.BlueprintBookData;
 import com.akf.blueprints.world.ModAdvancements;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
@@ -46,6 +48,8 @@ import org.jspecify.annotations.Nullable;
 public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenuProvider<BlockPos> {
 	private final DeskState state = new DeskState();
 	private ItemStack input = ItemStack.EMPTY;
+	/** 区画図（R55）の建物の枠：入れた順（空きを作らない）。4つまで。区画図でない時も残す。 */
+	private final List<ItemStack> members = new ArrayList<>();
 	/** 使っている人（保存しない。Q14：1人ずつ）。 */
 	private @Nullable UUID user;
 
@@ -109,7 +113,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		Definitions defs = Definitions.current();
 		Optional<Notice> notice = switch (action) {
 			case "select" -> state.select(a, !input.isEmpty());
-			case "next" -> state.next(defs, BlueprintItem.blueprint(input), random());
+			case "next" -> village(defs) && members.isEmpty() ? Optional.of(Notice.NO_MEMBERS) : state.next(defs, BlueprintItem.blueprint(input), random());
 			case "reject" -> state.reject(defs, random());
 			case "back" -> state.back(defs);
 			case "first" -> state.first(defs);
@@ -135,6 +139,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 				yield Optional.empty();
 			}
 			case "take_input" -> takeInput(player);
+			case "take_member" -> takeMember(player, a);
 			default -> Optional.empty();
 		};
 		setChanged();
@@ -157,19 +162,62 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 			return;
 		}
 		takePaper(player.getInventory(), cost);
-		give(player, BlueprintItem.create(result.blueprint()));
+		BlueprintComponent made = village(Definitions.current()) ? result.blueprint().withMembers(memberBlueprints()) : result.blueprint();
+		give(player, BlueprintItem.create(made));
 		BlueprintBookData.get(player.level().getServer()).recordMade(player.getUUID(), result.blueprint(), System.currentTimeMillis());
 		ModAdvancements.award(player, ModAdvancements.FIRST_BLUEPRINT);
 		send(player, "screen.ak_blueprints.desk.notice.made");
 	}
 
-	/** 設計図1枚を枠に入れる（R18）。入っていた設計図を返す（無ければ空）。 */
+	/** 今の種類が区画図か（R55）。 */
+	private boolean village(Definitions defs) {
+		DeskState.Snapshot s = state.current();
+		return s != null && isVillage(defs, s.kind());
+	}
+
+	private static boolean isVillage(Definitions defs, @Nullable Identifier kind) {
+		return kind != null && defs.kind(kind).map(k -> k.builder() instanceof VillageLayout).orElse(false);
+	}
+
+	/** 建物の枠の設計図（読めない物は除く）。 */
+	public List<BlueprintComponent> memberBlueprints() {
+		List<BlueprintComponent> out = new ArrayList<>();
+		for (ItemStack s : members) {
+			BlueprintComponent b = BlueprintItem.blueprint(s);
+			if (b != null) out.add(b);
+		}
+		return out;
+	}
+
+	/**
+	 * 設計図1枚を入れる。区画図の時、区画図でない設計図は建物の枠へ（R55。いっぱいなら最後の枠と入れかえる）。
+	 * それ以外は枠に入れる（R18）。入っていた設計図を返す（無ければ空）。
+	 */
 	public ItemStack insert(ItemStack one) {
+		Definitions defs = Definitions.current();
+		BlueprintComponent bp = BlueprintItem.blueprint(one);
+		if (village(defs) && bp != null && !isVillage(defs, bp.kind())) {
+			ItemStack old = ItemStack.EMPTY;
+			if (members.size() >= VillageLayout.MEMBER_SLOTS) old = members.removeLast();
+			members.add(one);
+			setChanged();
+			return old;
+		}
+		return insertInput(one);
+	}
+
+	private ItemStack insertInput(ItemStack one) {
 		ItemStack old = input;
 		input = one;
 		state.inputRemoved();
 		setChanged();
 		return old;
+	}
+
+	private Optional<Notice> takeMember(ServerPlayer player, int index) {
+		if (index < 0 || index >= members.size()) return Optional.empty();
+		give(player, members.remove(index));
+		return Optional.empty();
 	}
 
 	private Optional<Notice> takeInput(ServerPlayer player) {
@@ -222,7 +270,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		return new DeskView(s.kind(), s.palette(), state.site().width(), state.site().depth(), state.site().height(), max.width(), max.depth(), max.height(), s.generation(), s.candidates(),
 				s.wildSlot(), s.selected().stream().filter(i -> i != DeskRules.INPUT_SLOT || !input.isEmpty()).toList(), List.copyOf(state.locks()),
 				state.change().id(), state.canGoBack(), input.copy(), paperCost(player), notice == null ? "" : notice, s.parent().orElse(null), s.origins(),
-				state.fixedColors(), state.secondParent().orElse(null));
+				state.fixedColors(), state.secondParent().orElse(null), members.stream().map(ItemStack::copy).toList());
 	}
 
 	private void send(ServerPlayer player, @Nullable String notice) {
@@ -255,6 +303,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		super.saveAdditional(output);
 		state.save().ifPresent(s -> output.store(DeskState.Saved.MAP_CODEC, s));
 		if (!input.isEmpty()) output.store("input", ItemStack.CODEC, input);
+		if (!members.isEmpty()) output.store("members", ItemStack.CODEC.listOf(), List.copyOf(members));
 	}
 
 	@Override
@@ -262,6 +311,8 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		super.loadAdditional(in);
 		in.read(DeskState.Saved.MAP_CODEC).ifPresent(state::load);
 		input = in.read("input", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+		members.clear();
+		in.read("members", ItemStack.CODEC.listOf()).ifPresent(l -> l.stream().limit(VillageLayout.MEMBER_SLOTS).forEach(members::add));
 	}
 
 	/** 壊した時、枠の設計図を落とす（記録は消える）。 */
@@ -269,5 +320,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 	public void preRemoveSideEffects(BlockPos pos, BlockState blockState) {
 		if (level != null && !input.isEmpty()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, input);
 		input = ItemStack.EMPTY;
+		if (level != null) for (ItemStack m : members) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, m);
+		members.clear();
 	}
 }

@@ -49,7 +49,7 @@ class BundledDataTest {
 		assertEquals(List.of(), loaded.warnings());
 		Definitions defs = loaded.definitions();
 		Set<String> kinds = new java.util.HashSet<>(Set.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain",
-				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate"));
+				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate", "village"));
 		kinds.addAll(JAPANESE); // 段階12g
 		kinds.addAll(WESTERN);
 		kinds.addAll(MODERN);
@@ -177,7 +177,7 @@ class BundledDataTest {
 		assertEquals("cottage", defs.kinds().getFirst().id().getPath(), "机の最初の種類は小屋");
 		// 小さな建物（段階11b）・大きな建物（段階11c）：設計書の表の順で、分け方は small・large、最小の敷地は手順と同じ
 		assertEquals(List.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain",
-				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate"),
+				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate", "village"),
 				defs.kinds().stream().filter(k -> k.tab() == KindDef.Tab.BASIC).map(k -> k.id().getPath()).toList());
 		for (KindDef k : defs.kinds()) {
 			assertEquals(k.builder().minSite(), k.minSite(), k.id().toString());

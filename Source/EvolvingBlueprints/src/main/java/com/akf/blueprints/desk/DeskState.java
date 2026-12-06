@@ -44,7 +44,7 @@ import org.jspecify.annotations.Nullable;
 public final class DeskState {
 	/** 断った訳。画面の下に出す（翻訳キー {@code screen.ak_blueprints.desk.notice.<名前>}）。 */
 	public enum Notice {
-		NO_SELECTION, TOO_MANY, ALL_LOCKED, KIND_MISMATCH, NO_KIND, INPUT_UNKNOWN_KIND, NO_HISTORY, NOT_CANDIDATE, NO_PAPER, NO_INPUT;
+		NO_SELECTION, TOO_MANY, ALL_LOCKED, KIND_MISMATCH, NO_KIND, INPUT_UNKNOWN_KIND, NO_HISTORY, NOT_CANDIDATE, NO_PAPER, NO_INPUT, NO_MEMBERS;
 
 		public String key() {
 			return "screen.ak_blueprints.desk.notice." + name().toLowerCase(Locale.ROOT);

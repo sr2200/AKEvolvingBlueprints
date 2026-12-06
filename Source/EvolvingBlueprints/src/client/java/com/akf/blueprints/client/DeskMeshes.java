@@ -7,7 +7,10 @@ import com.akf.blueprints.data.KindDef;
 import com.akf.blueprints.data.PaletteDef;
 import com.akf.blueprints.world.BlueprintStates;
 import com.akf.blueprints.world.BuiltBlueprint;
+import com.akf.blueprints.desk.DeskView;
+import com.akf.blueprints.item.BlueprintComponent;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.resources.Identifier;
@@ -24,7 +27,7 @@ public final class DeskMeshes {
 	public record Built(BlockMesh mesh, int width, int depth, int height, int blocks) {
 	}
 
-	private record Key(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome) {
+	private record Key(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome, List<BlueprintComponent> members) {
 	}
 
 	private static final Map<Key, Optional<Built>> CACHE = new LinkedHashMap<>(64, 0.75F, true) {
@@ -43,7 +46,16 @@ public final class DeskMeshes {
 
 	/** 組み立てた案。種類か材料の組が無ければ空。 */
 	public static Optional<Built> get(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome) {
-		return CACHE.computeIfAbsent(new Key(kind, palette, width, depth, height, genome), DeskMeshes::build);
+		return get(kind, palette, width, depth, height, genome, List.of());
+	}
+
+	/** 机の画面の案（区画図なら、机の建物の枠の設計図も使う。R55）。 */
+	public static Optional<Built> get(DeskView v, Genome genome) {
+		return get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), genome, v.memberBlueprints());
+	}
+
+	public static Optional<Built> get(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome, List<BlueprintComponent> members) {
+		return CACHE.computeIfAbsent(new Key(kind, palette, width, depth, height, genome, List.copyOf(members)), DeskMeshes::build);
 	}
 
 	private static Optional<Built> build(Key key) {
@@ -51,7 +63,7 @@ public final class DeskMeshes {
 		Optional<KindDef> kind = defs.kind(key.kind());
 		Optional<PaletteDef> palette = defs.paletteOrFallback(key.palette());
 		if (kind.isEmpty() || palette.isEmpty()) return Optional.empty();
-		BuiltBlueprint b = BuiltBlueprint.build(kind.get(), palette.get(), key.genome(), key.width(), key.depth(), key.height(), false);
+		BuiltBlueprint b = BuiltBlueprint.build(kind.get(), palette.get(), key.genome(), key.width(), key.depth(), key.height(), false, key.members(), defs);
 		BlueprintStates st = BlueprintStates.of(b);
 		int w = st.width(), h = st.height(), d = st.depth();
 		BlockMesh mesh = BlockMesh.build(w, h, d, st::get);

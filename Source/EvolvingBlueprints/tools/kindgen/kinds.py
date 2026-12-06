@@ -62,6 +62,9 @@ KINDS = {
                    default_site=(13, 15, 10), max_site=(15, 17, 12), min_site=(9, 11, 8)),
     'greenhouse': dict(name=('温室', 'Greenhouse'), base='cottage', order=780, category='main', tab='modern', default_palette='modern',
                        default_site=(13, 15, 10), max_site=(17, 19, 14)),
+    # ---- 区画図（R55） ----
+    'village': dict(name=('村の区画図', 'Village Plan'), base=None, order=290, category='large', tab='basic', default_palette=None,
+                    default_site=(31, 31, 16), max_site=(48, 48, 64), min_site=(15, 15, 8)),
     # ---- そのほか（R61） ----
     'wizard_tower': dict(name=('魔法使いの塔', 'Wizard Tower'), base='tower', order=900, category='main', tab='other',
                          default_site=(11, 11, 28), max_site=(15, 15, 44)),
@@ -83,6 +86,15 @@ BASE_NAMES = {
     ('stone_lantern', 'cap_shape', 0): ('石', 'Stone'),
     ('stone_lantern', 'cap_shape', 1): ('屋根の材料', 'Roofing'),
 }
+
+for _i in range(1, 9):
+    for _v, (_ja, _en) in enumerate((('1つ目の設計図', 'blueprint 1'), ('2つ目の設計図', 'blueprint 2'), ('3つ目の設計図', 'blueprint 3'),
+                                     ('4つ目の設計図', 'blueprint 4'))):
+        BASE_NAMES[('village', 'member_%d' % _i, _v)] = (_ja, _en)
+for _v, _n in enumerate((('道に沿う', 'Along a road'), ('広場を囲む', 'Around a square'), ('十字の道', 'Crossroads'))):
+    BASE_NAMES[('village', 'arrangement', _v)] = _n
+for _v, _n in enumerate((('なし', 'None'), ('井戸', 'Well'), ('噴水', 'Fountain'))):
+    BASE_NAMES[('village', 'plaza', _v)] = _n
 
 # 案の説明の文（describe.ak_blueprints.<キー>）
 DESCRIBE = {
@@ -120,4 +132,21 @@ DESCRIBE = {
     'pier_rail.off': ('桟橋の手すりを外した', 'Removed the pier railing'),
     'pens.up': ('外の囲いが増えた', 'More outdoor pens'),
     'pens.down': ('外の囲いが減った', 'Fewer outdoor pens'),
+    'arrangement.changed': ('並べ方が%sから%sになった', 'Layout: %s → %s'),
+    'house_count.up': ('建物が増えた', 'More buildings'),
+    'house_count.down': ('建物が減った', 'Fewer buildings'),
+    'spacing.up': ('建物の間が広くなった', 'More space between buildings'),
+    'spacing.down': ('建物の間が狭くなった', 'Less space between buildings'),
+    'road_width.up': ('道が広くなった', 'Wider road'),
+    'road_width.down': ('道が狭くなった', 'Narrower road'),
+    'road_mat.changed': ('道が%sから%sになった', 'Road: %s → %s'),
+    'plaza.changed': ('広場の真ん中が%sから%sになった', 'Square centre: %s → %s'),
+    'member_1.changed': ('1番めの建物が%sから%sになった', 'Building 1: %s → %s'),
+    'member_2.changed': ('2番めの建物が%sから%sになった', 'Building 2: %s → %s'),
+    'member_3.changed': ('3番めの建物が%sから%sになった', 'Building 3: %s → %s'),
+    'member_4.changed': ('4番めの建物が%sから%sになった', 'Building 4: %s → %s'),
+    'member_5.changed': ('5番めの建物が%sから%sになった', 'Building 5: %s → %s'),
+    'member_6.changed': ('6番めの建物が%sから%sになった', 'Building 6: %s → %s'),
+    'member_7.changed': ('7番めの建物が%sから%sになった', 'Building 7: %s → %s'),
+    'member_8.changed': ('8番めの建物が%sから%sになった', 'Building 8: %s → %s'),
 }

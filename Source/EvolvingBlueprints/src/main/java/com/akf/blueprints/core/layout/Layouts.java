@@ -27,13 +27,14 @@ public final class Layouts {
 	public static final WindmillLayout WINDMILL = new WindmillLayout();
 	public static final BarnLayout BARN = new BarnLayout();
 	public static final WatermillLayout WATERMILL = new WatermillLayout();
+	public static final VillageLayout VILLAGE = new VillageLayout();
 	public static final BridgeLayout BRIDGE = new BridgeLayout();
 	/** 層を重ねる作り（段階12f）。五重塔・和風の城が使う（段階12g）。 */
 	public static final TieredLayout TIERED = new TieredLayout();
 	/** 全部の手順。{@link Presets} がこのクラスの手順を使うので、初めて使う時に作る（初期化の順で null にならないように）。 */
 	private static final class All {
 		static final List<LayoutBuilder> LIST = join(List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER,
-				LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED), Presets.JAPANESE, Presets.WESTERN, Presets.MODERN, Presets.OTHER);
+				LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED, VILLAGE), Presets.JAPANESE, Presets.WESTERN, Presets.MODERN, Presets.OTHER);
 
 		@SafeVarargs
 		private static List<LayoutBuilder> join(List<LayoutBuilder>... lists) {

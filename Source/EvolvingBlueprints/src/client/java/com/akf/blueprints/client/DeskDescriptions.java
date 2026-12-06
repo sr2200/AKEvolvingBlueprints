@@ -3,6 +3,7 @@ package com.akf.blueprints.client;
 import com.akf.blueprints.core.evolve.GenomeDiff.Change;
 import com.akf.blueprints.core.layout.Layout;
 import com.akf.blueprints.core.layout.LayoutBuilder;
+import com.akf.blueprints.core.layout.MaterialGenes;
 import com.akf.blueprints.core.layout.MaterialLookup;
 import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.core.shared.gene.Genome;
@@ -52,13 +53,22 @@ final class DeskDescriptions {
 		String kindPath = v.kind().getPath();
 		for (int i = 0; i < v.candidates().size(); i++) {
 			out.add(Describe.lines(kindPath, spec, v.origin(i), parent, v.candidates().get(i), (Change c) -> {
+				// 色（R63）：形も材料の番号も同じなので、使う役割（壁・差し色・旗）がある時は見える違いとする
+				if (MaterialGenes.COLOR_GENES.contains(c.gene())) return true;
 				Genome one = parent.with(c.gene(), c.after());
 				Layout l = built.computeIfAbsent(one, g -> builder.build(g, site, lookup));
 				if (!l.grid().equals(parentLayout.grid())) return true;
 				// 形が同じなら、使っている材料が変わった時だけ見える
 				return used.contains(c.gene()) && !l.materials().equals(parentLayout.materials());
-			}, language::has, (gene, index) -> palette.get().material(gene, index).getOrBlock(MaterialDef.Shape.BLOCK).getName()));
+			}, language::has, (gene, index) -> MaterialGenes.COLOR_GENES.contains(gene) ? colorName(index)
+					: palette.get().material(gene, index).getOrBlock(MaterialDef.Shape.BLOCK).getName()));
 		}
 		return out;
+	}
+
+	/** 色の番号の名前（0 はおまかせ。R63）。 */
+	static Component colorName(int index) {
+		return ClientDefinitions.current().color(index).map(c -> (Component) Component.translatable(c.translationKey()))
+				.orElse(Component.translatable("color.ak_blueprints.auto"));
 	}
 }

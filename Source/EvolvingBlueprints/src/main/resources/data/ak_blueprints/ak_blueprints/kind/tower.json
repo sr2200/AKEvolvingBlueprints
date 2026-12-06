@@ -138,6 +138,28 @@
 			"min": 0,
 			"max": 2,
 			"default": 0
+		},
+		"main_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [26, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+		},
+		"accent_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [26, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+		},
+		"banner_pattern": {
+			"group": "decoration",
+			"min": 0,
+			"max": 8,
+			"default": 0,
+			"swap": true,
+			"active_if": {"gene": "banner", "min": 1}
 		}
 	},
 	"default_site": {

@@ -97,6 +97,13 @@
 			"min": 0,
 			"max": 2,
 			"default": 0
+		},
+		"main_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [26, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 		}
 	},
 	"default_site": {

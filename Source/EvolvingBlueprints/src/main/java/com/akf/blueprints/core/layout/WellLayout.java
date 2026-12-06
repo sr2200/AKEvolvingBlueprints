@@ -20,7 +20,7 @@ public final class WellLayout implements LayoutBuilder, Attachable {
 	public static final Site MIN_SITE = new Site(3, 3, 4);
 	static final int MAX_PITCH = 6;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			new GeneSpec("plan", "shape", 0, 1, 0, true),
 			GeneSpec.of("size", "shape", 3, 7, 5),
 			GeneSpec.of("rim_height", "shape", 1, 3, 1),
@@ -33,7 +33,7 @@ public final class WellLayout implements LayoutBuilder, Attachable {
 			GeneSpec.of("planters", "decoration", 0, 1, 0),
 			GeneSpec.of("lights", "decoration", 0, 1, 0),
 			GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-			GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+			GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

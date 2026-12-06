@@ -1,0 +1,15 @@
+{
+	"index": 10,
+	"dye": "pink",
+	"wall": [
+		"ak_blueprints:cherry",
+		"ak_blueprints:stripped_cherry",
+		"ak_blueprints:pink_terracotta",
+		"ak_blueprints:pink_concrete"
+	],
+	"accent": [
+		"ak_blueprints:pink_wool",
+		"ak_blueprints:pink_terracotta",
+		"ak_blueprints:pink_concrete"
+	]
+}

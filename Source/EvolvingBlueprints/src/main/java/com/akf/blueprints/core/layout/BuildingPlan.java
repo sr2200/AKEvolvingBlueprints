@@ -26,7 +26,7 @@ public abstract class BuildingPlan {
 
 	protected BuildingPlan(Genome genome, Site site, MaterialLookup lookup) {
 		this.site = site;
-		this.lookup = lookup;
+		this.lookup = lookup.forGenome(genome); // 色でしぼった候補で引く（R63）
 		for (String m : MATERIAL_GENES) materials.put(m, Math.max(0, genome.get(m, 0)));
 		this.wallMix = genome.get(WallMix.GENE, WallMix.NONE);
 		this.weathering = genome.get(Weathering.GENE, 0);

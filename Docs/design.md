@@ -1378,6 +1378,23 @@ ideas.md の I4・I12・I17・I29・I32 と、2.7 の I43〜I48 から決めた�
 
 #### メインの色・差し色・旗の模様（R63・R54、I48・I12）
 
+2026-12-06 に作った（Q38・Q39・Q40 は案のとおり）。案から変えたこと・決めたこと：
+
+| 所 | 作った形 |
+| --- | --- |
+| 遺伝子を足す種類 | 種類の遺伝子の一覧の後ろに足す（`MaterialGenes.withColors`）。壁（`wall`）があれば `main_color`、差し色（`accent`）か旗（`banner`）があれば `accent_color`、旗があれば `banner_pattern`。あずまや・街灯はどれも無い |
+| 色の遺伝子の範囲 | 0〜13 のまま（読めた色の数にはしない。材料の組で変わる材料の遺伝子とちがい、範囲は種類のデータに書く）。データパックで色を足しても、14 番からは遺伝子の範囲の外 |
+| 出やすさ | 自由に選ぶ時、おまかせの重みは 26、色はそれぞれ 1（2/3 はおまかせ）。様式の組に `colors` があれば、書いた色だけ 1・ほかは 0、おまかせは書いた色の数の 2倍 |
+| しぼり方 | 材料の組の候補の並びを、しぼった並びのくり返しにする（並びの数は元のまま）。そのため番号は「しぼった並びの数で割った余り」になり、遺伝子の範囲も直す決まりもそのまま使える。直す決まり・組み立ては、遺伝子の色でしぼった引き方（`MaterialLookup.forGenome`）を使う |
+| 見た目の違い（R39） | 材料は番号ではなく材料の ID で比べる（色でしぼると、同じ番号でも材料が違う） |
+| 旗の模様の色 | メインの色の染料（旗と同じ色・おまかせなら白。旗が白なら黒） |
+| 模様 | なし・しま（`small_stripes`）・横じま（`stripe_middle`）・十字（`straight_cross`）・ななめ十字（`cross`）・ふち（`border`）・半分（`half_horizontal`）・丸（`circle`）・山形（`triangle_bottom`） |
+| 日よけ | 差し色があれば、しまの1色目を差し色の羊毛にする（2色目が同じ色なら、もとの1色目にする） |
+| 机の「色」のボタン | 下の1段目の「本」の右。押すと、案の欄の所に一覧（メイン・差し色の2列。列の中は「おまかせ」と13色。入りきらなければ列を分ける）。ボタンの左に色見本（差し色のいちばん前の材料の地図の色） |
+| 選んだ色とメイン・差し色の決まり | 選んだ方は動かさず、選んでいない方を動かす（両方選んでいれば同じ色でもそのまま） |
+| 机の絵・半透明の表示 | 旗は前から描いていない（ブロックエンティティで描くブロックのため）。模様も描かない |
+| 説明の文（R35） | 「メインの色が赤から青になった」など。色の遺伝子の違いは、形が同じでも見える違いとする |
+
 **遺伝子**（小屋・塔と、材料を使うほかの種類。まとまり `materials`）
 
 | 遺伝子 | 範囲 | 既定 | 中身 |
@@ -1914,23 +1931,23 @@ ideas.md の I4・I12・I17・I29・I32 と、2.7 の I43〜I48 から決めた�
 
 ```json
 {
-  "order": 1,
+  "index": 1,
   "dye": "red",
-  "roles": {
-    "wall":   ["ak_blueprints:bricks", "ak_blueprints:red_terracotta", "ak_blueprints:red_nether_bricks"],
-    "accent": ["ak_blueprints:red_wool", "ak_blueprints:red_terracotta", "ak_blueprints:red_concrete"]
-  }
+  "wall": ["ak_blueprints:bricks", "ak_blueprints:red_terracotta", "ak_blueprints:red_nether_bricks", "ak_blueprints:red_concrete"],
+  "accent": ["ak_blueprints:red_wool", "ak_blueprints:red_terracotta", "ak_blueprints:red_concrete"]
 }
 ```
 
 | 項目 | 中身 |
 | --- | --- |
-| `order` | 色の番号（`main_color`・`accent_color` の 1〜）。同梱は 1〜13（2.17 の表）。データパックで足す色は 14 から。番号が重なる・抜ける時は、その色を読まない（ログに出す） |
-| `dye` | 旗・日よけに使う染料の色（バニラの 16 色の名前） |
-| `roles` | `wall`・`accent` の材料の候補（材料の一式の ID。見た目の近い順）。どちらかは要る |
+| `index` | 色の番号（`main_color`・`accent_color` の 1〜）。同梱は 1〜13（2.17 の表）。同じ番号の2つ目（ID の順）と、番号が抜けた所より後ろは読まない（ログに出す） |
+| `dye` | 旗・日よけに使う染料の色（バニラの 16 色の名前）。知らない名前ならその色を読まない |
+| `wall` | メインの色の、壁の材料の候補（材料の一式の ID。見た目の近い順）。空なら読まない |
+| `accent` | 差し色の材料の候補（色の付く材料）。空なら読まない |
 
-- `main_color`・`accent_color` の `max` は、読めた色の数にする（材料の遺伝子と同じく、データで決まる）
-- 読み込みは `BlueprintData` が `color` のフォルダも読む。材料の一式に無い ID は、その候補だけ使わない
+- `main_color`・`accent_color` の範囲は 0〜13 で決まっている（2026-12-06 に作った時に決めた。読めた色の数にはしない）。14 番からの色は、遺伝子の範囲の外になる
+- 読み込みは `BlueprintData` が `color` のフォルダも読み、クライアントにも送る（`DefinitionsS2C`）。材料の一式に無い ID は、その候補だけ使わない
+- 翻訳キーは `color.<名前空間>.<名前>`（例 `color.ak_blueprints.red`）。おまかせは `color.ak_blueprints.auto`
 
 ## 8. 連携（任意）
 
@@ -2016,8 +2033,8 @@ AK Trade Expansion との連携（ideas.md の I21、もとの R26）は、そ�
 | T53 | 壁の奥行き（R57）：`wall_depth`・`bay_window` 0 なら前と同じ格子。柱が地面まで下りる・窓が1マス奥・出窓の上に屋根。階段・はしご・扉の前の窓は下げない。張り出し・ポーチ・塔に当たる柱は出さない。軒 0 で柱を出さない。狭い敷地で 3 → 2、1 → 0 に直る。T4 の確かめが通る（`BuilderTechniquesTest`・`HouseFixRulesTest` に足す） | 単体 | R57 |
 | T54 | 平面の形（R53）：`wing*_height` 0・`plan` 0 なら前と同じ格子。棟の高さの張り出しで屋根の谷に穴が無い（`Covered`）。ロの字の中庭へ歩いて行け、中庭は「外」。本体が 11 より小さいと箱に直る。ロの字で張り出し・屋根の窓・くっつける塔が取られる。T4 の確かめが通る（`PlanShapeTest`） | 単体 | R53 |
 | T55 | 様式（R62）：材料の組の `group`・`order`・`weights`・`colors` を読み、おかしな値の組は読まない（`DefinitionsTest`）。様式の重みが自由に選ぶ時だけ効く（`MutationTest`）。`default_palette` で、バイオームの組の時だけ様式に変わる（`DeskStateTest`）。新しい屋根の型（段の破風・看板壁・玉ねぎ）とアーチの窓で T4 が通り、屋根の階段がバニラと同じ（T22 に足す）。同梱の 17 の様式が読める（T10 に足す） | 単体・サーバー | R62 |
-| T56 | 色（R63）：色のデータを読み、番号の抜け・重なりは読まない。`main_color` 0 なら前と同じブロック。色でしぼった候補、両方に無い時は色の候補、番号を余りで当てる（`PaletteResolverTest`）。メインと差し色が同じにならない（`DistinctRolesTest`）。机で色を選ぶと全部の案と親がその色になり、突然変異で変わらず、保存して読み直しても残る（`DeskStateTest`） | 単体 | R63 |
-| T57 | 旗の模様（R54）：`banner_pattern` 0 なら模様なし。同じ遺伝子なら同じ模様。旗の色が差し色の染料（`PaletteResolverTest`）。コマンドで建てた旗に模様が書かれ、建築の印は模様を数えない（サーバーのテスト）。書き出しの `TileEntities` に模様が入る（`LitematicWriterTest`） | 単体・サーバー | R54 |
+| T56 | 色（R63。2026-12-06 に作った。`ColorTest`・`DeskStateTest`、スクリーンショット `desk_color_list`・`desk_screen_colored`）：色のデータを読み、番号の抜け・重なりは読まない。`main_color` 0 なら前と同じブロック。色でしぼった候補、両方に無い時は色の候補、番号を余りで当てる（`PaletteResolverTest`）。メインと差し色が同じにならない（`DistinctRolesTest`）。机で色を選ぶと全部の案と親がその色になり、突然変異で変わらず、保存して読み直しても残る（`DeskStateTest`） | 単体 | R63 |
+| T57 | 旗の模様（R54。2026-12-06 に作った。`ColorTest`・サーバーの `bannerPatternIsWritten`）：`banner_pattern` 0 なら模様なし。同じ遺伝子なら同じ模様。旗の色が差し色の染料（`PaletteResolverTest`）。コマンドで建てた旗に模様が書かれ、建築の印は模様を数えない（サーバーのテスト）。書き出しの `TileEntities` に模様が入る（`LitematicWriterTest`） | 単体・サーバー | R54 |
 | T58 | 案の比較（R56）：`GroupDiff` で、変わったまとまりと同じまとまりが分かれ、直す決まりで消える違いは数えない（`GenomeDiffTest` に足す）。右クリックで比べる表示が開き、親の切りかえ・Esc で閉じるが動く。スクリーンショット `desk_compare`（`DeskClientGameTest` に足す） | 単体・クライアント | R56 |
 | T59 | 種類の土台：`tab`・`default_palette` を読む（`DefinitionsTest`）。層を重ねる作り・石垣で、層ごとに屋根が張り出し、浮かない（`TieredPlanTest`）。新しい役割 → ブロック（`PaletteResolverTest`）。同梱の飾りの新しい項目がそろう（T10） | 単体 | R58〜R61 |
 | T60 | 新しい種類（31）：種類ごとに乱数の遺伝子 10,000 通りで、確かめがすべて通る（T4 に足す）。同じ遺伝子なら同じ格子（T5）。種類ごとの形（マンションの全部の階へ階段で行ける・温室の作物が耕した土の上・ツリーハウスの床へはしごで行ける・五重塔の層が上ほど細い など）。納屋の `pens` 0 なら前と同じ格子。鳥居・石灯籠などを庭に置ける（`AttachmentTest`）（`ModernKindsTest`・`JapaneseKindsTest`・`WesternKindsTest`・`OtherKindsTest`） | 単体 | R58〜R61 |

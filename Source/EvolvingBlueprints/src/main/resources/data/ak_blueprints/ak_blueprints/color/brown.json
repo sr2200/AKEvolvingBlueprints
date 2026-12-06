@@ -1,0 +1,17 @@
+{
+	"index": 5,
+	"dye": "brown",
+	"wall": [
+		"ak_blueprints:oak",
+		"ak_blueprints:spruce",
+		"ak_blueprints:dark_oak",
+		"ak_blueprints:mud_bricks",
+		"ak_blueprints:packed_mud",
+		"ak_blueprints:brown_terracotta"
+	],
+	"accent": [
+		"ak_blueprints:brown_wool",
+		"ak_blueprints:brown_terracotta",
+		"ak_blueprints:brown_concrete"
+	]
+}

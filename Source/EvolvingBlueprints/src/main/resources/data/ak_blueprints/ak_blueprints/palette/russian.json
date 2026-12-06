@@ -1,5 +1,6 @@
 {
 	"group": "europe",
+	"colors": ["red", "blue", "yellow", "green", "white"],
 	"order": 8,
 	"decoration": "ak_blueprints:taiga",
 	"weights": {

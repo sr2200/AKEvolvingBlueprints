@@ -149,6 +149,37 @@ public class BlueprintServerTests {
 		helper.succeed();
 	}
 
+	/** T57：建てた旗に模様が書かれ、旗は差し色の染料の色。合っているかの数え方は模様を見ない（R54）。 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void bannerPatternIsWritten(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+		KindDef kind = kind(COTTAGE);
+		PaletteDef palette = palette("plains");
+		int blue = Definitions.current().colors().stream().filter(c -> c.id().getPath().equals("blue")).findFirst().orElseThrow().index();
+		Genome genome = palette.specFor(kind.spec()).normalize(Genome.of(java.util.Map.of("banner", 1, "banner_pattern", 4, "accent_color", blue)), false);
+		BuiltBlueprint b = BuiltBlueprint.build(kind, palette, genome, 11, 11, 12, false);
+		clear(level, origin);
+		BlueprintPlacer.place(level, origin, b, Rotation.NONE);
+		int[] banners = {0};
+		b.layout().grid().forEach((x, y, z, cell) -> {
+			if (cell.role() != BuildingRole.DECOR_BANNER) return;
+			banners[0]++;
+			BlockPos pos = origin.offset(x, y, z);
+			var entity = level.getBlockEntity(pos);
+			helper.assertTrue(entity instanceof net.minecraft.world.level.block.entity.BannerBlockEntity, "no banner at " + pos);
+			var be = (net.minecraft.world.level.block.entity.BannerBlockEntity) entity;
+			helper.assertValueEqual(be.getBaseColor(), net.minecraft.world.item.DyeColor.BLUE, "banner color");
+			var layers = be.getPatterns().layers();
+			helper.assertValueEqual(layers.size(), 1, "pattern layers");
+			helper.assertTrue(layers.getFirst().pattern().is(Identifier.withDefaultNamespace("cross")), "pattern is cross");
+		});
+		helper.assertTrue(banners[0] > 0, "the house has a banner");
+		Progress.Result progress = BlueprintPlacer.progress(level, origin, b, Rotation.NONE);
+		helper.assertValueEqual(progress.matched(), progress.total(), "complete");
+		helper.succeed();
+	}
+
 	/** 建てて、屋根の階段をバニラの形と比べる。比べた数を返す。 */
 	private static int compareRoof(ServerLevel level, BlockPos origin, BuiltBlueprint b, List<String> mismatches) {
 		clear(level, origin);

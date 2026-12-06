@@ -1,0 +1,16 @@
+{
+	"index": 11,
+	"dye": "white",
+	"wall": [
+		"ak_blueprints:calcite",
+		"ak_blueprints:white_concrete",
+		"ak_blueprints:quartz",
+		"ak_blueprints:smooth_quartz",
+		"ak_blueprints:polished_diorite"
+	],
+	"accent": [
+		"ak_blueprints:white_wool",
+		"ak_blueprints:white_concrete",
+		"ak_blueprints:white_terracotta"
+	]
+}

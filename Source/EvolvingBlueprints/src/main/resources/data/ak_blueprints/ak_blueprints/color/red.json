@@ -1,0 +1,15 @@
+{
+	"index": 1,
+	"dye": "red",
+	"wall": [
+		"ak_blueprints:bricks",
+		"ak_blueprints:red_terracotta",
+		"ak_blueprints:red_nether_bricks",
+		"ak_blueprints:red_concrete"
+	],
+	"accent": [
+		"ak_blueprints:red_wool",
+		"ak_blueprints:red_terracotta",
+		"ak_blueprints:red_concrete"
+	]
+}

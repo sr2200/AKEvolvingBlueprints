@@ -1,5 +1,6 @@
 {
 	"group": "europe",
+	"colors": ["yellow", "orange", "beige", "white"],
 	"order": 0,
 	"decoration": "ak_blueprints:plains",
 	"weights": {

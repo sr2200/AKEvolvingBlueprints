@@ -21,7 +21,7 @@ class MaterialGenesTest {
 		assertEquals(kind.genes().stream().map(GeneSpec::name).toList(), spec.genes().stream().map(GeneSpec::name).toList());
 		for (GeneSpec g : kind.genes()) {
 			GeneSpec s = spec.gene(g.name()).orElseThrow();
-			if (!g.group().equals(MaterialGenes.GROUP)) {
+			if (!g.group().equals(MaterialGenes.GROUP) || MaterialGenes.COLOR_GENES.contains(g.name())) { // 色の範囲は変えない（R63）
 				assertEquals(g, s);
 				continue;
 			}

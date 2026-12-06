@@ -24,7 +24,7 @@ public final class StallLayout implements LayoutBuilder, Attachable {
 	/** 屋根の形の番号：日よけ（布の段々）。 */
 	static final int AWNING_ROOF = 0;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			GeneSpec.of("width", "shape", 3, 7, 5),
 			GeneSpec.of("depth", "shape", 2, 4, 3),
 			GeneSpec.of("post_height", "shape", 2, 3, 3),
@@ -34,7 +34,7 @@ public final class StallLayout implements LayoutBuilder, Attachable {
 			SmallKit.materials("frame", "floor", "roof_mat", "accent", "trim_mat"),
 			List.of(GeneSpec.of("goods", "decoration", 0, 2, 1),
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
-					GeneSpec.of("banner", "decoration", 0, 1, 0))));
+					GeneSpec.of("banner", "decoration", 0, 1, 0)))));
 
 	@Override
 	public String id() {

@@ -1,5 +1,6 @@
 {
 	"group": "asia",
+	"colors": ["yellow", "brown", "green"],
 	"order": 2,
 	"decoration": "ak_blueprints:jungle",
 	"weights": {

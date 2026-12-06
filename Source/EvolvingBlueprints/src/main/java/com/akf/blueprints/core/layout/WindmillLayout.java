@@ -19,7 +19,7 @@ public final class WindmillLayout implements LayoutBuilder {
 	/** 羽の長さの下（これより短くしないと入らなければ、羽を取る）。 */
 	static final int MIN_SAIL = 3;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			new GeneSpec("plan", "shape", 0, 2, 0, true),
 			GeneSpec.of("girth", "shape", 5, 13, 7),
 			GeneSpec.of("height", "shape", 8, 30, 16),
@@ -37,7 +37,7 @@ public final class WindmillLayout implements LayoutBuilder {
 					GeneSpec.of("balcony", "decoration", 0, 1, 0),
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

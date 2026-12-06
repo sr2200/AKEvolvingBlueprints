@@ -1,5 +1,6 @@
 {
 	"group": "asia",
+	"colors": ["white", "brown", "black", "gray"],
 	"order": 0,
 	"decoration": "ak_blueprints:japanese",
 	"weights": {

@@ -2,6 +2,13 @@ package com.akf.blueprints.world;
 
 import com.akf.blueprints.core.layout.BuildingPlan;
 import com.akf.blueprints.core.layout.BuildingRole;
+import com.akf.blueprints.core.layout.MaterialGenes;
+import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.data.ColorDef;
+import java.util.List;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.AbstractBannerBlock;
+import org.jspecify.annotations.Nullable;
 import com.akf.blueprints.core.shared.grid.Cell;
 import com.akf.blueprints.core.shared.grid.Corner;
 import com.akf.blueprints.core.shared.grid.Dir;
@@ -39,12 +46,43 @@ public final class PaletteResolver {
 	private final DecorationDef decoration;
 	/** 飾りの選び方の和（しま・品物は、これにマスの番号を足して選ぶ）。 */
 	private final int decorationPick;
+	/** 差し色の染料（旗・日よけ。おまかせなら null。R54・R63）。 */
+	private final @Nullable DyeColor accentDye;
+	/** メインの色の染料（旗の模様の色に使う。おまかせなら null）。 */
+	private final @Nullable DyeColor mainDye;
+	/** 旗の模様（0 はなし。R54）。 */
+	private final int bannerPattern;
+
+	/** 旗の模様（R54、Q40）：遺伝子の 1〜8 の順。どれもバニラの模様。 */
+	public static final List<String> BANNER_PATTERNS = List.of("minecraft:small_stripes", "minecraft:stripe_middle", "minecraft:straight_cross",
+			"minecraft:cross", "minecraft:border", "minecraft:half_horizontal", "minecraft:circle", "minecraft:triangle_bottom");
+
+	/** 旗に重ねる模様1枚（模様の ID と色）。 */
+	public record BannerLayer(String pattern, DyeColor color) {
+	}
 
 	/**
+	 * 色の遺伝子を使わない置き換え（前の形）。
+	 *
 	 * @param palette 材料の組
 	 * @param genes   直した後の材料の遺伝子（{@code Layout.materials()}。名前 → 番号）
 	 */
 	public PaletteResolver(PaletteDef palette, Map<String, Integer> genes) {
+		this(palette, genes, Genome.of(Map.of()));
+	}
+
+	/**
+	 * @param palette 材料の組（色でしぼる前）
+	 * @param genes   直した後の材料の遺伝子（{@code Layout.materials()}。名前 → 番号）
+	 * @param genome  種類の遺伝子（メインの色・差し色・旗の模様を見る。R63・R54）
+	 */
+	public PaletteResolver(PaletteDef palette, Map<String, Integer> genes, Genome genome) {
+		ColorDef main = palette.color(genome.get(MaterialGenes.MAIN_COLOR, 0));
+		ColorDef accent = palette.color(genome.get(MaterialGenes.ACCENT_COLOR, 0));
+		this.mainDye = main == null ? null : main.dye();
+		this.accentDye = accent == null ? null : accent.dye();
+		this.bannerPattern = Math.max(0, Math.min(BANNER_PATTERNS.size(), genome.get(MaterialGenes.BANNER_PATTERN, 0)));
+		palette = palette.colored(genome);
 		int sum = 0;
 		for (String role : BuildingPlan.MATERIAL_GENES) {
 			int index = genes.getOrDefault(role, 0);
@@ -56,6 +94,18 @@ public final class PaletteResolver {
 		this.decoration = palette.decoration();
 		this.decorationPick = sum;
 		for (Slot slot : Slot.values()) decorations.put(slot, decoration.pick(slot, sum));
+		// 旗は差し色の染料の色（R54）。おまかせなら飾りの組のまま
+		if (accentDye != null) decorations.put(Slot.BANNER, Blocks.WALL_BANNER.pick(accentDye));
+	}
+
+	/**
+	 * 旗のマスに重ねる模様（R54）。旗でない・模様なしは null。模様の色はメインの色の染料（旗と同じ色・おまかせなら白、旗が白なら黒）。
+	 */
+	public @Nullable BannerLayer banner(Cell cell) {
+		if (cell.role() != BuildingRole.DECOR_BANNER || bannerPattern == 0) return null;
+		DyeColor base = decorations.get(Slot.BANNER) instanceof AbstractBannerBlock b ? b.getColor() : DyeColor.WHITE;
+		DyeColor color = mainDye != null && mainDye != base ? mainDye : base == DyeColor.WHITE ? DyeColor.BLACK : DyeColor.WHITE;
+		return new BannerLayer(BANNER_PATTERNS.get(bannerPattern - 1), color);
 	}
 
 	/** マスのブロックの状態。もとのブロックを残す所（{@code KEEP}）は null。 */
@@ -108,7 +158,7 @@ public final class PaletteResolver {
 			case HAY -> decorations.get(Slot.HAY).defaultBlockState();
 			case SAIL -> decorations.get(Slot.SAIL).defaultBlockState();
 			// しま・品物：マスの向きの番号で候補を選ぶ
-			case AWNING -> decoration.pick(Slot.AWNING, decorationPick + cell.facing().ordinal()).defaultBlockState();
+			case AWNING -> awning(decorationPick + cell.facing().ordinal()).defaultBlockState();
 			case DECOR_GOODS -> facing(decoration.pick(Slot.GOODS, decorationPick + cell.facing().ordinal()), Direction.SOUTH)
 					.trySetValue(BlockStateProperties.FACING, Direction.UP);
 		};
@@ -148,6 +198,15 @@ public final class PaletteResolver {
 			case OUTER_LEFT -> StairsShape.OUTER_LEFT;
 			case OUTER_RIGHT -> StairsShape.OUTER_RIGHT;
 		};
+	}
+
+	/** 日よけのしま。差し色があれば、1色目を差し色の羊毛にする（R54）。2色目が同じ色なら、もとの1色目にする。 */
+	private Block awning(int pick) {
+		Block b = decoration.pick(Slot.AWNING, pick);
+		if (accentDye == null) return b;
+		Block accentWool = Blocks.WOOL.pick(accentDye);
+		if (Math.floorMod(pick, decoration.size(Slot.AWNING)) == 0) return accentWool;
+		return b == accentWool ? decoration.pick(Slot.AWNING, 0) : b;
 	}
 
 	private BlockState aged(String role, Dir variant) {

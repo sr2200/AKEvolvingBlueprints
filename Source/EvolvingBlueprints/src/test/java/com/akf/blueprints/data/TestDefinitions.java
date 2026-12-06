@@ -33,7 +33,9 @@ public final class TestDefinitions {
 	public static synchronized Definitions.Loaded bundled() {
 		if (bundled == null) {
 			boot();
-			bundled = build(read("kind"), read("palette"), read("material"), read("decoration"));
+			boot();
+			bundled = Definitions.build(read("kind"), read("palette"), read("material"), read("decoration"), read("color"),
+					id -> BuiltInRegistries.BLOCK.getOptional(id).orElse(null));
 		}
 		return bundled;
 	}

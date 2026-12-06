@@ -19,7 +19,7 @@ public final class FountainLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "fountain";
 	public static final Site MIN_SITE = new Site(3, 3, 3);
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			new GeneSpec("plan", "shape", 0, 2, 0, true),
 			GeneSpec.of("size", "shape", 3, 13, 7),
 			GeneSpec.of("rim_height", "shape", 1, 2, 1),
@@ -31,7 +31,7 @@ public final class FountainLayout implements LayoutBuilder, Attachable {
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("planters", "decoration", 0, 1, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

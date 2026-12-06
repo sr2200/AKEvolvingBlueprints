@@ -1,0 +1,19 @@
+{
+	"index": 6,
+	"dye": "green",
+	"wall": [
+		"ak_blueprints:mossy_stone_bricks",
+		"ak_blueprints:mossy_cobblestone",
+		"ak_blueprints:green_terracotta",
+		"ak_blueprints:oxidized_copper",
+		"ak_blueprints:green_concrete"
+	],
+	"accent": [
+		"ak_blueprints:green_wool",
+		"ak_blueprints:lime_wool",
+		"ak_blueprints:green_terracotta",
+		"ak_blueprints:lime_terracotta",
+		"ak_blueprints:green_concrete",
+		"ak_blueprints:lime_concrete"
+	]
+}

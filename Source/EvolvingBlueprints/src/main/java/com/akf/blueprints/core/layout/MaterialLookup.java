@@ -9,4 +9,12 @@ public interface MaterialLookup {
 	MaterialLookup NONE = (gene, index) -> null;
 
 	String material(String gene, int index);
+
+	/**
+	 * 遺伝子の色（{@code main_color}・{@code accent_color}。R63）で候補をしぼった引き方。色を使わない引き方は自分のまま。
+	 * 組み立て（{@link BuildingPlan}）・直す決まりは、これで引く。
+	 */
+	default MaterialLookup forGenome(com.akf.blueprints.core.shared.gene.Genome genome) {
+		return this;
+	}
 }

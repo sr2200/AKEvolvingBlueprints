@@ -1,0 +1,21 @@
+{
+	"index": 12,
+	"dye": "gray",
+	"wall": [
+		"ak_blueprints:stone",
+		"ak_blueprints:stone_bricks",
+		"ak_blueprints:andesite",
+		"ak_blueprints:polished_andesite",
+		"ak_blueprints:tuff",
+		"ak_blueprints:light_gray_concrete",
+		"ak_blueprints:gray_concrete"
+	],
+	"accent": [
+		"ak_blueprints:gray_wool",
+		"ak_blueprints:light_gray_wool",
+		"ak_blueprints:light_gray_terracotta",
+		"ak_blueprints:gray_terracotta",
+		"ak_blueprints:gray_concrete",
+		"ak_blueprints:light_gray_concrete"
+	]
+}

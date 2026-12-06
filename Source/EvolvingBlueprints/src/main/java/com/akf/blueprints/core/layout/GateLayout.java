@@ -26,7 +26,7 @@ public final class GateLayout implements LayoutBuilder {
 	static final int MIN_OPENING_HEIGHT = 3;
 	static final int MIN_TOWER = 3;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			GeneSpec.of("opening", "shape", 3, 9, 5),
 			GeneSpec.of("opening_height", "shape", 3, 7, 4),
 			GeneSpec.of("thickness", "shape", 1, 3, 2),
@@ -45,7 +45,7 @@ public final class GateLayout implements LayoutBuilder {
 					GeneSpec.of("banner", "decoration", 0, 1, 0),
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

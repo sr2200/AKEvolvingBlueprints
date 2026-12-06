@@ -1,0 +1,17 @@
+{
+	"index": 9,
+	"dye": "purple",
+	"wall": [
+		"ak_blueprints:purple_terracotta",
+		"ak_blueprints:purpur",
+		"ak_blueprints:purple_concrete",
+		"ak_blueprints:magenta_terracotta"
+	],
+	"accent": [
+		"ak_blueprints:purple_wool",
+		"ak_blueprints:magenta_wool",
+		"ak_blueprints:purple_terracotta",
+		"ak_blueprints:purple_concrete",
+		"ak_blueprints:magenta_concrete"
+	]
+}

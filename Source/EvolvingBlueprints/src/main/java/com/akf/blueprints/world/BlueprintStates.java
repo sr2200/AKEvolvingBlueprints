@@ -1,6 +1,8 @@
 package com.akf.blueprints.world;
 
 import com.akf.blueprints.core.shared.grid.RoleGrid;
+import java.util.Map;
+import java.util.TreeMap;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
@@ -13,22 +15,36 @@ import org.jspecify.annotations.Nullable;
  * 組み立てた設計図の、ブロックの状態の並び（向きを変えない形）。並ぶ順は x → z → y（{@code (y × 奥行き + z) × 幅 + x}）。
  * {@code KEEP} の所（何でもよい所）は空気にする。ガラス板は、並びの中のまわりを見てつなぐ（世界に置いた時と同じ形）。
  * 机の画面の立体と、{@code .litematic} の書き出しで使う（design.md 2.10）。
+ *
+ * @param banners 旗の模様（並びの番号 → 模様。R54）。模様の無い旗は入れない
  */
-public record BlueprintStates(int width, int height, int depth, BlockState[] states) {
+public record BlueprintStates(int width, int height, int depth, BlockState[] states, Map<Integer, PaletteResolver.BannerLayer> banners) {
+	public BlueprintStates {
+		banners = Map.copyOf(banners);
+	}
+
+	public BlueprintStates(int width, int height, int depth, BlockState[] states) {
+		this(width, height, depth, states, Map.of());
+	}
+
 	public static BlueprintStates of(BuiltBlueprint built) {
 		RoleGrid grid = built.layout().grid();
 		int w = grid.width(), h = grid.height(), d = grid.depth();
 		BlockState[] states = new BlockState[w * h * d];
+		Map<Integer, PaletteResolver.BannerLayer> banners = new TreeMap<>();
 		for (int y = 0; y < h; y++) {
 			for (int z = 0; z < d; z++) {
 				for (int x = 0; x < w; x++) {
 					BlockState s = built.resolver().state(grid.get(x, y, z));
-					states[(y * d + z) * w + x] = s == null ? Blocks.AIR.defaultBlockState() : s;
+					int i = (y * d + z) * w + x;
+					states[i] = s == null ? Blocks.AIR.defaultBlockState() : s;
+					PaletteResolver.BannerLayer b = built.resolver().banner(grid.get(x, y, z));
+					if (b != null) banners.put(i, b);
 				}
 			}
 		}
 		connectPanes(states, w, h, d);
-		return new BlueprintStates(w, h, d, states);
+		return new BlueprintStates(w, h, d, states, banners);
 	}
 
 	public int index(int x, int y, int z) {

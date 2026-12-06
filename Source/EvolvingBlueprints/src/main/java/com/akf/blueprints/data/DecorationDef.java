@@ -78,6 +78,12 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 	}
 
 	/** 候補から {@code pick} 番目（候補の数で割った余り）を選ぶ。候補が無ければ決まったブロック。 */
+	/** 置き場所の候補の数（書いていなければ決まった候補の数）。 */
+	public int size(Slot slot) {
+		List<Block> list = blocks.get(slot);
+		return list == null ? slot.fallbacks().size() : list.size();
+	}
+
 	public Block pick(Slot slot, int pick) {
 		List<Block> list = blocks.get(slot);
 		if (list == null) list = slot.fallbacks();

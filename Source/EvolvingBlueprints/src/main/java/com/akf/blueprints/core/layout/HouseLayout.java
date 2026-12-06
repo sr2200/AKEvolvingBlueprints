@@ -57,7 +57,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 	static final int RECESS_MIN_ROOM = 4;
 	private static final GeneSpec.ActiveIf ATTACHED = new GeneSpec.ActiveIf("attach_kind", 1);
 
-	private static final KindSpec SPEC = new KindSpec(ID, List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(List.of(
 			new GeneSpec("width", "shape", 5, 29, 7, false, List.of(1, 1, 2, 3)),
 			new GeneSpec("depth", "shape", 5, 29, 7, false, List.of(1, 1, 2, 3)),
 			GeneSpec.of("floors", "shape", 1, 4, 1),
@@ -111,7 +111,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			GeneSpec.of("attach_size", ATTACHMENT, 0, 2, 0).withActiveIf(ATTACHED),
 			GeneSpec.of("attach_height", ATTACHMENT, 0, 2, 0).withActiveIf(ATTACHED),
 			new GeneSpec("attach_style", ATTACHMENT, 0, 2, 0, true).withActiveIf(ATTACHED),
-			new GeneSpec("attach_roof", ATTACHMENT, 0, 2, 0, true).withActiveIf(ATTACHED)));
+			new GeneSpec("attach_roof", ATTACHMENT, 0, 2, 0, true).withActiveIf(ATTACHED))));
 
 	private final List<Attachment> attachments;
 

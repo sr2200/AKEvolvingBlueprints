@@ -16,7 +16,7 @@ public final class LighthouseLayout implements LayoutBuilder {
 	/** てっぺんの太さの下（灯を置き、まわりを歩けるように）。 */
 	static final int MIN_TOP_GIRTH = 5;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			new GeneSpec("plan", "shape", 0, 2, 0, true),
 			GeneSpec.of("girth", "shape", 5, 15, 7),
 			GeneSpec.of("height", "shape", 16, 60, 24),
@@ -34,7 +34,7 @@ public final class LighthouseLayout implements LayoutBuilder {
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("banner", "decoration", 0, 1, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

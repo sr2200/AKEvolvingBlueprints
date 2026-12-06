@@ -41,7 +41,7 @@ import net.minecraft.world.level.block.Block;
 public final class Definitions {
 	/** 合う材料の組が無い時・設計図の材料の組が無い時に使う組。 */
 	public static final Identifier FALLBACK_PALETTE = AkBlueprints.id("plains");
-	public static final Definitions EMPTY = new Definitions(Map.of(), Map.of(), Map.of(), Map.of());
+	public static final Definitions EMPTY = new Definitions(Map.of(), Map.of(), Map.of(), Map.of(), List.of());
 
 	private static volatile Definitions current = EMPTY;
 
@@ -51,9 +51,12 @@ public final class Definitions {
 	private final Map<Identifier, PaletteDef> palettes;
 	private final Map<Identifier, MaterialDef> materials;
 	private final Map<Identifier, DecorationDef> decorations;
+	/** 色（番号の順。R63）。 */
+	private final List<ColorDef> colors;
 
 	private Definitions(Map<Identifier, KindDef> kinds, Map<Identifier, PaletteDef> palettes, Map<Identifier, MaterialDef> materials,
-			Map<Identifier, DecorationDef> decorations) {
+			Map<Identifier, DecorationDef> decorations, List<ColorDef> colors) {
+		this.colors = List.copyOf(colors);
 		this.kinds = Collections.unmodifiableMap(new TreeMap<>(kinds));
 		this.orderedKinds = this.kinds.values().stream().sorted(Comparator.comparingInt(KindDef::order).thenComparing(KindDef::id)).toList();
 		this.palettes = Collections.unmodifiableMap(new TreeMap<>(palettes));
@@ -109,6 +112,16 @@ public final class Definitions {
 
 	public Map<Identifier, DecorationDef> decorations() {
 		return decorations;
+	}
+
+	/** 色（番号の順。1 番が先頭。R63）。 */
+	public List<ColorDef> colors() {
+		return colors;
+	}
+
+	/** 色の番号の色。0（おまかせ）・無い番号は空。 */
+	public Optional<ColorDef> color(int index) {
+		return index >= 1 && index <= colors.size() ? Optional.of(colors.get(index - 1)) : Optional.empty();
 	}
 
 	// ---- 読み込み ----
@@ -182,7 +195,8 @@ public final class Definitions {
 		GeneSpec toSpec(String name) {
 			// 使う条件（段階11）：知らない遺伝子を指したら、KindSpec が断る（その種類は読まない）
 			GeneSpec.ActiveIf cond = activeIf.map(a -> new GeneSpec.ActiveIf(a.gene(), a.min())).orElse(null);
-			if (group.equals(MaterialGenes.GROUP)) return new GeneSpec(name, group, 0, 0, 0, swap, List.of(), cond); // 範囲は材料の組で決まる
+			// 範囲は材料の組で決まる。色の遺伝子（R63）は書いた範囲のまま
+			if (group.equals(MaterialGenes.GROUP) && !MaterialGenes.COLOR_GENES.contains(name)) return new GeneSpec(name, group, 0, 0, 0, swap, List.of(), cond);
 			if (min.isEmpty() || max.isEmpty()) throw new IllegalArgumentException("gene " + name + " needs min and max");
 			// 出やすさ（R45）：負の数・全部 0 は GeneSpec が断る（その種類は読まない）
 			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap, weights, cond);
@@ -252,6 +266,59 @@ public final class Definitions {
 	}
 	private static final Codec<Map<String, List<Identifier>>> DECORATION_CODEC = Codec.unboundedMap(Codec.STRING, Identifier.CODEC.listOf());
 
+	/** 色（R63）。 */
+	private record ColorJson(int index, String dye, List<Identifier> wall, List<Identifier> accent) {
+		static final Codec<ColorJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.INT.fieldOf("index").forGetter(ColorJson::index),
+				Codec.STRING.fieldOf("dye").forGetter(ColorJson::dye),
+				Identifier.CODEC.listOf().fieldOf("wall").forGetter(ColorJson::wall),
+				Identifier.CODEC.listOf().fieldOf("accent").forGetter(ColorJson::accent)
+		).apply(i, ColorJson::new));
+	}
+
+	/**
+	 * 色を読む。番号は 1 から抜けなく並べる：同じ番号の2つ目と、抜けた番号より後ろは読まない（ログに出す。T56）。
+	 */
+	private static List<ColorDef> colors(Map<Identifier, JsonElement> colorJson, Map<Identifier, MaterialDef> materials, List<String> warnings) {
+		TreeMap<Integer, ColorDef> byIndex = new TreeMap<>();
+		sorted(colorJson).forEach((id, json) -> parse("color", id, ColorJson.CODEC, json, warnings).ifPresent(c -> {
+			net.minecraft.world.item.DyeColor dye = net.minecraft.world.item.DyeColor.byName(c.dye(), null);
+			if (dye == null) {
+				warnings.add("color " + id + ": unknown dye " + c.dye() + ", skipped");
+				return;
+			}
+			if (byIndex.containsKey(c.index())) {
+				warnings.add("color " + id + ": index " + c.index() + " is already used by " + byIndex.get(c.index()).id() + ", skipped");
+				return;
+			}
+			try {
+				byIndex.put(c.index(), new ColorDef(id, c.index(), dye, found("color " + id, c.wall(), materials, warnings),
+						found("color " + id, c.accent(), materials, warnings)));
+			} catch (IllegalArgumentException e) {
+				warnings.add(e.getMessage() + ", skipped");
+			}
+		}));
+		List<ColorDef> out = new ArrayList<>();
+		for (ColorDef c : byIndex.values()) {
+			if (c.index() != out.size() + 1) {
+				warnings.add("color " + c.id() + ": index " + c.index() + " skips " + (out.size() + 1) + ", skipped with the rest");
+				break;
+			}
+			out.add(c);
+		}
+		return out;
+	}
+
+	private static List<MaterialDef> found(String what, List<Identifier> ids, Map<Identifier, MaterialDef> materials, List<String> warnings) {
+		List<MaterialDef> out = new ArrayList<>();
+		for (Identifier m : ids) {
+			MaterialDef def = materials.get(m);
+			if (def == null) warnings.add(what + ": unknown material " + m);
+			else out.add(def);
+		}
+		return out;
+	}
+
 	/**
 	 * JSON から定義の一式を作る。おかしな所はその所だけ使わず、{@link Loaded#warnings()} に書く（design.md 7章）。
 	 *
@@ -259,6 +326,12 @@ public final class Definitions {
 	 */
 	public static Loaded build(Map<Identifier, JsonElement> kindJson, Map<Identifier, JsonElement> paletteJson, Map<Identifier, JsonElement> materialJson,
 			Map<Identifier, JsonElement> decorationJson, Function<Identifier, Block> blocks) {
+		return build(kindJson, paletteJson, materialJson, decorationJson, Map.of(), blocks);
+	}
+
+	/** 色（{@code color/}。R63）もいっしょに読む。 */
+	public static Loaded build(Map<Identifier, JsonElement> kindJson, Map<Identifier, JsonElement> paletteJson, Map<Identifier, JsonElement> materialJson,
+			Map<Identifier, JsonElement> decorationJson, Map<Identifier, JsonElement> colorJson, Function<Identifier, Block> blocks) {
 		List<String> warnings = new ArrayList<>();
 
 		Map<Identifier, MaterialDef> materials = new LinkedHashMap<>();
@@ -308,6 +381,7 @@ public final class Definitions {
 			decorations.put(id, new DecorationDef(id, slots));
 		}));
 
+		List<ColorDef> colors = colors(colorJson, materials, warnings);
 		Map<Identifier, PaletteDef> palettes = new LinkedHashMap<>();
 		sorted(paletteJson).forEach((id, json) -> parse("palette", id, PaletteJson.CODEC, json, warnings).ifPresent(p -> {
 			Map<String, List<MaterialDef>> roles = new LinkedHashMap<>();
@@ -334,7 +408,7 @@ public final class Definitions {
 			}
 			try {
 				PaletteDef.Group group = PaletteDef.Group.byKey(p.group()).orElseThrow(() -> new IllegalArgumentException("palette " + id + ": unknown group " + p.group()));
-				palettes.put(id, new PaletteDef(id, p.biomes(), p.priority(), decoration, roles, group, p.order(), p.weights(), p.colors()));
+				palettes.put(id, new PaletteDef(id, p.biomes(), p.priority(), decoration, roles, group, p.order(), p.weights(), p.colors(), colors));
 			} catch (IllegalArgumentException e) {
 				warnings.add(e.getMessage() + ", skipped");
 			}
@@ -385,7 +459,7 @@ public final class Definitions {
 			}
 		});
 
-		return new Loaded(new Definitions(kinds, palettes, materials, decorations), List.copyOf(warnings));
+		return new Loaded(new Definitions(kinds, palettes, materials, decorations, colors), List.copyOf(warnings));
 	}
 
 	/**

@@ -25,7 +25,7 @@ public final class WatchtowerLayout implements LayoutBuilder, Attachable {
 	/** 台の高さの下（台の下を歩ける：2段あく）。 */
 	static final int MIN_DECK_Y = 3;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			GeneSpec.of("deck", "shape", 3, 9, 5),
 			GeneSpec.of("deck_height", "shape", 3, 12, 5),
 			new GeneSpec("legs", "shape", 0, 1, 0, true),
@@ -39,7 +39,7 @@ public final class WatchtowerLayout implements LayoutBuilder, Attachable {
 			List.of(GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("banner", "decoration", 0, 1, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

@@ -62,7 +62,7 @@ public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Si
 		Genome genome = spec.normalize(genes, sample);
 		Site site = kind.clampSite(width, depth, height);
 		Layout layout = kind.builder().build(genome, site, palette.lookup());
-		return new BuiltBlueprint(kind, palette, genome, site, layout, new PaletteResolver(palette, layout.materials()));
+		return new BuiltBlueprint(kind, palette, genome, site, layout, new PaletteResolver(palette, layout.materials(), genome));
 	}
 
 	/** 置く向きに回した組み立ての結果。 */

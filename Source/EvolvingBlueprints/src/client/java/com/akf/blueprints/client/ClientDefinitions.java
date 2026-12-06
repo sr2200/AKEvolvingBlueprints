@@ -22,8 +22,8 @@ public final class ClientDefinitions {
 
 	/** 受け取った JSON の文字を、サーバーと同じ読み方で読む。 */
 	public static void apply(DefinitionsS2C payload) {
-		BlueprintData.Raw raw = new BlueprintData.Texts(payload.kinds(), payload.palettes(), payload.materials(), payload.decorations()).parse();
-		Definitions.Loaded loaded = Definitions.build(raw.kinds(), raw.palettes(), raw.materials(), raw.decorations(),
+		BlueprintData.Raw raw = new BlueprintData.Texts(payload.kinds(), payload.palettes(), payload.materials(), payload.decorations(), payload.colors()).parse();
+		Definitions.Loaded loaded = Definitions.build(raw.kinds(), raw.palettes(), raw.materials(), raw.decorations(), raw.colors(),
 				id -> BuiltInRegistries.BLOCK.getOptional(id).orElse(null));
 		loaded.warnings().forEach(w -> AkBlueprints.LOGGER.debug("Blueprint data (client): {}", w));
 		current = loaded.definitions();

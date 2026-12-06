@@ -79,7 +79,7 @@ public final class LitematicWriter {
 		region.put("Size", xyz(st.width(), st.height(), st.depth()));
 		region.put("BlockStatePalette", paletteTag);
 		region.put("BlockStates", new LongArrayTag(PackedIndexArray.pack(indices, bits)));
-		region.put("TileEntities", new ListTag());
+		region.put("TileEntities", tileEntities(st));
 		region.put("Entities", new ListTag());
 		region.put("PendingBlockTicks", new ListTag());
 		region.put("PendingFluidTicks", new ListTag());
@@ -104,6 +104,27 @@ public final class LitematicWriter {
 		root.put("Metadata", meta);
 		root.put("Regions", regions);
 		return root;
+	}
+
+	/** 旗の模様（R54）：旗のブロックエンティティ（{@code minecraft:banner}）に模様を書く。並びの中の位置で置く。 */
+	static ListTag tileEntities(BlueprintStates st) {
+		ListTag list = new ListTag();
+		st.banners().forEach((i, layer) -> {
+			int x = i % st.width(), z = (i / st.width()) % st.depth(), y = i / (st.width() * st.depth());
+			CompoundTag tag = new CompoundTag();
+			tag.putString("id", "minecraft:banner");
+			tag.putInt("x", x);
+			tag.putInt("y", y);
+			tag.putInt("z", z);
+			ListTag patterns = new ListTag();
+			CompoundTag p = new CompoundTag();
+			p.putString("pattern", layer.pattern());
+			p.putString("color", layer.color().getSerializedName());
+			patterns.add(p);
+			tag.put("patterns", patterns);
+			list.add(tag);
+		});
+		return list;
 	}
 
 	private static CompoundTag xyz(int x, int y, int z) {

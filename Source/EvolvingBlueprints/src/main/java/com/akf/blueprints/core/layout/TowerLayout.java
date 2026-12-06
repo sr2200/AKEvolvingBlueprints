@@ -30,7 +30,7 @@ public final class TowerLayout implements LayoutBuilder, Attachable {
 	public static final Fixer<TowerPlan> RULES = new Fixer<>(List.of(
 			new TowerFitSite(), new TowerFitHeight(), new Taper(), new DistinctMaterials()));
 
-	private static final KindSpec SPEC = new KindSpec(ID, List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(List.of(
 			new GeneSpec("plan", "shape", 0, 2, 0, true),
 			GeneSpec.of("girth", "shape", 3, 25, 5),
 			GeneSpec.of("height", "shape", 8, 60, 14),
@@ -55,7 +55,7 @@ public final class TowerLayout implements LayoutBuilder, Attachable {
 			GeneSpec.of("lights", "decoration", 0, 1, 0),
 			GeneSpec.of("banner", "decoration", 0, 1, 0),
 			GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-			GeneSpec.of("weathering", "decoration", 0, 2, 0)));
+			GeneSpec.of("weathering", "decoration", 0, 2, 0))));
 
 	@Override
 	public String id() {

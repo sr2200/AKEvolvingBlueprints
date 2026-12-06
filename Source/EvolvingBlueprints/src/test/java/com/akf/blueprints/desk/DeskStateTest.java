@@ -161,10 +161,10 @@ class DeskStateTest {
 
 	private void assertDistinctRoles(String when) {
 		DeskState.Resolved r = desk.resolve(defs).orElseThrow();
-		var lookup = r.palette().lookup();
 		List<Genome> all = desk.current().candidates();
 		for (int i = 0; i < all.size(); i++) {
 			Genome g = all.get(i);
+			var lookup = r.palette().lookup().forGenome(g); // 色でしぼった候補（R63）
 			if (when.equals("next") && i == 0) continue; // 選んだ案はそのまま残す
 			String wall = lookup.material("wall", g.get("wall", 0));
 			for (String other : List.of("frame", "trim_mat")) {
@@ -173,6 +173,8 @@ class DeskStateTest {
 				for (int k = 0; k < r.palette().count(other); k++) canDiffer |= !wall.equals(lookup.material(other, k));
 				if (canDiffer) assertNotEquals(wall, m, when + " slot " + i + " " + other + " " + g);
 			}
+			int main = g.get("main_color", 0);
+			if (main != 0) assertNotEquals(main, g.get("accent_color", 0), when + " slot " + i + " colors " + g);
 		}
 	}
 
@@ -183,7 +185,7 @@ class DeskStateTest {
 		Genome after = desk.current().candidates().get(0);
 		assertEquals(DESERT, desk.current().palette());
 		for (var gene : desk.resolve(defs).orElseThrow().spec().genes()) {
-			if (gene.group().equals("materials")) {
+			if (gene.group().equals("materials") && !com.akf.blueprints.core.layout.MaterialGenes.COLOR_GENES.contains(gene.name())) {
 				assertTrue(after.get(gene.name(), -1) <= palette(DESERT).count(gene.name()) - 1, gene.name());
 			} else {
 				assertEquals(before.get(gene.name(), -1), after.get(gene.name(), -1), gene.name());
@@ -270,6 +272,41 @@ class DeskStateTest {
 		loaded.load(old);
 		assertEquals(com.akf.blueprints.core.evolve.Origin.UNKNOWN, loaded.current().origin(0));
 		assertEquals(com.akf.blueprints.core.evolve.Origin.UNKNOWN, loaded.current().origin(99));
+	}
+
+	/** T56：机で色を選ぶと、全部の案と親がその色になり、突然変異で変わらず、保存して読み直しても残る（R63）。おまかせで外れる。 */
+	@Test
+	void chosenColorsStick() {
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		assertEquals(Optional.empty(), desk.setColor(defs, "main_color", 3));
+		assertEquals(Optional.empty(), desk.setColor(defs, "accent_color", 3));
+		for (Genome g : desk.current().candidates()) {
+			assertEquals(3, g.get("main_color", 0));
+			assertEquals(3, g.get("accent_color", 0), "両方選んだら同じでも動かさない");
+		}
+		assertEquals(3, desk.current().parent().orElseThrow().get("main_color", 0));
+		desk.setColor(defs, "accent_color", 8);
+		for (int round = 0; round < 10; round++) {
+			desk.select(round % 4, false);
+			desk.next(defs, null, random);
+			desk.reject(defs, random);
+			for (Genome g : desk.current().candidates()) {
+				assertEquals(3, g.get("main_color", 0), "突然変異で変えない");
+				assertEquals(8, g.get("accent_color", 0));
+			}
+		}
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(java.util.Map.of("main_color", 3, "accent_color", 8), loaded.fixedColors());
+		loaded.setColor(defs, "main_color", 0);
+		assertEquals(java.util.Map.of("accent_color", 8), loaded.fixedColors(), "おまかせで外れる");
+		for (Genome g : loaded.current().candidates()) assertEquals(0, g.get("main_color", -1));
+		json.getAsJsonObject().remove("fixed_colors");
+		DeskState old = new DeskState();
+		old.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertTrue(old.fixedColors().isEmpty(), "前の版の机は選んでいない");
 	}
 
 	/** T45：前に保存した机の敷地は、既定が変わっても変わらない（R48）。 */

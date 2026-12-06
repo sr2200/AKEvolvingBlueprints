@@ -25,7 +25,7 @@ public final class GazeboLayout implements LayoutBuilder, Attachable {
 	/** 屋根の形の番号：棚（屋根の代わりに格子）。 */
 	static final int PERGOLA = 3;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			new GeneSpec("plan", "shape", 0, 2, 0, true),
 			GeneSpec.of("size", "shape", 5, 13, 7),
 			GeneSpec.of("post_height", "shape", 2, 4, 3),
@@ -39,7 +39,7 @@ public final class GazeboLayout implements LayoutBuilder, Attachable {
 					GeneSpec.of("benches", "decoration", 0, 1, 0),
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("planters", "decoration", 0, 1, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

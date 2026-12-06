@@ -43,7 +43,10 @@ class BundledDataTest {
 		// 使われていない材料・飾りが無い（書き間違いの見落としを防ぐ）
 		Set<String> used = defs.palettes().stream().flatMap(p -> p.roles().values().stream()).flatMap(List::stream)
 				.flatMap(m -> java.util.stream.Stream.concat(java.util.stream.Stream.of(m), m.weathered().stream())) // 古びた時の材料（R37）も使う
-				.map(m -> m.id().toString()).collect(Collectors.toSet());
+				.map(m -> m.id().toString()).collect(Collectors.toCollection(java.util.HashSet::new));
+		// 色（R63）の候補も使う
+		defs.colors().forEach(c -> java.util.stream.Stream.concat(c.wall().stream(), c.accent().stream()).forEach(m -> used.add(m.id().toString())));
+		assertEquals(13, defs.colors().size(), "13 色（R63）");
 		assertEquals(defs.materials().keySet().stream().map(Object::toString).collect(Collectors.toSet()), used);
 		Set<String> decorations = new java.util.HashSet<>(BIOME_PALETTES);
 		decorations.addAll(Set.of("japanese", "modern"));

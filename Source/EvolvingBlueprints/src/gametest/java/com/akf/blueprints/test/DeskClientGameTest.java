@@ -152,6 +152,21 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_windmill");
 
+			// 色の一覧を開いて閉じる。小屋に戻してメインの色を紫・差し色を青にする（R63、段階12d）
+			context.runOnClient(c -> call(c.gui.screen(), "toggleColorList"));
+			context.waitTicks(2);
+			context.takeScreenshot("desk_color_list");
+			context.runOnClient(c -> call(c.gui.screen(), "toggleColorList"));
+			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:cottage", 0, 0, 0)));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("cottage"), 100);
+			context.runOnClient(c -> {
+				ClientPlayNetworking.send(new DeskActionC2S(id, "color", "main_color", 9, 0, 0));
+				ClientPlayNetworking.send(new DeskActionC2S(id, "color", "accent_color", 8, 0, 0));
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().fixedColor("accent_color") == 8, 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_colored");
+
 			// 閉じるボタンで閉じる
 			context.runOnClient(c -> press(c.gui.screen(), "×"));
 			context.waitFor(c -> c.gui.screen() == null && !(c.player.containerMenu instanceof DeskMenu), 100);

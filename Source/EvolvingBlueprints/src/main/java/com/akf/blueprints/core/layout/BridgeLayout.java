@@ -23,7 +23,7 @@ public final class BridgeLayout implements LayoutBuilder {
 	/** 柱の間（支え 0）・屋根の柱の間。 */
 	static final int POST_GAP = 5;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			GeneSpec.of("deck_width", "shape", 3, 7, 5),
 			GeneSpec.of("deck_height", "shape", 1, 6, 3),
 			new GeneSpec("support", "shape", 0, 2, 1, true),
@@ -36,7 +36,7 @@ public final class BridgeLayout implements LayoutBuilder {
 			List.of(GeneSpec.of("lights", "decoration", 0, 2, 1),
 					GeneSpec.of("banner", "decoration", 0, 1, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

@@ -1,5 +1,6 @@
 {
 	"group": "other",
+	"colors": ["orange", "brown", "black", "gray"],
 	"order": 3,
 	"decoration": "ak_blueprints:nether",
 	"weights": {

@@ -34,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation, List<Genome> candidates, int wildSlot,
 		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice, @Nullable Genome parent,
-		List<String> origins) {
+		List<String> origins, Map<String, Integer> fixedColors) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, DeskView> STREAM_CODEC = StreamCodec.of(DeskView::write, DeskView::read);
 
 	public DeskView {
@@ -42,6 +42,20 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		selected = List.copyOf(selected);
 		locks = List.copyOf(locks);
 		origins = origins == null ? List.of() : List.copyOf(origins);
+		fixedColors = fixedColors == null ? Map.of() : Map.copyOf(fixedColors);
+	}
+
+	/** 色を選んでいない形（段階12c まで）。 */
+	public DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation,
+			List<Genome> candidates, int wildSlot, List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost,
+			String notice, @Nullable Genome parent, List<String> origins) {
+		this(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input,
+				paperCost, notice, parent, origins, Map.of());
+	}
+
+	/** 机で選んだ色（無ければ 0 = おまかせ。R63）。 */
+	public int fixedColor(String gene) {
+		return fixedColors.getOrDefault(gene, 0);
 	}
 
 	/** 枠の生まれ（分からなければ {@code UNKNOWN}）。 */
@@ -84,6 +98,11 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		if (v.parent != null) writeGenome(buf, v.parent);
 		buf.writeVarInt(v.origins.size());
 		v.origins.forEach(o -> buf.writeUtf(o, 16));
+		buf.writeVarInt(v.fixedColors.size());
+		v.fixedColors.forEach((gene, value) -> {
+			buf.writeUtf(gene, 64);
+			buf.writeVarInt(value);
+		});
 	}
 
 	private static void writeGenome(RegistryFriendlyByteBuf buf, Genome g) {
@@ -131,7 +150,10 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		int o = buf.readVarInt();
 		List<String> origins = new ArrayList<>(o);
 		for (int i = 0; i < o; i++) origins.add(buf.readUtf(16));
+		int f = buf.readVarInt();
+		Map<String, Integer> fixed = new TreeMap<>();
+		for (int i = 0; i < f; i++) fixed.put(buf.readUtf(64), buf.readVarInt());
 		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice,
-				parent, origins);
+				parent, origins, fixed);
 	}
 }

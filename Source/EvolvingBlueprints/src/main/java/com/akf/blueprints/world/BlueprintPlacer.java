@@ -8,6 +8,14 @@ import com.akf.blueprints.core.shared.grid.Rotation;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.entity.BannerBlockEntity;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.BlockGetter;
@@ -55,6 +63,8 @@ public final class BlueprintPlacer {
 			if (state == null) return;
 			BlockPos pos = origin.offset(x, y, z);
 			level.setBlock(pos, state, FLAGS);
+			PaletteResolver.BannerLayer banner = resolver.banner(cell);
+			if (banner != null) applyBanner(level, pos, banner);
 			if (!state.isAir()) count[0]++;
 			if (state.getBlock() instanceof CrossCollisionBlock || state.getBlock() instanceof WallBlock) connecting.add(pos);
 		});
@@ -65,6 +75,21 @@ public final class BlueprintPlacer {
 			if (updated != state) level.setBlock(pos, updated, FLAGS);
 		}
 		return new Placed(count[0], grid.width(), grid.height(), grid.depth());
+	}
+
+	/**
+	 * 旗のブロックエンティティに模様を書く（R54）。模様が登録に無ければ何もしない（模様の無い旗のまま）。
+	 */
+	public static void applyBanner(Level level, BlockPos pos, PaletteResolver.BannerLayer layer) {
+		if (!(level.getBlockEntity(pos) instanceof BannerBlockEntity be)) return;
+		Identifier id = Identifier.tryParse(layer.pattern());
+		if (id == null) return;
+		level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN).get(ResourceKey.create(Registries.BANNER_PATTERN, id)).ifPresent(pattern -> {
+			BannerPatternLayers layers = new BannerPatternLayers.Builder().add(pattern, layer.color()).build();
+			be.applyComponents(DataComponentMap.builder().set(DataComponents.BANNER_PATTERNS, layers).build(), DataComponentPatch.EMPTY);
+			be.setChanged();
+			level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), Block.UPDATE_CLIENTS);
+		});
 	}
 
 	/** 世界のブロックが設計図と合っているかを数える（design.md 2.8 の数え方）。 */

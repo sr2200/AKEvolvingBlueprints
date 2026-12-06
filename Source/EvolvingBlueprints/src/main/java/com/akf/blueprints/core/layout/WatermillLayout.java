@@ -18,7 +18,7 @@ public final class WatermillLayout implements LayoutBuilder {
 	public static final Site MIN_SITE = new Site(11, 7, 8);
 	static final int MIN_RADIUS = 2;
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			GeneSpec.of("width", "shape", 5, 13, 7),
 			GeneSpec.of("depth", "shape", 5, 13, 7),
 			GeneSpec.of("floors", "shape", 1, 2, 2),
@@ -44,7 +44,7 @@ public final class WatermillLayout implements LayoutBuilder {
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("lower_wall", "decoration", 0, 2, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

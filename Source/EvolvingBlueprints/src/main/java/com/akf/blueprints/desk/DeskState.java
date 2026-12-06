@@ -10,6 +10,7 @@ import com.akf.blueprints.core.evolve.Origin;
 import com.akf.blueprints.core.layout.LayoutAppearance;
 import com.akf.blueprints.core.layout.BuildingPlan;
 import com.akf.blueprints.core.layout.DistinctRoles;
+import com.akf.blueprints.core.layout.MaterialGenes;
 import com.akf.blueprints.core.layout.MaterialLookup;
 import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.core.shared.gene.Genome;
@@ -26,7 +27,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.random.RandomGenerator;
@@ -110,17 +113,32 @@ public final class DeskState {
 		}
 	}
 
-	/** 保存する形（ブロックエンティティ、design.md 6.2）。 */
+	/**
+	 * 保存する形（ブロックエンティティ、design.md 6.2）。
+	 *
+	 * @param fixedColors 机で選んだ色（色の遺伝子の名前 → 番号。R63）。突然変異で変えない
+	 */
 	public record Saved(Snapshot current, BlueprintComponent.SiteSize siteLimit, List<String> locks, String change, List<Snapshot> history,
-			List<Parent> lineage) {
+			List<Parent> lineage, Map<String, Integer> fixedColors) {
 		public static final MapCodec<Saved> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 				Snapshot.CODEC.fieldOf("current").forGetter(Saved::current),
 				BlueprintComponent.SiteSize.CODEC.fieldOf("site_limit").forGetter(Saved::siteLimit),
 				Codec.STRING.listOf().optionalFieldOf("locks", List.of()).forGetter(Saved::locks),
 				Codec.STRING.optionalFieldOf("mutation_strength", Change.NORMAL.id()).forGetter(Saved::change),
 				Snapshot.CODEC.listOf().optionalFieldOf("history", List.of()).forGetter(Saved::history),
-				Parent.CODEC.listOf().optionalFieldOf("lineage", List.of()).forGetter(Saved::lineage)
+				Parent.CODEC.listOf().optionalFieldOf("lineage", List.of()).forGetter(Saved::lineage),
+				Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("fixed_colors", Map.of()).forGetter(Saved::fixedColors)
 		).apply(i, Saved::new));
+
+		public Saved {
+			fixedColors = Map.copyOf(fixedColors);
+		}
+
+		/** 色を選んでいない形（段階12c まで）。 */
+		public Saved(Snapshot current, BlueprintComponent.SiteSize siteLimit, List<String> locks, String change, List<Snapshot> history,
+				List<Parent> lineage) {
+			this(current, siteLimit, locks, change, history, lineage, Map.of());
+		}
 	}
 
 	/** 引いた種類と材料の組。{@code spec} は材料の遺伝子の範囲を組に合わせた一覧。 */
@@ -132,11 +150,23 @@ public final class DeskState {
 
 	/**
 	 * 次の世代の作り方（設定をその時に読む）。見た目は、その世代の種類・材料の組・敷地で組み立てて比べる（R39）。
-	 * 新しい案は、壁と柱・梁・縁取りを違う材料にする（R44）。
+	 * 新しい案は、選んだ色にし（R63）、壁と柱・梁・縁取りを違う材料に、メインの色と差し色を違う色にする（R44）。
 	 */
-	private static NextGeneration next(Resolved r, Site site) {
+	private NextGeneration next(Resolved r, Site site) {
+		Map<String, Integer> fixed = Map.copyOf(fixedColors);
 		return new NextGeneration(DeskRules.settings(), new LayoutAppearance(r.kind().builder(), site, r.palette().lookup()),
-				(kind, genome, locked) -> DistinctRoles.apply(kind, genome, r.palette().lookup(), locked), Graft.of(r.kind().builder()));
+				(kind, genome, locked) -> DistinctRoles.apply(kind, withColors(kind, genome, fixed), r.palette().lookup(), locked, fixed.keySet()),
+				Graft.of(r.kind().builder()));
+	}
+
+	/** 選んだ色を遺伝子に入れる（種類にその遺伝子があれば。範囲に収める）。 */
+	private static Genome withColors(KindSpec kind, Genome genome, Map<String, Integer> fixed) {
+		Genome out = genome;
+		for (Map.Entry<String, Integer> e : fixed.entrySet()) {
+			Optional<com.akf.blueprints.core.shared.gene.GeneSpec> g = kind.gene(e.getKey());
+			if (g.isPresent()) out = out.with(e.getKey(), g.get().clamp(e.getValue()));
+		}
+		return out;
 	}
 
 	private @Nullable Snapshot current;
@@ -145,8 +175,15 @@ public final class DeskState {
 	private Change change = Change.NORMAL;
 	private History<Snapshot> history = new History<>(DeskRules.historyLimit());
 	private List<Parent> lineage = List.of();
+	/** 机で選んだ色（色の遺伝子の名前 → 番号。R63）。おまかせは入れない。 */
+	private final Map<String, Integer> fixedColors = new TreeMap<>();
 
 	// ---- 読む ----
+
+	/** 机で選んだ色（色の遺伝子の名前 → 番号）。 */
+	public Map<String, Integer> fixedColors() {
+		return Map.copyOf(fixedColors);
+	}
 
 	public boolean started() {
 		return current != null;
@@ -378,9 +415,30 @@ public final class DeskState {
 		if (current.palette().equals(paletteId)) return Optional.empty();
 		KindSpec spec = palette.get().specFor(desk.get().kind().spec());
 		MaterialLookup lookup = palette.get().lookup();
-		List<Genome> candidates = current.candidates().stream().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks)).toList();
-		Optional<Genome> parent = current.parent().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks));
+		List<Genome> candidates = current.candidates().stream().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks, fixedColors.keySet())).toList();
+		Optional<Genome> parent = current.parent().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks, fixedColors.keySet()));
 		current = new Snapshot(current.kind(), paletteId, current.generation(), candidates, parent, current.wildSlot(), current.selected(), current.origins());
+		return Optional.empty();
+	}
+
+	/**
+	 * 色を選ぶ（R63、design.md 2.17）：今の世代の全部の案と親の {@code gene}（{@code main_color}・{@code accent_color}）を {@code value} にし、
+	 * それからは突然変異で変えない。0（おまかせ）なら選びを外す（案は 0 にする）。メインと差し色が同じになれば、選んでいない方を動かす。
+	 */
+	public Optional<Notice> setColor(Definitions defs, String gene, int value) {
+		if (!MaterialGenes.COLOR_GENES.contains(gene)) return Optional.empty();
+		Optional<Resolved> desk = resolve(defs);
+		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
+		int v = Math.max(0, Math.min(MaterialGenes.COLOR_COUNT, value));
+		if (v == 0) fixedColors.remove(gene);
+		else fixedColors.put(gene, v);
+		KindSpec spec = desk.get().spec();
+		if (spec.gene(gene).isEmpty()) return Optional.empty();
+		MaterialLookup lookup = desk.get().palette().lookup();
+		Set<String> fixed = fixedColors.keySet();
+		java.util.function.UnaryOperator<Genome> set = g -> DistinctRoles.apply(spec, spec.normalize(g, false).with(gene, v), lookup, locks, fixed);
+		current = new Snapshot(current.kind(), current.palette(), current.generation(), current.candidates().stream().map(set).toList(),
+				current.parent().map(set), current.wildSlot(), current.selected(), current.origins());
 		return Optional.empty();
 	}
 
@@ -416,7 +474,8 @@ public final class DeskState {
 
 	public Optional<Saved> save() {
 		if (current == null) return Optional.empty();
-		return Optional.of(new Saved(current, BlueprintComponent.SiteSize.of(site), List.copyOf(locks), change.id(), history.entries(), lineage));
+		return Optional.of(new Saved(current, BlueprintComponent.SiteSize.of(site), List.copyOf(locks), change.id(), history.entries(), lineage,
+				fixedColors));
 	}
 
 	public void load(Saved saved) {
@@ -428,6 +487,10 @@ public final class DeskState {
 		change = Change.byId(saved.change()).orElse(Change.NORMAL);
 		history = new History<>(DeskRules.historyLimit(), saved.history());
 		lineage = List.copyOf(saved.lineage());
+		fixedColors.clear();
+		saved.fixedColors().forEach((gene, v) -> {
+			if (MaterialGenes.COLOR_GENES.contains(gene) && v > 0) fixedColors.put(gene, v);
+		});
 	}
 
 	// ---- 中で使う ----

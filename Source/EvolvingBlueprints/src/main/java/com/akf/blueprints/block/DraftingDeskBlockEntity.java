@@ -129,6 +129,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 				Identifier id = Identifier.tryParse(text);
 				yield id == null ? Optional.of(Notice.NO_KIND) : state.setPalette(defs, id);
 			}
+			case "color" -> state.setColor(defs, text, a); // 色を選ぶ（R63）：text は色の遺伝子、a は番号（0 はおまかせ）
 			case "site" -> {
 				state.setSite(defs, a, b, c);
 				yield Optional.empty();
@@ -220,7 +221,8 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		Site max = Definitions.current().kind(s.kind()).map(DeskRules::maxSite).orElse(state.site());
 		return new DeskView(s.kind(), s.palette(), state.site().width(), state.site().depth(), state.site().height(), max.width(), max.depth(), max.height(), s.generation(), s.candidates(),
 				s.wildSlot(), s.selected().stream().filter(i -> i != DeskRules.INPUT_SLOT || !input.isEmpty()).toList(), List.copyOf(state.locks()),
-				state.change().id(), state.canGoBack(), input.copy(), paperCost(player), notice == null ? "" : notice, s.parent().orElse(null), s.origins());
+				state.change().id(), state.canGoBack(), input.copy(), paperCost(player), notice == null ? "" : notice, s.parent().orElse(null), s.origins(),
+				state.fixedColors());
 	}
 
 	private void send(ServerPlayer player, @Nullable String notice) {

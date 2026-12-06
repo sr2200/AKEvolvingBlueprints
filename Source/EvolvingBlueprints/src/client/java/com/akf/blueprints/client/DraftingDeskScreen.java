@@ -78,6 +78,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private boolean kindListOpen;
 	/** 開いている一覧が材料の組（様式）の一覧か（false なら種類の一覧。R62）。 */
 	private boolean paletteListOpen;
+	/** 一覧の小窓が色の一覧か（R63）。 */
+	private boolean colorListOpen;
+	/** 色の一覧の色見本（{x, y, 色}）。ボタンの上に描く。 */
+	private final List<int[]> colorSwatches = new ArrayList<>();
+	private Button colorButton;
 	private final List<Button> kindListButtons = new ArrayList<>();
 	/** 一覧の列の見出し（分け方の翻訳キーと、左の x）。 */
 	private final List<Object[]> kindListHeaders = new ArrayList<>();
@@ -252,6 +257,10 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		Component bookText = Component.translatable("screen.ak_blueprints.desk.book");
 		bookButton = addRenderableWidget(Button.builder(bookText, b -> ClientPlayNetworking.send(new BookActionC2S("open", 0)))
 				.bounds(x, y1, fit(bookText, 50), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.book.tooltip"))).build());
+		x += bookButton.getWidth() + 2;
+		Component colorText = Component.translatable("screen.ak_blueprints.desk.color");
+		colorButton = addRenderableWidget(Button.builder(colorText, b -> toggleColorList())
+				.bounds(x, y1, fit(colorText, 30), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.color.tooltip"))).build());
 		int inputRight = width - M;
 		inputTakeButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.input.take"), b -> send("take_input", "", 0, 0, 0))
 				.bounds(inputRight - 50, y1, 50, ROW_H).build());
@@ -339,7 +348,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	 * 一覧のボタンは、開くたびに今の定義から作り直す（/reload で種類が変わっても合うように）。
 	 */
 	private void toggleKindList() {
-		if (kindListOpen && !paletteListOpen) {
+		if (kindListOpen && !paletteListOpen && !colorListOpen) {
 			closeKindList();
 			return;
 		}
@@ -410,6 +419,59 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		refresh();
 	}
 
+	/**
+	 * 色の一覧（R63、design.md 2.17）を開く・閉じる。列はメインの色と差し色。列の中は「おまかせ」と色の番号の順（2列に分ける）。
+	 * 左に色見本を描く。種類にその色の遺伝子が無ければ、その列は出さない。
+	 */
+	private void toggleColorList() {
+		if (kindListOpen && colorListOpen) {
+			closeKindList();
+			return;
+		}
+		closeKindList();
+		DeskView v = menu.view();
+		if (v == null) return;
+		Definitions defs = ClientDefinitions.current();
+		Optional<KindDef> kind = defs.kind(v.kind());
+		List<String> genes = com.akf.blueprints.core.layout.MaterialGenes.COLOR_GENES.stream()
+				.filter(gene -> kind.isPresent() && kind.get().spec().gene(gene).isPresent()).toList();
+		int cols = 2;
+		int colW = (width - 2 * M - (cols - 1) * M) / cols;
+		int top = CARDS_TOP + 4 + font.lineHeight + 4;
+		int count = defs.colors().size() + 1;
+		int perColumn = Math.max(1, Math.min((count + 1) / 2, (cardsBottom() - top) / (ROW_H + 2)));
+		int sub = (count + perColumn - 1) / perColumn; // 入りきらなければ列を3つ以上に分ける
+		int subW = colW / sub;
+		for (int c = 0; c < genes.size(); c++) {
+			String gene = genes.get(c);
+			int x = M + c * (colW + M);
+			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.color." + (c == 0 && gene.equals("main_color") ? "main" : "accent"), x});
+			int chosen = v.fixedColor(gene);
+			for (int i = 0; i < count; i++) {
+				int value = i;
+				int bx = x + (i / perColumn) * subW, by = top + (i % perColumn) * (ROW_H + 2);
+				Component name = DeskDescriptions.colorName(value);
+				Component label = value == chosen ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
+				kindListButtons.add(addRenderableWidget(Button.builder(label, b -> chooseColor(gene, value)).bounds(bx + 4 + 12, by, subW - 8 - 12, ROW_H).build()));
+				// 色見本は差し色のいちばん前の材料（色の付く材料）の地図の色。壁の材料は色がにぶいものがある（苔むした石など）
+				defs.color(value).ifPresent(color -> {
+					int rgb = color.accent().getFirst().getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK).defaultMapColor().col;
+					colorSwatches.add(new int[] {bx + 4, by + 2, 0xFF000000 | rgb});
+				});
+			}
+		}
+		kindListOpen = true;
+		colorListOpen = true;
+		zoomed = -1;
+		refresh();
+	}
+
+	private void chooseColor(String gene, int value) {
+		DeskView v = menu.view();
+		if (v != null && v.fixedColor(gene) != value) send("color", gene, value, 0, 0);
+		closeKindList();
+	}
+
 	private void choosePalette(Identifier id) {
 		DeskView v = menu.view();
 		if (v != null && !id.equals(v.palette())) send("palette", id.toString(), 0, 0, 0);
@@ -421,6 +483,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		kindListButtons.clear();
 		kindListHeaders.clear();
 		paletteListOpen = false;
+		colorListOpen = false;
+		colorSwatches.clear();
 		if (kindListOpen) {
 			kindListOpen = false;
 			refresh();
@@ -639,6 +703,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		out.add(rejectButton);
 		out.add(backButton);
 		out.add(firstButton);
+		out.add(colorButton);
 		out.add(inputSelectButton);
 		out.add(inputTakeButton);
 		out.add(makeButton);
@@ -702,7 +767,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			}
 		}
 		// 下の段の文字：枠
-		int inputLeft = bookButton.getX() + bookButton.getWidth() + 10;
+		int inputLeft = colorButton.getX() + colorButton.getWidth() + 10;
 		BlueprintComponent input = v.inputBlueprint();
 		if (input != null) {
 			int right = inputSelectButton.getX() - 4;
@@ -745,6 +810,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			return;
 		}
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
+		// 色の一覧の色見本（R63）：ボタンの左に
+		for (int[] sw : colorSwatches) {
+			g.fill(sw[0], sw[1], sw[0] + 10, sw[1] + 12, 0xFF000000);
+			g.fill(sw[0] + 1, sw[1] + 1, sw[0] + 9, sw[1] + 11, sw[2]);
+		}
 		DeskView v = menu.view();
 		if (v == null) return;
 		int i = cardAt(mouseX, mouseY);

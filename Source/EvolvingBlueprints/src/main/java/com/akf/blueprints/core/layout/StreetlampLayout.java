@@ -20,13 +20,13 @@ public final class StreetlampLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "streetlamp";
 	public static final Site MIN_SITE = new Site(1, 1, 3);
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			new GeneSpec("post", "shape", 0, 1, 0, true),
 			GeneSpec.of("post_height", "shape", 2, 6, 3),
 			GeneSpec.of("base", "shape", 0, 2, 1)),
 			SmallKit.materials("frame", "base_mat", "trim_mat"),
 			List.of(new GeneSpec("arms", "decoration", 0, 2, 0, true),
-					GeneSpec.of("cap", "decoration", 0, 1, 1))));
+					GeneSpec.of("cap", "decoration", 0, 1, 1)))));
 
 	@Override
 	public String id() {

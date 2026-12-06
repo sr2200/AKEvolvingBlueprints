@@ -23,7 +23,7 @@ public final class BarnLayout implements LayoutBuilder {
 	public static final String ID = "barn";
 	public static final Site MIN_SITE = new Site(9, 11, 8);
 
-	private static final KindSpec SPEC = new KindSpec(ID, SmallKit.concat(List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			GeneSpec.of("width", "shape", 7, 21, 11),
 			GeneSpec.of("depth", "shape", 9, 29, 13),
 			GeneSpec.of("wall_height", "shape", 4, 7, 4),
@@ -43,7 +43,7 @@ public final class BarnLayout implements LayoutBuilder {
 					GeneSpec.of("lower_wall", "decoration", 0, 2, 0),
 					GeneSpec.of("lights", "decoration", 0, 1, 0),
 					GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-					GeneSpec.of("weathering", "decoration", 0, 2, 0))));
+					GeneSpec.of("weathering", "decoration", 0, 2, 0)))));
 
 	@Override
 	public String id() {

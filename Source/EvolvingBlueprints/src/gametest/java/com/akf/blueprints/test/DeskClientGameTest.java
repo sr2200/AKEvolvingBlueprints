@@ -24,7 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * T16：机の画面が開き、案が描かれ（落ちない）、スクリーンショットを撮る（{@code desk_screen}・{@code desk_screen_next}・{@code desk_screen_nine} など）。
- * 案の上を左ボタンでドラッグすると回る（2026-12-05 に直した不具合）。案の数を 9 にすると 9案が3列に並ぶ（R38、T37）。
+ * 案の上を左ボタンでドラッグすると回る（2026-12-05 に直した不具合）。種類を変える確かめは真ん中の小窓に出て、「やめる」で小窓だけ閉じ、Enter で変わる（段階12c-2）。案の数を 9 にすると 9案が3列に並ぶ（R38、T37）。
  * {@code runClientGameTestMinimal} でも同じように動く。
  */
 public class DeskClientGameTest implements FabricClientGameTest {
@@ -104,8 +104,35 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("desk_screen_nine");
 			context.runOnClient(c -> ModConfig.get().candidateCount = ModConfig.DEFAULT_CANDIDATE_COUNT);
 
-			// 塔に変える
-			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:tower", 0, 0, 0)));
+			// 種類を選ぶと、真ん中に確かめの小窓が出る。種類のボタンの文字は変わらない。「やめる」で小窓だけ閉じる（段階12c-2）
+			String kindBefore = context.computeOnClient(c -> field(c.gui.screen(), "kindButton", Button.class).getMessage().getString());
+			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
+			context.waitTicks(2);
+			context.runOnClient(c -> {
+				if (field(c.gui.screen(), "pendingKind", Object.class) == null) throw new AssertionError("no confirmation");
+				if (!field(c.gui.screen(), "kindButton", Button.class).getMessage().getString().equals(kindBefore)) throw new AssertionError("kind button changed before confirming");
+			});
+			context.takeScreenshot("desk_screen_kind_ask");
+			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.ask.cancel").getString()));
+			context.waitTicks(2);
+			context.runOnClient(c -> {
+				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("cancel closed the desk screen");
+				if (field(c.gui.screen(), "pendingKind", Object.class) != null) throw new AssertionError("confirmation still open");
+				if (!(c.player.containerMenu instanceof DeskMenu m) || m.view().kind().getPath().equals("tower")) throw new AssertionError("kind changed on cancel");
+			});
+			// Esc でも小窓だけ閉じる（机の画面は開いたまま）
+			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
+			context.waitTicks(2);
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+			context.waitTicks(2);
+			context.runOnClient(c -> {
+				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
+				if (field(c.gui.screen(), "pendingKind", Object.class) != null) throw new AssertionError("Esc did not close the confirmation");
+			});
+			// 塔に変える：もう一度選んで Enter
+			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
+			context.waitTicks(2);
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0)));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("tower"), 100);
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_tower");
@@ -141,6 +168,28 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			m.setAccessible(true);
 			Object[] values = java.util.Arrays.stream(args).boxed().toArray();
 			return m.invoke(screen, values);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** 種類を選ぶ（一覧で押したのと同じ）。 */
+	private static void choose(Screen screen, String kind) {
+		try {
+			var m = DraftingDeskScreen.class.getDeclaredMethod("choose", net.minecraft.resources.Identifier.class);
+			m.setAccessible(true);
+			m.invoke(screen, net.minecraft.resources.Identifier.parse(kind));
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** 画面の private な欄。 */
+	private static <T> T field(Screen screen, String name, Class<T> type) {
+		try {
+			var f = DraftingDeskScreen.class.getDeclaredField(name);
+			f.setAccessible(true);
+			return type.cast(f.get(screen));
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError(e);
 		}

@@ -37,9 +37,11 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			world.getConnection().waitForChunksRender();
 			if (ClientDefinitions.current().kinds().isEmpty()) throw new AssertionError("definitions were not sent to the client");
 
+			BlockPos[] deskPos = {null};
 			world.getServer().runOnServer(server -> {
 				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
 				BlockPos pos = player.blockPosition().north(2);
+				deskPos[0] = pos;
 				player.level().setBlockAndUpdate(pos, ModBlocks.DRAFTING_DESK.defaultBlockState());
 				if (!(player.level().getBlockEntity(pos) instanceof DraftingDeskBlockEntity desk)) throw new AssertionError("no desk block entity");
 				desk.open(player);
@@ -173,6 +175,13 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_windmill");
 
+			// 様式の一覧を開いて閉じる（R62、T63）
+			context.runOnClient(c -> call(c.gui.screen(), "togglePaletteList"));
+			context.waitTicks(2);
+			context.takeScreenshot("desk_palette_list");
+			context.runOnClient(c -> call(c.gui.screen(), "togglePaletteList"));
+			context.waitTicks(2);
+
 			// 色の一覧を開いて閉じる。小屋に戻してメインの色を紫・差し色を青にする（R63、段階12d）
 			context.runOnClient(c -> call(c.gui.screen(), "toggleColorList"));
 			context.waitTicks(2);
@@ -214,7 +223,42 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.runOnClient(c -> press(c.gui.screen(), "×"));
 			context.waitFor(c -> c.gui.screen() == null && !(c.player.containerMenu instanceof DeskMenu), 100);
 			context.waitTicks(2);
+
+			// 区画図（T63、R55）：種類が区画図の机に、小屋と井戸の設計図を入れると建物の枠に入り、案に建物が並ぶ
+			world.getServer().runOnServer(server -> {
+				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+				if (!(player.level().getBlockEntity(deskPos[0]) instanceof DraftingDeskBlockEntity desk)) throw new AssertionError("no desk block entity");
+				for (String kind : java.util.List.of("cottage", "well")) {
+					if (!desk.insert(blueprint(kind)).isEmpty()) throw new AssertionError("a blueprint came back from the member slots");
+				}
+				desk.open(player);
+			});
+			context.waitFor(c -> c.gui.screen() instanceof DraftingDeskScreen && c.player.containerMenu instanceof DeskMenu m && m.view() != null
+					&& m.view().members().size() == 2, 100);
+			context.waitTicks(10);
+			context.runOnClient(c -> {
+				DeskView v = ((DeskMenu) c.player.containerMenu).view();
+				if (!v.kind().getPath().equals("village")) throw new AssertionError("kind is not village: " + v.kind());
+				for (var g : v.candidates()) {
+					if (DeskMeshes.get(v, g).isEmpty()) throw new AssertionError("no village mesh for " + g);
+				}
+			});
+			context.getInput().setCursorPos(0, 0);
+			context.takeScreenshot("desk_screen_village");
+			context.runOnClient(c -> press(c.gui.screen(), "×"));
+			context.waitFor(c -> c.gui.screen() == null && !(c.player.containerMenu instanceof DeskMenu), 100);
+			context.waitTicks(2);
 		}
+	}
+
+	/** 種類 {@code kind} の既定の設計図（平原の材料の組）。サーバーで呼ぶ。 */
+	private static net.minecraft.world.item.ItemStack blueprint(String kind) {
+		var defs = com.akf.blueprints.data.Definitions.current();
+		var k = defs.kind(net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", kind)).orElseThrow();
+		var palette = defs.paletteOrFallback(com.akf.blueprints.data.Definitions.FALLBACK_PALETTE).orElseThrow();
+		var bp = new com.akf.blueprints.item.BlueprintComponent(1, k.id(), palette.id(), palette.specFor(k.spec()).defaults(),
+				com.akf.blueprints.item.BlueprintComponent.SiteSize.of(k.defaultSite()), "", java.util.Optional.empty(), 0, java.util.List.of(), false);
+		return com.akf.blueprints.item.BlueprintItem.create(bp);
 	}
 
 	/** 段階12g の種類（机で見て写真を撮る）。 */

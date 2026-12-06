@@ -250,7 +250,7 @@
 ### 11e 仕上げ
 
 - [ ] テスト T51（サーバー）・T52（クライアント）。`gradlew runClientGameTest runClientGameTestMinimal` を手元で動かす
-- [ ] Q34 を決める（見本・進捗）。見本を足すなら `sample/` に書く
+- [x] Q34 を決める（見本・進捗）。見本を足すなら `sample/` に書く（案のとおり。段階12i で3つ足した。2026-12-06）
 - [ ] README・`src/dist/README.txt`・投稿の下書き・`CHANGES*.md` の「未リリース」に書く
 - [ ] スクリーンショット（`PostScreenshots`）に新しい種類と塔つきの家を足すか決める
 
@@ -372,8 +372,8 @@
 
 ### 12i 仕上げ
 
-- [ ] テスト T62（サーバー）・T63（クライアント）。`gradlew runClientGameTest runClientGameTestMinimal` を手元で動かす
-- [ ] 見本の設計図を足すか決める（Q34 と一緒に。例：和風の蔵・イタリアの家・村の区画図）
+- [x] テスト T62（サーバー）・T63（クライアント）。`gradlew runClientGameTest runClientGameTestMinimal` を手元で動かす（2026-12-06。様式の一覧の列の幅を、ボタンの列数に合わせて分けるようにした）
+- [x] 見本の設計図を足すか決める（Q34 と一緒に）：北欧の灯台・平原の納屋・中世の塔つきの家（2026-12-06）
 - [ ] README・`src/dist/README.txt`・投稿の下書き・`CHANGES*.md` の「未リリース」に書く
 - [ ] スクリーンショット（`PostScreenshots`）に、様式の違う家・新しい種類・区画図を足す
 - [ ] `min_difference` を見直す（遺伝子が増えるため。design.md 2.1）

@@ -450,19 +450,29 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				.sorted(java.util.Comparator.comparingInt(PaletteDef::order).thenComparing(PaletteDef::id)).toList();
 		PaletteDef.Group[] groups = PaletteDef.Group.values();
 		int cols = groups.length;
-		int colW = (width - 2 * M - (cols - 1) * M) / cols;
 		int top = CARDS_TOP + 4 + font.lineHeight + 4;
 		int perColumn = Math.max(1, (cardsBottom() - top) / (ROW_H + 2));
+		// 列の幅は、列の中のボタンの列数（1 か 2）に合わせて分ける（名前が切れないように）
+		int[] subs = new int[cols];
+		int units = 0;
 		for (int c = 0; c < cols; c++) {
-			int x = M + c * (colW + M);
+			PaletteDef.Group group = groups[c];
+			subs[c] = palettes.stream().filter(p -> p.group() == group).count() > perColumn ? 2 : 1;
+			units += subs[c];
+		}
+		int unitW = (width - 2 * M - (cols - 1) * M) / units;
+		int x = M;
+		for (int c = 0; c < cols; c++) {
 			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.palette_list." + groups[c].key(), x});
 			PaletteDef.Group group = groups[c];
 			List<PaletteDef> inGroup = palettes.stream().filter(p -> p.group() == group).toList();
-			int sub = inGroup.size() > perColumn ? 2 : 1;
-			int subW = colW / sub;
+			int sub = subs[c];
+			int subW = unitW;
+			int colX = x;
+			x += sub * unitW + M;
 			for (int i = 0; i < inGroup.size() && i < perColumn * sub; i++) {
 				Identifier id = inGroup.get(i).id();
-				int bx = x + (i / perColumn) * subW, by = top + (i % perColumn) * (ROW_H + 2);
+				int bx = colX + (i / perColumn) * subW, by = top + (i % perColumn) * (ROW_H + 2);
 				Component name = BlueprintItem.paletteName(id);
 				Component label = id.equals(v.palette()) ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
 				kindListButtons.add(addRenderableWidget(Button.builder(label, b -> choosePalette(id)).bounds(bx + 4, by, subW - 8, ROW_H).build()));

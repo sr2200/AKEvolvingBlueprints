@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  */
 public class BlueprintServerTests {
 	private static final String SITE = "ak_blueprints_test:site";
+	private static final String BIG_SITE = "ak_blueprints_test:big_site";
 	private static final Identifier COTTAGE = Identifier.fromNamespaceAndPath("ak_blueprints", "cottage");
 	private static final Identifier TOWER = Identifier.fromNamespaceAndPath("ak_blueprints", "tower");
 	private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -91,6 +92,52 @@ public class BlueprintServerTests {
 			}
 		}
 		helper.succeed();
+	}
+
+	/**
+	 * T62：小屋・塔のほかの全部の種類と区画図を、コマンドと同じ置き方で建てると完成になる（4つの向き。R55・R58〜R61）。
+	 * 敷地は種類の既定の大きさ。場所は {@code big_site}（32 × 40 × 32）。
+	 */
+	@GameTest(structure = BIG_SITE, maxTicks = 400)
+	public void everyKindIsCompleteWhenBuilt(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+		SplittableRandom random = new SplittableRandom(62);
+		Definitions defs = Definitions.current();
+		List<String> palettes = List.of("plains", "desert", "snowy", "japanese", "modern");
+		List<BlueprintComponent> members = List.of(member(defs, COTTAGE, 11, 11, 12), member(defs, Identifier.fromNamespaceAndPath("ak_blueprints", "well"), 5, 5, 8));
+		List<String> failures = new ArrayList<>();
+		int built = 0;
+		for (KindDef kind : defs.kinds()) {
+			if (kind.id().equals(COTTAGE) || kind.id().equals(TOWER)) continue; // T14 で確かめる
+			var site = kind.defaultSite();
+			for (Direction front : List.of(Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST)) {
+				PaletteDef palette = defs.paletteOrFallback(Identifier.fromNamespaceAndPath("ak_blueprints", palettes.get(random.nextInt(palettes.size())))).orElseThrow();
+				Genome genes = palette.specFor(kind.spec()).random(random);
+				BuiltBlueprint b = BuiltBlueprint.build(kind, palette, genes, site.width(), site.depth(), site.height(), false, members, defs);
+				Rotation rotation = BlueprintPlacer.rotationFor(front);
+				int span = Math.max(b.site().width(), b.site().depth());
+				clear(level, origin, span, b.site().height());
+				BlueprintPlacer.Placed placed = BlueprintPlacer.place(level, origin, b, rotation);
+				Progress.Result r = BlueprintPlacer.progress(level, origin, b, rotation);
+				String what = kind.id().getPath() + " " + palette.id().getPath() + " facing " + front;
+				if (placed.blocks() == 0) failures.add("nothing placed: " + what);
+				else if (r.matched() != r.total()) failures.add(what + " " + r.matched() + "/" + r.total());
+				built++;
+				clear(level, origin, span, b.site().height());
+			}
+		}
+		helper.assertTrue(built >= 4 * 40, "too few kinds were built: " + built);
+		helper.assertTrue(failures.isEmpty(), failures.size() + " buildings are not complete: " + String.join("; ", failures.subList(0, Math.min(8, failures.size()))));
+		helper.succeed();
+	}
+
+	/** 区画図の中の建物の設計図（既定の遺伝子）。 */
+	private static BlueprintComponent member(Definitions defs, Identifier id, int w, int d, int h) {
+		KindDef kind = kind(id);
+		PaletteDef palette = defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).orElseThrow();
+		return new BlueprintComponent(1, id, palette.id(), palette.specFor(kind.spec()).defaults(), new BlueprintComponent.SiteSize(w, d, h), "", java.util.Optional.empty(),
+				0, List.of(), false);
 	}
 
 	/** T15：設計図の付加情報が、アイテムごと保存して読み直しても同じ。 */
@@ -203,14 +250,20 @@ public class BlueprintServerTests {
 
 	/** 場所を空気にする（前に建てたものの残りを消す）。 */
 	private static void clear(ServerLevel level, BlockPos origin) {
-		for (BlockPos p : BlockPos.betweenClosed(origin, origin.offset(11, 21, 11))) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
+		clear(level, origin, 12, 22);
+	}
+
+	/** 場所の角から {@code span} × {@code height} × {@code span} を空気にする。 */
+	private static void clear(ServerLevel level, BlockPos origin, int span, int height) {
+		for (BlockPos p : BlockPos.betweenClosed(origin, origin.offset(span - 1, height - 1, span - 1))) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
 	}
 
 	/** いちばん下の、ブロックを置く（空気でも残す所でもない）マスの世界の位置。 */
 	private static BlockPos firstSolid(Layout layout, BlockPos origin) {
 		BlockPos[] found = {null};
 		layout.grid().forEach((x, y, z, cell) -> {
-			if (found[0] == null && !((BuildingRole) cell.role()).open() && cell.role() != BuildingRole.DOOR_UPPER) found[0] = origin.offset(x, y, z);
+			BuildingRole r = com.akf.blueprints.core.layout.MemberRole.base(cell.role());
+			if (found[0] == null && !r.open() && r != BuildingRole.DOOR_UPPER) found[0] = origin.offset(x, y, z);
 		});
 		if (found[0] == null) throw new IllegalStateException("no solid cell");
 		return found[0];

@@ -188,12 +188,38 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_colored");
 
+			// 種類の一覧のタブ（段階12f）と、段階12g の種類を1つずつ見る
+			context.runOnClient(c -> call(c.gui.screen(), "toggleKindList"));
+			context.waitTicks(2);
+			context.takeScreenshot("desk_kind_list_tabs");
+			context.runOnClient(c -> call(c.gui.screen(), "toggleKindList"));
+			for (String kind : NEW_KINDS) {
+				context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:" + kind, 0, 0, 0)));
+				context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals(kind), 100);
+				context.waitTicks(5);
+				context.getInput().setCursorPos(0, 0); // 案の説明が重ならないように
+				context.runOnClient(c -> {
+					setField(c.gui.screen(), "zoomed", 0);
+					call(c.gui.screen(), "refresh");
+				});
+				context.waitTicks(3);
+				context.takeScreenshot("desk_kind_" + kind);
+				context.runOnClient(c -> {
+					setField(c.gui.screen(), "zoomed", -1);
+					call(c.gui.screen(), "refresh");
+				});
+			}
+
 			// 閉じるボタンで閉じる
 			context.runOnClient(c -> press(c.gui.screen(), "×"));
 			context.waitFor(c -> c.gui.screen() == null && !(c.player.containerMenu instanceof DeskMenu), 100);
 			context.waitTicks(2);
 		}
 	}
+
+	/** 段階12g の種類（机で見て写真を撮る）。 */
+	private static final java.util.List<String> NEW_KINDS = java.util.List.of("storehouse", "machiya", "farmhouse_thatched", "inn", "temple", "shrine",
+			"pagoda", "japanese_castle", "tea_house", "torii", "stone_lantern", "bell_tower_jp");
 
 	/** 画面の private なメソッドを呼ぶ（案の欄の場所を知るため）。 */
 	private static Object call(Screen screen, String name, int... args) {
@@ -226,6 +252,17 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			var f = DraftingDeskScreen.class.getDeclaredField(name);
 			f.setAccessible(true);
 			return type.cast(f.get(screen));
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** 画面の private な欄に入れる。 */
+	private static void setField(Screen screen, String name, Object value) {
+		try {
+			var f = DraftingDeskScreen.class.getDeclaredField(name);
+			f.setAccessible(true);
+			f.set(screen, value);
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError(e);
 		}

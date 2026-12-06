@@ -27,7 +27,7 @@ public final class TieredLayout implements LayoutBuilder {
 
 	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(SmallKit.concat(List.of(
 			GeneSpec.of("size", "shape", 5, 15, 9),
-			GeneSpec.of("tiers", "shape", 1, 7, 3),
+			GeneSpec.of("tier_count", "shape", 1, 7, 3),
 			GeneSpec.of("tier_shrink", "shape", 0, 3, 1),
 			GeneSpec.of("tier_height", "shape", 3, 6, 4),
 			GeneSpec.of("stone_base", "shape", 0, 6, 0),
@@ -81,7 +81,7 @@ public final class TieredLayout implements LayoutBuilder {
 		Plan(Genome g, Site site, MaterialLookup lookup) {
 			super(g, site, lookup);
 			size = odd(gene(g, "size", 9, MIN_TIER, Site.MAX_SIDE));
-			tiers = gene(g, "tiers", 3, 1, 7);
+			tiers = gene(g, "tier_count", 3, 1, 7);
 			shrink = gene(g, "tier_shrink", 1, 0, 3);
 			tierHeight = gene(g, "tier_height", 4, 3, 8);
 			stoneBase = gene(g, "stone_base", 0, 0, 8);

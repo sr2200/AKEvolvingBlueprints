@@ -30,14 +30,14 @@ class TieredLayoutTest {
 
 	@Test
 	void sameGenomeSameGrid() {
-		Genome g = TIERED.defaultSpec().defaults().with("tiers", 5).with("stone_base", 3);
+		Genome g = TIERED.defaultSpec().defaults().with("tier_count", 5).with("stone_base", 3);
 		Site site = new Site(25, 25, 48);
 		assertEquals(TIERED.build(g, site).grid(), TIERED.build(g, site).grid());
 	}
 
 	@Test
 	void upperTiersAreNarrowerAndEachHasARoofAround() {
-		Genome g = TIERED.defaultSpec().defaults().with("size", 11).with("tiers", 4).with("tier_shrink", 1).with("eaves", 1);
+		Genome g = TIERED.defaultSpec().defaults().with("size", 11).with("tier_count", 4).with("tier_shrink", 1).with("eaves", 1);
 		Site site = new Site(25, 25, 48);
 		List<String> fixes = new ArrayList<>();
 		TieredLayout.Plan p = TIERED.plan(g, site, MaterialLookup.NONE, fixes);
@@ -58,7 +58,7 @@ class TieredLayoutTest {
 
 	@Test
 	void stoneBaseIsWideAtTheBottomWithStairs() {
-		Genome g = TIERED.defaultSpec().defaults().with("size", 7).with("tiers", 2).with("stone_base", 3);
+		Genome g = TIERED.defaultSpec().defaults().with("size", 7).with("tier_count", 2).with("stone_base", 3);
 		Site site = new Site(25, 25, 48);
 		List<String> fixes = new ArrayList<>();
 		TieredLayout.Plan p = TIERED.plan(g, site, MaterialLookup.NONE, fixes);
@@ -76,7 +76,7 @@ class TieredLayoutTest {
 
 	@Test
 	void smallSitesDropTheStoneBaseThenTiers() {
-		Genome g = TIERED.defaultSpec().defaults().with("size", 15).with("tiers", 7).with("stone_base", 6).with("tier_height", 6);
+		Genome g = TIERED.defaultSpec().defaults().with("size", 15).with("tier_count", 7).with("stone_base", 6).with("tier_height", 6);
 		Layout l = TIERED.build(g, new Site(9, 9, 12));
 		assertTrue(l.fixes().contains("fit_site"));
 		assertTrue(l.fixes().contains("fit_height"));

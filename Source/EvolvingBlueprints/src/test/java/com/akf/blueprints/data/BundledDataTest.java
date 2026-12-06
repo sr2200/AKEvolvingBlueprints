@@ -32,13 +32,19 @@ class BundledDataTest {
 			"spanish", "nordic", "alpine", "russian", "turkish", "western_frontier", "medieval", "steampunk", "modern");
 	private static final Set<String> PALETTES = java.util.stream.Stream.concat(BIOME_PALETTES.stream(), STYLES.stream()).collect(Collectors.toSet());
 
+	/** 和風の種類（段階12g、R59）。 */
+	static final List<String> JAPANESE = List.of("storehouse", "machiya", "farmhouse_thatched", "inn", "temple", "shrine", "pagoda", "japanese_castle",
+			"tea_house", "torii", "stone_lantern", "bell_tower_jp");
+
 	@Test
 	void bundledDataHasNoWarnings() {
 		Definitions.Loaded loaded = TestDefinitions.bundled();
 		assertEquals(List.of(), loaded.warnings());
 		Definitions defs = loaded.definitions();
-		assertEquals(Set.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain",
-				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate"), defs.kinds().stream().map(k -> k.id().getPath()).collect(Collectors.toSet()));
+		Set<String> kinds = new java.util.HashSet<>(Set.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain",
+				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate"));
+		kinds.addAll(JAPANESE); // 段階12g
+		assertEquals(kinds, defs.kinds().stream().map(k -> k.id().getPath()).collect(Collectors.toSet()));
 		assertEquals(PALETTES, defs.palettes().stream().map(p -> p.id().getPath()).collect(Collectors.toSet()));
 		// 使われていない材料・飾りが無い（書き間違いの見落としを防ぐ）
 		Set<String> used = defs.palettes().stream().flatMap(p -> p.roles().values().stream()).flatMap(List::stream)
@@ -162,9 +168,10 @@ class BundledDataTest {
 		// 小さな建物（段階11b）・大きな建物（段階11c）：設計書の表の順で、分け方は small・large、最小の敷地は手順と同じ
 		assertEquals(List.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain",
 				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate"),
-				defs.kinds().stream().map(k -> k.id().getPath()).toList());
+				defs.kinds().stream().filter(k -> k.tab() == KindDef.Tab.BASIC).map(k -> k.id().getPath()).toList());
 		for (KindDef k : defs.kinds()) {
-			if (k.order() < 100) continue;
+			assertEquals(k.builder().minSite(), k.minSite(), k.id().toString());
+			if (k.order() < 100 || k.tab() != KindDef.Tab.BASIC) continue;
 			assertEquals(k.order() < 200 ? KindDef.Category.SMALL : KindDef.Category.LARGE, k.category(), k.id().toString());
 			assertEquals(k.builder().minSite(), k.minSite(), k.id().toString());
 		}

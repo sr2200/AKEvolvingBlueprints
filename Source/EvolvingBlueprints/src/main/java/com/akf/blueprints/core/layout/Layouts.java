@@ -26,10 +26,22 @@ public final class Layouts {
 	public static final BarnLayout BARN = new BarnLayout();
 	public static final WatermillLayout WATERMILL = new WatermillLayout();
 	public static final BridgeLayout BRIDGE = new BridgeLayout();
-	/** 層を重ねる作り（段階12f）。同梱の種類はまだ無い（12g で使う）。 */
+	/** 層を重ねる作り（段階12f）。五重塔・和風の城が使う（段階12g）。 */
 	public static final TieredLayout TIERED = new TieredLayout();
-	private static final List<LayoutBuilder> ALL = List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER,
-			LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED);
+	public static final ToriiLayout TORII = new ToriiLayout();
+	public static final StoneLanternLayout STONE_LANTERN = new StoneLanternLayout();
+	/** 全部の手順。{@link Presets} がこのクラスの手順を使うので、初めて使う時に作る（初期化の順で null にならないように）。 */
+	private static final class All {
+		static final List<LayoutBuilder> LIST = join(List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER,
+				LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED), Presets.JAPANESE);
+
+		@SafeVarargs
+		private static List<LayoutBuilder> join(List<LayoutBuilder>... lists) {
+			List<LayoutBuilder> out = new java.util.ArrayList<>();
+			for (List<LayoutBuilder> l : lists) out.addAll(l);
+			return List.copyOf(out);
+		}
+	}
 
 	private Layouts() {
 	}
@@ -40,11 +52,11 @@ public final class Layouts {
 	}
 
 	public static List<LayoutBuilder> all() {
-		return ALL;
+		return All.LIST;
 	}
 
 	/** 手順の名前から引く（知らない名前なら空。その種類は読み込まない）。 */
 	public static Optional<LayoutBuilder> byId(String id) {
-		return ALL.stream().filter(b -> b.id().equals(id)).findFirst();
+		return All.LIST.stream().filter(b -> b.id().equals(id)).findFirst();
 	}
 }

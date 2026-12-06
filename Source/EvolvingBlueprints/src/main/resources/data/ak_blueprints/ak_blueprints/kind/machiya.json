@@ -1,0 +1,255 @@
+{
+	"layout": "machiya",
+	"order": 310,
+	"category": "main",
+	"tab": "japanese",
+	"default_palette": "ak_blueprints:japanese",
+	"default_site": {
+		"width": 11,
+		"depth": 17,
+		"height": 14
+	},
+	"max_site": {
+		"width": 13,
+		"depth": 25,
+		"height": 20
+	},
+	"genes": {
+		"width": {
+			"group": "shape",
+			"min": 5,
+			"max": 9,
+			"default": 7,
+			"fit_site": {
+				"axis": "width",
+				"minus": 2,
+				"at_least": 13
+			}
+		},
+		"depth": {
+			"group": "shape",
+			"min": 9,
+			"max": 21,
+			"default": 13,
+			"fit_site": {
+				"axis": "depth",
+				"minus": 2,
+				"at_least": 13
+			}
+		},
+		"floors": {
+			"group": "shape",
+			"min": 1,
+			"max": 2,
+			"default": 2,
+			"fit_site": {
+				"axis": "height",
+				"minus": 4,
+				"per": 9,
+				"at_least": 3
+			}
+		},
+		"floor_height": {
+			"group": "shape",
+			"min": 3,
+			"max": 5,
+			"default": 3
+		},
+		"foundation": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"weights": [
+				1,
+				2,
+				2
+			]
+		},
+		"jetty": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"roof_shape": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true
+		},
+		"roof_pitch": {
+			"group": "roof",
+			"min": 1,
+			"max": 3,
+			"default": 1
+		},
+		"eaves": {
+			"group": "roof",
+			"min": 1,
+			"max": 2,
+			"default": 2
+		},
+		"roof_trim": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"door_pos": {
+			"group": "openings",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"window_gap": {
+			"group": "openings",
+			"min": 2,
+			"max": 4,
+			"default": 3
+		},
+		"window_size": {
+			"group": "openings",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"window_sill": {
+			"group": "openings",
+			"min": 1,
+			"max": 2,
+			"default": 1
+		},
+		"wall": {
+			"group": "materials"
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"roof_mat": {
+			"group": "materials"
+		},
+		"floor": {
+			"group": "materials"
+		},
+		"glass": {
+			"group": "materials"
+		},
+		"accent": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"wall_mix_mat": {
+			"group": "materials"
+		},
+		"window_boxes": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"shutters": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"lights": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"banner": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"lower_wall": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"wall_mix": {
+			"group": "decoration",
+			"min": 0,
+			"max": 3,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"detail": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"main_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		"accent_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		"banner_pattern": {
+			"group": "decoration",
+			"min": 0,
+			"max": 8,
+			"default": 0,
+			"swap": true,
+			"active_if": {
+				"gene": "banner",
+				"min": 1
+			}
+		}
+	}
+}

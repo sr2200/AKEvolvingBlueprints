@@ -79,6 +79,7 @@ public final class PaletteResolver {
 			case ROOF_TRIM_TOP -> block("trim_mat", Shape.BLOCK);
 			case BRACKET, DECOR_SILL -> stairs("trim_mat", facing, Corner.STRAIGHT).trySetValue(BlockStateProperties.HALF, Half.TOP);
 			case DECOR_POST_BASE -> stairs("base_mat", facing, Corner.STRAIGHT);
+			case ARCH -> stairs("wall", facing, Corner.STRAIGHT).trySetValue(BlockStateProperties.HALF, Half.TOP);
 			case WINDOW -> block("glass", Shape.PANE);
 			case DOOR_LOWER -> door(facing, DoubleBlockHalf.LOWER);
 			case DOOR_UPPER -> door(facing, DoubleBlockHalf.UPPER);

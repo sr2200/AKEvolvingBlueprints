@@ -110,6 +110,6 @@ final class SmallKit {
 
 	/** 屋根の形がその傾きを使うか（ゆるくすれば低くなるか）。 */
 	static boolean usesPitch(RoofShape s) {
-		return s != RoofShape.FLAT && s != RoofShape.DOME;
+		return s != RoofShape.FLAT && s != RoofShape.DOME && s != RoofShape.ONION;
 	}
 }

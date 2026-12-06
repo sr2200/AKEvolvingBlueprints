@@ -76,6 +76,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private int zoomed = -1;
 	/** 種類の一覧（R52）を開いているか。 */
 	private boolean kindListOpen;
+	/** 開いている一覧が材料の組（様式）の一覧か（false なら種類の一覧。R62）。 */
+	private boolean paletteListOpen;
 	private final List<Button> kindListButtons = new ArrayList<>();
 	/** 一覧の列の見出し（分け方の翻訳キーと、左の x）。 */
 	private final List<Object[]> kindListHeaders = new ArrayList<>();
@@ -182,7 +184,10 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		}).bounds(x, TOP1, kindW, ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.kind.tooltip"))).build());
 		x += kindW + 2;
 		int palW = Math.min(100, avail / 4);
-		paletteButton = addRenderableWidget(Button.builder(Component.empty(), b -> cyclePalette()).bounds(x, TOP1, palW, ROW_H).build());
+		paletteButton = addRenderableWidget(Button.builder(Component.empty(), b -> {
+			if (shift()) cyclePalette();
+			else togglePaletteList();
+		}).bounds(x, TOP1, palW, ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.palette.tooltip"))).build());
 		x += palW + 8;
 		int valueW = 46;
 		for (int i = 0; i < SITE_AXES.size(); i++) {
@@ -332,7 +337,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	 * 一覧のボタンは、開くたびに今の定義から作り直す（/reload で種類が変わっても合うように）。
 	 */
 	private void toggleKindList() {
-		if (kindListOpen) {
+		if (kindListOpen && !paletteListOpen) {
 			closeKindList();
 			return;
 		}
@@ -363,10 +368,57 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		refresh();
 	}
 
+	/**
+	 * 材料の組（様式）の一覧（R62、design.md 2.17）を開く・閉じる。列は {@code group}（バイオーム・アジア・ヨーロッパ・そのほか）、
+	 * 列の中は {@code order} の順。列に入りきらない時は、列を2つに分けて並べる。
+	 */
+	private void togglePaletteList() {
+		if (kindListOpen && paletteListOpen) {
+			closeKindList();
+			return;
+		}
+		closeKindList();
+		DeskView v = menu.view();
+		if (v == null) return;
+		List<PaletteDef> palettes = ClientDefinitions.current().palettes().stream()
+				.sorted(java.util.Comparator.comparingInt(PaletteDef::order).thenComparing(PaletteDef::id)).toList();
+		PaletteDef.Group[] groups = PaletteDef.Group.values();
+		int cols = groups.length;
+		int colW = (width - 2 * M - (cols - 1) * M) / cols;
+		int top = CARDS_TOP + 4 + font.lineHeight + 4;
+		int perColumn = Math.max(1, (cardsBottom() - top) / (ROW_H + 2));
+		for (int c = 0; c < cols; c++) {
+			int x = M + c * (colW + M);
+			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.palette_list." + groups[c].key(), x});
+			PaletteDef.Group group = groups[c];
+			List<PaletteDef> inGroup = palettes.stream().filter(p -> p.group() == group).toList();
+			int sub = inGroup.size() > perColumn ? 2 : 1;
+			int subW = colW / sub;
+			for (int i = 0; i < inGroup.size() && i < perColumn * sub; i++) {
+				Identifier id = inGroup.get(i).id();
+				int bx = x + (i / perColumn) * subW, by = top + (i % perColumn) * (ROW_H + 2);
+				Component name = BlueprintItem.paletteName(id);
+				Component label = id.equals(v.palette()) ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
+				kindListButtons.add(addRenderableWidget(Button.builder(label, b -> choosePalette(id)).bounds(bx + 4, by, subW - 8, ROW_H).build()));
+			}
+		}
+		kindListOpen = true;
+		paletteListOpen = true;
+		zoomed = -1;
+		refresh();
+	}
+
+	private void choosePalette(Identifier id) {
+		DeskView v = menu.view();
+		if (v != null && !id.equals(v.palette())) send("palette", id.toString(), 0, 0, 0);
+		closeKindList();
+	}
+
 	private void closeKindList() {
 		for (Button b : kindListButtons) removeWidget(b);
 		kindListButtons.clear();
 		kindListHeaders.clear();
+		paletteListOpen = false;
 		if (kindListOpen) {
 			kindListOpen = false;
 			refresh();

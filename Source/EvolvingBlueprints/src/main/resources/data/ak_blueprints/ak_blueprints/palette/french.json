@@ -1,0 +1,77 @@
+{
+	"group": "europe",
+	"order": 2,
+	"decoration": "ak_blueprints:plains",
+	"weights": {
+		"ak_blueprints:cottage": {
+			"roof_shape": [
+				1,
+				1,
+				0,
+				0,
+				0,
+				0,
+				5,
+				0,
+				0,
+				0,
+				0
+			],
+			"window_size": [
+				0,
+				2,
+				2
+			],
+			"shutters": [
+				1,
+				3
+			],
+			"dormers": [
+				1,
+				2,
+				2
+			]
+		}
+	},
+	"roles": {
+		"wall": [
+			"ak_blueprints:calcite",
+			"ak_blueprints:polished_diorite",
+			"ak_blueprints:smooth_sandstone"
+		],
+		"frame": [
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:stripped_oak"
+		],
+		"roof_mat": [
+			"ak_blueprints:polished_deepslate",
+			"ak_blueprints:deepslate_tiles",
+			"ak_blueprints:blackstone"
+		],
+		"floor": [
+			"ak_blueprints:oak",
+			"ak_blueprints:birch"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:white_glass"
+		],
+		"accent": [
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:stone_bricks"
+		],
+		"base_mat": [
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:smooth_stone"
+		],
+		"trim_mat": [
+			"ak_blueprints:polished_deepslate",
+			"ak_blueprints:smooth_quartz"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:calcite"
+		]
+	}
+}

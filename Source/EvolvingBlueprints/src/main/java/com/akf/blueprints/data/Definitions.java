@@ -201,7 +201,7 @@ public final class Definitions {
 	private static final String ATTACH_KIND = "attach_kind";
 
 	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite, Optional<SiteJson> minSite, int order, String category,
-			List<AttachmentJson> attachments) {
+			List<AttachmentJson> attachments, Optional<Identifier> defaultPalette) {
 		static final Codec<KindJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("layout").forGetter(KindJson::layout),
 				SiteJson.CODEC.fieldOf("default_site").forGetter(KindJson::defaultSite),
@@ -209,16 +209,24 @@ public final class Definitions {
 				SiteJson.CODEC.optionalFieldOf("min_site").forGetter(KindJson::minSite),
 				Codec.INT.optionalFieldOf("order", KindDef.DEFAULT_ORDER).forGetter(KindJson::order),
 				Codec.STRING.optionalFieldOf("category", KindDef.Category.MAIN.key()).forGetter(KindJson::category),
-				AttachmentJson.CODEC.listOf().optionalFieldOf("attachments", List.of()).forGetter(KindJson::attachments)
+				AttachmentJson.CODEC.listOf().optionalFieldOf("attachments", List.of()).forGetter(KindJson::attachments),
+				Identifier.CODEC.optionalFieldOf("default_palette").forGetter(KindJson::defaultPalette)
 		).apply(i, KindJson::new));
 	}
 
-	private record PaletteJson(List<String> biomes, int priority, Optional<Identifier> decoration, Map<String, List<Identifier>> roles) {
+	private record PaletteJson(List<String> biomes, int priority, Optional<Identifier> decoration, Map<String, List<Identifier>> roles,
+			String group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors) {
 		static final Codec<PaletteJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.listOf().optionalFieldOf("biomes", List.of()).forGetter(PaletteJson::biomes),
 				Codec.INT.optionalFieldOf("priority", 0).forGetter(PaletteJson::priority),
 				Identifier.CODEC.optionalFieldOf("decoration").forGetter(PaletteJson::decoration),
-				Codec.unboundedMap(Codec.STRING, Identifier.CODEC.listOf()).fieldOf("roles").forGetter(PaletteJson::roles)
+				Codec.unboundedMap(Codec.STRING, Identifier.CODEC.listOf()).fieldOf("roles").forGetter(PaletteJson::roles),
+				// 様式（段階12、R62・R63）
+				Codec.STRING.optionalFieldOf("group", PaletteDef.Group.BIOME.key()).forGetter(PaletteJson::group),
+				Codec.INT.optionalFieldOf("order", PaletteDef.DEFAULT_ORDER).forGetter(PaletteJson::order),
+				Codec.unboundedMap(Codec.STRING, Codec.unboundedMap(Codec.STRING, Codec.INT.listOf())).optionalFieldOf("weights", Map.of())
+						.forGetter(PaletteJson::weights),
+				Codec.STRING.listOf().optionalFieldOf("colors", List.of()).forGetter(PaletteJson::colors)
 		).apply(i, PaletteJson::new));
 	}
 
@@ -325,7 +333,8 @@ public final class Definitions {
 				}
 			}
 			try {
-				palettes.put(id, new PaletteDef(id, p.biomes(), p.priority(), decoration, roles));
+				PaletteDef.Group group = PaletteDef.Group.byKey(p.group()).orElseThrow(() -> new IllegalArgumentException("palette " + id + ": unknown group " + p.group()));
+				palettes.put(id, new PaletteDef(id, p.biomes(), p.priority(), decoration, roles, group, p.order(), p.weights(), p.colors()));
 			} catch (IllegalArgumentException e) {
 				warnings.add(e.getMessage() + ", skipped");
 			}
@@ -353,7 +362,13 @@ public final class Definitions {
 					throw new IllegalArgumentException("min_site larger than max_site");
 				}
 				Site def = k.defaultSite().toSite(min, max);
-				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category));
+				// おすすめの様式（段階12、R62）：無い組なら使わない
+				Optional<Identifier> defaultPalette = k.defaultPalette();
+				if (defaultPalette.isPresent() && !palettes.containsKey(defaultPalette.get())) {
+					warnings.add("kind " + id + ": unknown default_palette " + defaultPalette.get());
+					defaultPalette = Optional.empty();
+				}
+				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category, defaultPalette));
 				if (!k.attachments().isEmpty() || spec.gene(ATTACH_KIND).isPresent()) attachmentJson.put(id, k.attachments());
 			} catch (IllegalArgumentException | IllegalStateException e) {
 				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
@@ -397,7 +412,8 @@ public final class Definitions {
 			}
 			out.add(made);
 		}
-		return new KindDef(k.id(), house.withAttachments(out), k.spec(), k.defaultSite(), k.maxSite(), k.siteFits(), k.minSite(), k.order(), k.category());
+		return new KindDef(k.id(), house.withAttachments(out), k.spec(), k.defaultSite(), k.maxSite(), k.siteFits(), k.minSite(), k.order(), k.category(),
+				k.defaultPalette());
 	}
 
 	/** 種類の {@code genes}。JSON に書いた順に並べる（まとまりの順もこの順）。{@code fit_site} は {@code fits} に入れる。 */

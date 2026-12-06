@@ -1,0 +1,77 @@
+{
+	"group": "europe",
+	"order": 4,
+	"decoration": "ak_blueprints:desert",
+	"weights": {
+		"ak_blueprints:cottage": {
+			"roof_shape": [
+				1,
+				1,
+				0,
+				5,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0
+			],
+			"window_shape": [
+				1,
+				1
+			]
+		},
+		"ak_blueprints:tower": {
+			"roof_shape": [
+				0,
+				1,
+				0,
+				4,
+				0
+			]
+		}
+	},
+	"roles": {
+		"wall": [
+			"ak_blueprints:white_concrete",
+			"ak_blueprints:calcite",
+			"ak_blueprints:smooth_quartz"
+		],
+		"frame": [
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:polished_diorite",
+			"ak_blueprints:birch"
+		],
+		"roof_mat": [
+			"ak_blueprints:warped",
+			"ak_blueprints:oxidized_copper",
+			"ak_blueprints:dark_prismarine"
+		],
+		"floor": [
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:white_terracotta"
+		],
+		"glass": [
+			"ak_blueprints:light_blue_glass",
+			"ak_blueprints:glass"
+		],
+		"accent": [
+			"ak_blueprints:light_blue_terracotta",
+			"ak_blueprints:blue_terracotta",
+			"ak_blueprints:light_blue_concrete"
+		],
+		"base_mat": [
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:stone"
+		],
+		"trim_mat": [
+			"ak_blueprints:warped",
+			"ak_blueprints:dark_prismarine"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:white_terracotta",
+			"ak_blueprints:calcite"
+		]
+	}
+}

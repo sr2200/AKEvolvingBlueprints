@@ -205,6 +205,28 @@ class DeskStateTest {
 		assertEquals(Optional.of(Notice.NO_KIND), desk.setKind(defs, Identifier.fromNamespaceAndPath("x", "y"), random));
 	}
 
+	/** T55：種類のおすすめの様式（default_palette、R62）は、今の組がバイオームの組の時だけ使う。 */
+	@Test
+	void defaultPaletteOnlyReplacesBiomePalettes() {
+		var kinds = TestDefinitions.read("kind");
+		Identifier japanese = Identifier.fromNamespaceAndPath("ak_blueprints", "japanese");
+		Identifier italian = Identifier.fromNamespaceAndPath("ak_blueprints", "italian");
+		kinds.get(TOWER).getAsJsonObject().addProperty("default_palette", japanese.toString());
+		Definitions d = TestDefinitions.build(kinds, TestDefinitions.read("palette"), TestDefinitions.read("material"), TestDefinitions.read("decoration"))
+				.definitions();
+		assertEquals(Optional.of(japanese), d.kind(TOWER).orElseThrow().defaultPalette());
+		DeskState a = new DeskState();
+		a.start(d.kind(COTTAGE).orElseThrow(), d.palette(PLAINS).orElseThrow(), random);
+		a.setKind(d, TOWER, random);
+		assertEquals(japanese, a.current().palette(), "バイオームの組なら、おすすめの様式にする");
+		DeskState b = new DeskState();
+		b.start(d.kind(COTTAGE).orElseThrow(), d.palette(italian).orElseThrow(), random);
+		b.setKind(d, TOWER, random);
+		assertEquals(italian, b.current().palette(), "様式を選んでいれば変えない");
+		a.setKind(d, COTTAGE, random);
+		assertEquals(japanese, a.current().palette(), "おすすめの無い種類では今の組のまま");
+	}
+
 	@Test
 	void siteIsClampedToKind() {
 		// 種類の max_site と設定の max_* の小さい方まで

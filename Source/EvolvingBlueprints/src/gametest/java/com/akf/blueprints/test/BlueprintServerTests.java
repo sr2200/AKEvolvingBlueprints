@@ -56,7 +56,7 @@ public class BlueprintServerTests {
 		Definitions defs = Definitions.current();
 		helper.assertTrue(defs.kind(COTTAGE).isPresent(), "cottage is not loaded");
 		helper.assertTrue(defs.kind(TOWER).isPresent(), "tower is not loaded");
-		helper.assertValueEqual(defs.palettes().size(), 9, "palettes");
+		helper.assertValueEqual(defs.palettes().size(), 26, "palettes"); // バイオーム 9・様式 17（R62）
 		helper.assertTrue(defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).isPresent(), "plains is not loaded");
 		helper.succeed();
 	}
@@ -125,11 +125,12 @@ public class BlueprintServerTests {
 		int checked = 0;
 		KindDef cottage = kind(COTTAGE);
 		KindSpec cottageSpec = palette.specFor(cottage.spec());
-		for (int shape = 0; shape <= 8; shape++) { // R36 で 5〜8 を足した
+		for (int shape = 0; shape <= 10; shape++) { // R36 で 5〜8、R62 で 9・10 を足した
 			for (int ridge = 0; ridge <= 1; ridge++) {
 				for (int pitch = 1; pitch <= 3; pitch++) {
 					Genome g = cottageSpec.defaults().with("width", 7).with("depth", 9).with("roof_shape", shape).with("ridge_dir", ridge)
-							.with("roof_pitch", pitch).with("wing_count", 1).with("wing1_side", shape % 3).with("dormers", 2);
+							.with("roof_pitch", pitch).with("wing_count", 1).with("wing1_side", shape % 3).with("dormers", 2)
+							.with("wing1_height", pitch == 2 ? 1 : 0); // 棟の張り出しの屋根の谷（R53）
 					checked += compareRoof(level, origin, BuiltBlueprint.build(cottage, palette, g, 11, 11, 14, false), mismatches);
 				}
 			}
@@ -137,7 +138,7 @@ public class BlueprintServerTests {
 		KindDef tower = kind(TOWER);
 		KindSpec towerSpec = palette.specFor(tower.spec());
 		for (int plan = 0; plan <= 2; plan++) {
-			for (int shape : new int[]{0, 2, 3}) { // 3 はドーム（R36）
+			for (int shape : new int[]{0, 2, 3, 4}) { // 3 はドーム（R36）、4 は玉ねぎ（R62）
 				Genome g = towerSpec.defaults().with("plan", plan).with("girth", 7).with("height", 14).with("roof_shape", shape);
 				checked += compareRoof(level, origin, BuiltBlueprint.build(tower, palette, g, 11, 11, 22, false), mismatches);
 			}

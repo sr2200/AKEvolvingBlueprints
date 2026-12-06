@@ -27,8 +27,8 @@ public final class FitSite implements FixRule<HousePlan> {
 			if (wide && p.tower()) {
 				if (p.attachSize > 0) p.attachSize--;
 				else p.removeAttachment();
-			} else if (p.postsOut() && p.eaves > 0 && p.roof != RoofShape.FLAT) p.wallDepth--; // 軒を縮めると柱は出せない（R57）
-			else if (p.eaves > 0 && p.roof != RoofShape.FLAT) p.eaves--;
+			} else if (p.postsOut() && p.eaves > 0 && !p.flatRoof()) p.wallDepth--; // 軒を縮めると柱は出せない（R57）
+			else if (p.eaves > 0 && !p.flatRoof()) p.eaves--;
 			else if (deep && p.porch > 0) p.porch--;
 			else if (deep && p.hasEngawa()) p.engawa = false;
 			else if (deep && p.frontDecor()) clearFrontDecor(p);

@@ -53,7 +53,7 @@
 		"roof_shape": {
 			"group": "roof",
 			"min": 0,
-			"max": 3,
+			"max": 4,
 			"default": 0,
 			"swap": true
 		},

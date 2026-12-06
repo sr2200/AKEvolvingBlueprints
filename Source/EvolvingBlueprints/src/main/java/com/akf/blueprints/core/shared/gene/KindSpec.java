@@ -89,6 +89,20 @@ public final class KindSpec {
 		return new KindSpec(id, out);
 	}
 
+	/**
+	 * いくつかの遺伝子の出やすさを代えた一覧（同じ ID）。{@code weights} に無い遺伝子・一覧に無い遺伝子はそのまま。
+	 * 様式（材料の組）の出やすさに使う（R62）。
+	 */
+	public KindSpec withWeights(Map<String, List<Integer>> weights) {
+		if (weights.isEmpty()) return this;
+		List<GeneSpec> out = new ArrayList<>();
+		for (GeneSpec g : genes) {
+			List<Integer> w = weights.get(g.name());
+			out.add(w == null ? g : g.withWeights(w));
+		}
+		return new KindSpec(id, out);
+	}
+
 	/** 全部の遺伝子を範囲の中から新しく選んだ遺伝子（野生の案）。出やすさ（{@link GeneSpec#weights()}）を使う。 */
 	public Genome random(RandomGenerator random) {
 		Map<String, Integer> m = new TreeMap<>();

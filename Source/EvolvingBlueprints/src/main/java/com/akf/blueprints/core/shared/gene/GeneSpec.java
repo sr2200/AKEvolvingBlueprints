@@ -52,6 +52,11 @@ public record GeneSpec(String name, String group, int min, int max, int defaultV
 		this(name, group, min, max, defaultValue, swap, List.of(), null);
 	}
 
+	/** 同じ決まりで、出やすさだけ変えたもの。 */
+	public GeneSpec withWeights(List<Integer> newWeights) {
+		return new GeneSpec(name, group, min, max, defaultValue, swap, newWeights, activeIf);
+	}
+
 	/** 同じ決まりで、使う条件だけ変えたもの。 */
 	public GeneSpec withActiveIf(ActiveIf condition) {
 		return new GeneSpec(name, group, min, max, defaultValue, swap, weights, condition);

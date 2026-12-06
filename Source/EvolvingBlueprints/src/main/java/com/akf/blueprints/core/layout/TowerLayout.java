@@ -37,7 +37,7 @@ public final class TowerLayout implements LayoutBuilder, Attachable {
 			GeneSpec.of("taper", "shape", 0, 2, 0),
 			GeneSpec.of("balcony", "shape", 0, 2, 0),
 			GeneSpec.of("foundation", "shape", 0, 2, 0),
-			new GeneSpec("roof_shape", "roof", 0, 3, 0, true),
+			new GeneSpec("roof_shape", "roof", 0, 4, 0, true),
 			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			new GeneSpec("door_pos", "openings", 0, 3, 0, true),

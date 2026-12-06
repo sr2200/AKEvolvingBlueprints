@@ -73,7 +73,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			GeneSpec.of("wing2_height", "shape", 0, 1, 0).withActiveIf(new GeneSpec.ActiveIf("wing_count", 2)),
 			new GeneSpec("plan", "shape", 0, 1, 0, true, List.of(6, 1)),
 			GeneSpec.of("engawa", "shape", 0, 1, 0),
-			new GeneSpec("roof_shape", "roof", 0, 8, 0, true),
+			new GeneSpec("roof_shape", "roof", 0, 10, 0, true),
 			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
 			new GeneSpec("eaves", "roof", 0, 2, 1, false, List.of(1, 3, 3)),
 			new GeneSpec("ridge_dir", "roof", 0, 1, 0, true),
@@ -85,6 +85,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			GeneSpec.of("window_sill", "openings", 1, 2, 1),
 			new GeneSpec("wall_depth", "openings", 0, 3, 0, true, List.of(3, 2, 2, 2)),
 			new GeneSpec("bay_window", "openings", 0, 1, 0, false, List.of(3, 1)),
+			new GeneSpec("window_shape", "openings", 0, 1, 0, true, List.of(3, 1)),
 			GeneSpec.of("wall", "materials", 0, 7, 0),
 			GeneSpec.of("frame", "materials", 0, 7, 0),
 			GeneSpec.of("roof_mat", "materials", 0, 7, 0),
@@ -196,7 +197,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		RoleGrid g = new RoleGrid(site.width(), site.height(), site.depth(), KEEP);
 		int x0 = p.x0(), z0 = p.z0(), x1 = p.x1(), z1 = p.z1(), zt = p.zTop();
 		int f = p.foundation, h = p.floorHeight, c = p.ceilingY();
-		boolean flat = p.roof == RoofShape.FLAT;
+		boolean flat = p.flatRoof();
 
 		// 土台・床・壁。2階から上は、正面の壁が zt（張り出しがあれば1マス前）。ロの字は中庭をよけ、中庭の側にも壁（R53）
 		int[] court = p.courtBox();
@@ -249,6 +250,9 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		int dx = x0 + p.doorAlong;
 		g.set(dx, f + 1, z1, Cell.of(DOOR_LOWER, Dir.SOUTH));
 		g.set(dx, f + 2, z1, Cell.of(DOOR_UPPER, Dir.SOUTH));
+
+		// アーチの窓（R62）：窓のいちばん上の段の両はしを、窓の方を向いた逆さの階段（壁の材料）にする
+		if (p.archWindows()) for (Window w : p.windows) arch(g, p, w);
 
 		// 壁の奥行き（R57）：出窓、窓を下げる
 		Window bay = p.bay();
@@ -315,6 +319,12 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			for (int x = fp[0]; x <= fp[2]; x++) {
 				for (int z = fp[1]; z <= fp[3]; z++) if (p.footprintEdge(x, z)) g.set(x, c + 1, z, WALL);
 			}
+			// 正面の看板壁（R62）：正面の壁を屋根より高く。てっぺんは縁取り
+			for (int x = x0; x <= x1 && p.falseFrontHeight() > 0; x++) {
+				int topY = c + 1 + p.falseFrontHeight();
+				for (int y = c + 2; y < topY; y++) g.set(x, y, zt, WALL);
+				g.set(x, topY, zt, Cell.of(ROOF_TRIM_EDGE));
+			}
 		} else {
 			int[][] lv = p.mergedRoof();
 			int[] o = p.roofOrigin();
@@ -327,6 +337,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 				}
 			}
 			Roof.place(g, o[0], o[1], lv, c + 1, p.roof);
+			if (p.roof == RoofShape.STEP_GABLE) stepGables(g, p, lv, o);
 			dormers(g, p, p.roofLevels());
 			if (p.roofTrim) Roof.trim(g, o[0], o[1], lv, c + 1);
 		}
@@ -404,6 +415,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		WallMix.apply(g, p.wallMix, p.materials, f + 1);
 		Weathering.apply(g, p.weathering, p.materials);
 		if (p.yard()) yard(g, p);
+		Roof.matchVanilla(g);
 		return new Layout(g, new Pos(dx, f + 1, z1 + 1), rooms, inside, p.materials, fixes);
 	}
 
@@ -629,6 +641,15 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		return g.inBounds(x, y, z) && g.inBounds(x, y - 2, z) && g.role(x, y, z) == AIR && g.role(x, y - 1, z) == AIR && g.role(x, y - 2, z).solid();
 	}
 
+	/** アーチ：窓のいちばん上の段の両はしのマスを、窓の真ん中の方を向いた逆さの階段にする。 */
+	private static void arch(RoleGrid g, HousePlan p, Window w) {
+		int y = windowBottom(p, w) + w.height - 1;
+		int[] a = wallCell(p, w, w.along), b = wallCell(p, w, w.end());
+		Dir toEnd = dirOf(Integer.signum(b[0] - a[0]), Integer.signum(b[1] - a[1]));
+		g.set(a[0], y, a[1], Cell.of(ARCH, toEnd.opposite()));
+		g.set(b[0], y, b[1], Cell.of(ARCH, toEnd));
+	}
+
 	/** 壁の窓のマス {x, z}。 */
 	private static int[] wallCell(HousePlan p, Window w, int a) {
 		return switch (w.wall) {
@@ -716,7 +737,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 	 */
 	private static void wing(RoleGrid g, HousePlan p, Wing w) {
 		int f = p.foundation, h = p.floorHeight, cw = p.floorY(1), top = w.full ? p.floors : 1;
-		boolean flatTop = w.full && p.roof == RoofShape.FLAT;
+		boolean flatTop = w.full && p.flatRoof();
 		int[] b = wingBox(p, w);
 		for (int x = b[0]; x <= b[2]; x++) {
 			for (int z = b[1]; z <= b[3]; z++) {
@@ -772,6 +793,25 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		}
 		Roof.place(g, rx0, rz0, lv, cw + 1);
 		if (p.roofTrim) Roof.trim(g, rx0, rz0, lv, cw + 1);
+	}
+
+	/**
+	 * 段の破風（R62）：棟のはしの壁を、屋根の面より1段高くする（屋根の階段を壁にして、その上に縁取りのハーフブロック）。
+	 * 屋根の段が階段のように上がるので、破風が段の形に見える。
+	 */
+	private static void stepGables(RoleGrid g, HousePlan p, int[][] lv, int[] o) {
+		int base = p.roofBase();
+		int[][] ends = p.ridgeAlongX ? new int[][] {{p.x0(), -1}, {p.x1(), -1}} : new int[][] {{-1, p.z0()}, {-1, p.zTop()}};
+		for (int[] end : ends) {
+			int n = p.ridgeAlongX ? p.zTop() - p.z0() + 1 : p.width;
+			for (int t = 0; t < n; t++) {
+				int x = end[0] >= 0 ? end[0] : p.x0() + t, z = end[1] >= 0 ? end[1] : p.z0() + t;
+				int level = lv[x - o[0]][z - o[1]];
+				if (level < 0) continue;
+				g.set(x, base + level, z, WALL);
+				if (g.inBounds(x, base + level + 1, z)) g.set(x, base + level + 1, z, Cell.of(ROOF_TRIM_EDGE));
+			}
+		}
 	}
 
 	/** 平面（本体と棟の張り出し）の箱：{x0, z0, x1, z1}。 */

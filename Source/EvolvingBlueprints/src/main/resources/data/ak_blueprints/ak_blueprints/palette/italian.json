@@ -1,0 +1,84 @@
+{
+	"group": "europe",
+	"order": 0,
+	"decoration": "ak_blueprints:plains",
+	"weights": {
+		"ak_blueprints:cottage": {
+			"roof_shape": [
+				3,
+				3,
+				0,
+				0,
+				0,
+				1,
+				0,
+				0,
+				0,
+				0,
+				0
+			],
+			"roof_pitch": [
+				0,
+				1,
+				3
+			],
+			"window_shape": [
+				1,
+				2
+			],
+			"shutters": [
+				1,
+				2
+			],
+			"window_size": [
+				1,
+				1,
+				2
+			]
+		}
+	},
+	"roles": {
+		"wall": [
+			"ak_blueprints:yellow_terracotta",
+			"ak_blueprints:white_terracotta",
+			"ak_blueprints:smooth_sandstone"
+		],
+		"frame": [
+			"ak_blueprints:polished_diorite",
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:stripped_oak"
+		],
+		"roof_mat": [
+			"ak_blueprints:polished_granite",
+			"ak_blueprints:granite",
+			"ak_blueprints:bricks"
+		],
+		"floor": [
+			"ak_blueprints:terracotta",
+			"ak_blueprints:oak",
+			"ak_blueprints:polished_granite"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:white_glass"
+		],
+		"accent": [
+			"ak_blueprints:polished_granite",
+			"ak_blueprints:bricks"
+		],
+		"base_mat": [
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:polished_andesite"
+		],
+		"trim_mat": [
+			"ak_blueprints:polished_diorite",
+			"ak_blueprints:bricks",
+			"ak_blueprints:smooth_quartz"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:white_terracotta",
+			"ak_blueprints:yellow_terracotta"
+		]
+	}
+}

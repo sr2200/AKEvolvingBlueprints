@@ -75,6 +75,52 @@ class DefinitionsTest {
 		assertEquals(5, r.warnings().size(), r.warnings().toString());
 	}
 
+	/** T55：様式の項目（group・order・weights・colors、R62）を読み、おかしな値の組は読まない。 */
+	@Test
+	void styleFields() {
+		Map<Identifier, JsonElement> p = new LinkedHashMap<>();
+		p.putAll(TestDefinitions.one("style", "{\"group\": \"asia\", \"order\": 3, \"colors\": [\"test:red\"], "
+				+ "\"weights\": {\"ak_blueprints:cottage\": {\"roof_shape\": [0, 0, 5]}}, \"roles\": {" + ROLES_OK + "}}"));
+		p.putAll(TestDefinitions.one("bad_group", "{\"group\": \"moon\", \"roles\": {" + ROLES_OK + "}}"));
+		p.putAll(TestDefinitions.one("zero_weights", "{\"weights\": {\"ak_blueprints:cottage\": {\"roof_shape\": [0, 0]}}, \"roles\": {" + ROLES_OK + "}}"));
+		p.putAll(TestDefinitions.one("negative", "{\"weights\": {\"ak_blueprints:cottage\": {\"roof_shape\": [1, -1]}}, \"roles\": {" + ROLES_OK + "}}"));
+		p.putAll(TestDefinitions.one("plain", "{\"roles\": {" + ROLES_OK + "}}"));
+		Definitions.Loaded r = build(Map.of(), p, oak(), Map.of());
+		Definitions d = r.definitions();
+		PaletteDef style = d.palette(id("style")).orElseThrow();
+		assertEquals(PaletteDef.Group.ASIA, style.group());
+		assertEquals(3, style.order());
+		assertEquals(List.of("test:red"), style.colors());
+		assertEquals(List.of(0, 0, 5), style.weightsFor("ak_blueprints:cottage").get("roof_shape"));
+		assertEquals(List.of(0, 0, 5), style.weightsFor("cottage").get("roof_shape"), "名前空間を省いても合う");
+		PaletteDef plain = d.palette(id("plain")).orElseThrow();
+		assertEquals(PaletteDef.Group.BIOME, plain.group());
+		assertEquals(PaletteDef.DEFAULT_ORDER, plain.order());
+		assertTrue(d.palette(id("bad_group")).isEmpty());
+		assertTrue(d.palette(id("zero_weights")).isEmpty());
+		assertTrue(d.palette(id("negative")).isEmpty());
+		assertEquals(3, r.warnings().size(), r.warnings().toString());
+	}
+
+	/** T55：様式の重みは、材料の組と合わせた遺伝子の一覧の重みになる（自由に選ぶ時だけ使う）。 */
+	@Test
+	void styleWeightsReplaceKindWeights() {
+		Definitions d = TestDefinitions.bundled().definitions();
+		var cottage = d.kind(Identifier.fromNamespaceAndPath("ak_blueprints", "cottage")).orElseThrow();
+		PaletteDef dutch = d.palette(Identifier.fromNamespaceAndPath("ak_blueprints", "dutch")).orElseThrow();
+		PaletteDef plains = d.palette(Identifier.fromNamespaceAndPath("ak_blueprints", "plains")).orElseThrow();
+		var g = dutch.specFor(cottage.spec()).gene("roof_shape").orElseThrow();
+		assertEquals(6, g.weight(9), "段の破風が出やすい");
+		assertEquals(0, g.weight(1));
+		assertEquals(cottage.spec().gene("roof_shape").orElseThrow().weights(), plains.specFor(cottage.spec()).gene("roof_shape").orElseThrow().weights());
+		var spec = dutch.specFor(cottage.spec());
+		java.util.SplittableRandom rnd = new java.util.SplittableRandom(1);
+		for (int i = 0; i < 200; i++) {
+			int v = spec.random(rnd).get("roof_shape", -1);
+			assertTrue(v == 0 || v == 9, "自由に選ぶと様式の重みに従う: " + v);
+		}
+	}
+
 	@Test
 	void kindsNeedKnownLayoutAndValidGenes() {
 		Map<Identifier, JsonElement> k = new LinkedHashMap<>();

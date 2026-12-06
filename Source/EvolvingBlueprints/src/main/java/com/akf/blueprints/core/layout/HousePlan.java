@@ -123,6 +123,8 @@ public final class HousePlan extends BuildingPlan {
 	public int wallDepth;
 	/** 出窓（R57。正面の1階の、扉からいちばん遠い窓。{@link #bay()}）。 */
 	public boolean bayWindow;
+	/** 窓の形（R62。0 四角・1 アーチ）。 */
+	public int windowShape;
 	/** 平面の形（R53。0 箱・1 ロの字）。 */
 	public int plan;
 	/** 縁側（R53。1階の正面に、床の高さの板の段と軒）。 */
@@ -206,6 +208,8 @@ public final class HousePlan extends BuildingPlan {
 			case 6 -> RoofShape.MANSARD;
 			case 7 -> RoofShape.SAWTOOTH;
 			case 8 -> RoofShape.CURVED;
+			case 9 -> RoofShape.STEP_GABLE;
+			case 10 -> RoofShape.FALSE_FRONT;
 			default -> RoofShape.GABLE;
 		};
 		p.pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
@@ -232,6 +236,7 @@ public final class HousePlan extends BuildingPlan {
 		p.wallDepth = gene(g, "wall_depth", 0, 0, 3);
 		p.bayWindow = g.get("bay_window", 0) != 0;
 		p.plan = gene(g, "plan", 0, 0, 1);
+		p.windowShape = gene(g, "window_shape", 0, 0, 1);
 		p.engawa = g.get("engawa", 0) != 0;
 		p.updateDoor();
 		return p;
@@ -241,7 +246,7 @@ public final class HousePlan extends BuildingPlan {
 
 	/** 屋根が本体から外へ出る長さ（平らな屋根は 0）。 */
 	public int eavesOut() {
-		return roof == RoofShape.FLAT ? 0 : eaves;
+		return flatRoof() ? 0 : eaves;
 	}
 
 	/** 本体の四隅の柱と床の段の梁を、壁の面の1マス外にも出すか（R57）。 */
@@ -268,6 +273,21 @@ public final class HousePlan extends BuildingPlan {
 			}
 		}
 		return pick;
+	}
+
+	/** 平らな屋根（看板壁も。R62）か。 */
+	public boolean flatRoof() {
+		return roof == RoofShape.FLAT || roof == RoofShape.FALSE_FRONT;
+	}
+
+	/** 看板壁の、屋根より上の高さ（R62）。 */
+	public int falseFrontHeight() {
+		return roof == RoofShape.FALSE_FRONT ? Math.max(2, Math.min(4, width / 3)) : 0;
+	}
+
+	/** アーチの窓にするか（R62。窓の幅が 2 の時だけ）。 */
+	public boolean archWindows() {
+		return windowShape == 1 && windowWidth >= 2 && windowHeight >= 2;
 	}
 
 	/** 2階から上が正面へ出る長さ（1階だけなら 0）。 */
@@ -478,15 +498,26 @@ public final class HousePlan extends BuildingPlan {
 	/** 屋根の広さ（本体＋軒）の高さの表。 */
 	public int[][] roofLevels() {
 		int e = eavesOut();
-		return Roof.levels(roof, width + 2 * e, depth + jettyOut() + 2 * e, pitch, ridgeAlongX);
+		int[][] lv = Roof.levels(roof, width + 2 * e, depth + jettyOut() + 2 * e, pitch, ridgeAlongX);
+		if (roof == RoofShape.STEP_GABLE) {
+			// 段の破風：棟のはしの軒は出さない（破風の壁が屋根より上に出る。R62）
+			for (int i = 0; i < lv.length; i++) {
+				for (int j = 0; j < lv[0].length; j++) {
+					boolean end = ridgeAlongX ? i < e || i >= lv.length - e : j < e || j >= lv[0].length - e;
+					if (end) lv[i][j] = -1;
+				}
+			}
+		}
+		return lv;
 	}
 
 	public int roofTopY() {
-		return roofBase() + (roof == RoofShape.FLAT ? 0 : Roof.max(mergedRoof()));
+		if (flatRoof()) return roofBase() + falseFrontHeight();
+		return roofBase() + Roof.max(mergedRoof()) + (roof == RoofShape.STEP_GABLE ? 1 : 0);
 	}
 
 	public int chimneyTopY() {
-		return roofBase() + Math.max(1, roof == RoofShape.FLAT ? 0 : Roof.max(mergedRoof()));
+		return roofBase() + Math.max(1, flatRoof() ? 0 : Roof.max(mergedRoof()));
 	}
 
 	/** いちばん上のブロックまでの高さ（段の数。くっつけた塔も入れる）。 */

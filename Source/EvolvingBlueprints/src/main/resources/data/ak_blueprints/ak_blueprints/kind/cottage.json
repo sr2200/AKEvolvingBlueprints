@@ -128,7 +128,7 @@
 		"roof_shape": {
 			"group": "roof",
 			"min": 0,
-			"max": 8,
+			"max": 10,
 			"default": 0,
 			"swap": true
 		},
@@ -201,6 +201,14 @@
 			"min": 0,
 			"max": 1,
 			"default": 0,
+			"weights": [3, 1]
+		},
+		"window_shape": {
+			"group": "openings",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true,
 			"weights": [3, 1]
 		},
 		"wall": {

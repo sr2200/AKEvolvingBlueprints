@@ -1,0 +1,68 @@
+{
+	"group": "other",
+	"order": 1,
+	"decoration": "ak_blueprints:plains",
+	"weights": {
+		"ak_blueprints:cottage": {
+			"roof_shape": [
+				1,
+				0,
+				1,
+				1,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				6
+			],
+			"porch": [
+				1,
+				2,
+				2
+			]
+		}
+	},
+	"roles": {
+		"wall": [
+			"ak_blueprints:oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:birch"
+		],
+		"frame": [
+			"ak_blueprints:stripped_spruce",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce"
+		],
+		"roof_mat": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:oak"
+		],
+		"floor": [
+			"ak_blueprints:oak",
+			"ak_blueprints:spruce"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:light_gray_glass"
+		],
+		"accent": [
+			"ak_blueprints:stripped_oak",
+			"ak_blueprints:cobblestone"
+		],
+		"base_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone"
+		],
+		"trim_mat": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:stripped_oak",
+			"ak_blueprints:spruce"
+		]
+	}
+}

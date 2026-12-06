@@ -349,13 +349,20 @@ public final class DeskState {
 		change = newChange;
 	}
 
-	/** 種類を変える：その種類の最初の世代から始める（記録は消える、design.md 2.6）。材料の組は今のまま。 */
+	/**
+	 * 種類を変える：その種類の最初の世代から始める（記録は消える、design.md 2.6）。材料の組は今のまま。
+	 * ただし、今の組がバイオームの組で、種類におすすめの様式（{@code default_palette}）があれば、その組にする（R62、design.md 2.17）。
+	 */
 	public Optional<Notice> setKind(Definitions defs, Identifier kindId, RandomGenerator random) {
 		Optional<KindDef> kind = defs.kind(kindId);
 		if (kind.isEmpty()) return Optional.of(Notice.NO_KIND);
 		if (current != null && current.kind().equals(kindId)) return Optional.empty();
 		Optional<PaletteDef> palette = defs.paletteOrFallback(current == null ? Definitions.FALLBACK_PALETTE : current.palette());
 		if (palette.isEmpty()) return Optional.of(Notice.NO_KIND);
+		if (palette.get().group() == PaletteDef.Group.BIOME && kind.get().defaultPalette().isPresent()) {
+			Optional<PaletteDef> style = defs.palette(kind.get().defaultPalette().get());
+			if (style.isPresent()) palette = style;
+		}
 		start(kind.get(), palette.get(), random);
 		return Optional.empty();
 	}

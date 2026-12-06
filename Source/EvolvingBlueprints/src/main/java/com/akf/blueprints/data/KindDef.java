@@ -22,9 +22,10 @@ import net.minecraft.resources.Identifier;
  * @param minSite     敷地の最小（{@code min_site}。省くと {@link Site#DEFAULT_MIN}。段階11）
  * @param order       机の一覧・最初の種類・コマンドの候補の順（小さい順。省くと {@link #DEFAULT_ORDER}。段階11）
  * @param category    机の一覧の列（段階11、R52）
+ * @param defaultPalette おすすめの様式（材料の組の ID。段階12、R62）
  */
 public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits,
-		Site minSite, int order, Category category) {
+		Site minSite, int order, Category category, Optional<Identifier> defaultPalette) {
 	/** {@code order} を省いた時の値。 */
 	public static final int DEFAULT_ORDER = 1000;
 
@@ -54,6 +55,12 @@ public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site 
 	/** 段階11 より前の項目だけの種類（最小は {@link Site#DEFAULT_MIN}・順は既定・分け方は建物）。 */
 	public KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits) {
 		this(id, builder, spec, defaultSite, maxSite, siteFits, Site.DEFAULT_MIN, DEFAULT_ORDER, Category.MAIN);
+	}
+
+	/** 段階12 より前の項目だけの種類（おすすめの様式なし）。 */
+	public KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits,
+			Site minSite, int order, Category category) {
+		this(id, builder, spec, defaultSite, maxSite, siteFits, minSite, order, category, Optional.empty());
 	}
 
 	/**

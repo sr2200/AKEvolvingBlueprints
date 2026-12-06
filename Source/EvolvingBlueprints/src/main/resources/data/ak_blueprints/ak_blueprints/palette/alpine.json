@@ -1,0 +1,87 @@
+{
+	"group": "europe",
+	"order": 7,
+	"decoration": "ak_blueprints:taiga",
+	"weights": {
+		"ak_blueprints:cottage": {
+			"eaves": [
+				0,
+				1,
+				4
+			],
+			"jetty": [
+				1,
+				2
+			],
+			"roof_pitch": [
+				0,
+				2,
+				2
+			],
+			"roof_shape": [
+				5,
+				0,
+				0,
+				0,
+				0,
+				1,
+				0,
+				0,
+				0,
+				0,
+				0
+			],
+			"foundation": [
+				0,
+				1,
+				2
+			],
+			"lower_wall": [
+				1,
+				2,
+				2
+			]
+		}
+	},
+	"roles": {
+		"wall": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:stripped_spruce",
+			"ak_blueprints:white_concrete"
+		],
+		"frame": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:stripped_dark_oak",
+			"ak_blueprints:spruce"
+		],
+		"roof_mat": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:deepslate_tiles"
+		],
+		"floor": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:oak"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:white_glass"
+		],
+		"accent": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone"
+		],
+		"base_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:mossy_cobblestone"
+		],
+		"trim_mat": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stripped_spruce"
+		]
+	}
+}

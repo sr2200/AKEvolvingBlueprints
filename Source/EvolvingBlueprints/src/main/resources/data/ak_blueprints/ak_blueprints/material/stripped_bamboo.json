@@ -1,0 +1,6 @@
+{
+	"block": "minecraft:stripped_bamboo_block",
+	"pillar": "minecraft:stripped_bamboo_block",
+	"fence": "minecraft:bamboo_fence",
+	"fence_gate": "minecraft:bamboo_fence_gate"
+}

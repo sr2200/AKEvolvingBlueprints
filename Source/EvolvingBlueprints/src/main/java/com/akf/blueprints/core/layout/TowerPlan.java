@@ -65,6 +65,7 @@ public final class TowerPlan extends BuildingPlan {
 			case 1 -> RoofShape.FLAT;
 			case 2 -> RoofShape.GABLE;
 			case 3 -> RoofShape.DOME;
+			case 4 -> RoofShape.ONION;
 			default -> RoofShape.SPIRE;
 		};
 		p.pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);

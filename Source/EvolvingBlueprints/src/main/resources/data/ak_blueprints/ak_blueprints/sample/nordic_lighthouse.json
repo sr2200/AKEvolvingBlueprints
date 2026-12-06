@@ -1,0 +1,22 @@
+{
+	"kind": "ak_blueprints:lighthouse",
+	"palette": "ak_blueprints:nordic",
+	"name": "sample.ak_blueprints.nordic_lighthouse",
+	"genes": {
+		"girth": 7,
+		"height": 24,
+		"taper": 1,
+		"foundation": 1,
+		"roof_shape": 1,
+		"lamp_room": 3,
+		"gallery": 1,
+		"stripes": 2,
+		"lights": 1
+	},
+	"site": {
+		"width": 11,
+		"depth": 11,
+		"height": 30
+	},
+	"weight": 1
+}

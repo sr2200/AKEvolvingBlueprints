@@ -41,18 +41,18 @@ public final class DeskRules {
 		return ModConfig.get().paperCost;
 	}
 
-	/** 机で選べる敷地の上限の最大：種類の {@code max_site} と、設定の {@code max_*} の小さい方。 */
+	/**
+	 * 机で選べる敷地の上限の最大：種類の {@code max_site} と、設定の {@code max_*} の小さい方。
+	 * 種類の最小（{@code min_site}）より小さくはしない（設定が小さすぎても、その種類は組み立てられるように）。
+	 */
 	public static Site maxSite(KindDef kind) {
 		ModConfig c = ModConfig.get();
 		Site k = kind.maxSite();
-		return new Site(Math.max(Site.MIN_SIDE, Math.min(k.width(), c.maxWidth)), Math.max(Site.MIN_SIDE, Math.min(k.depth(), c.maxDepth)),
-				Math.max(Site.MIN_HEIGHT, Math.min(k.height(), c.maxHeight)));
+		return Site.clamp(Math.min(k.width(), c.maxWidth), Math.min(k.depth(), c.maxDepth), Math.min(k.height(), c.maxHeight), kind.minSite(), k);
 	}
 
-	/** 敷地を、最小と {@link #maxSite} の間に収める。 */
+	/** 敷地を、種類の最小（{@code min_site}）と {@link #maxSite} の間に収める（段階11）。 */
 	public static Site clampSite(KindDef kind, int width, int depth, int height) {
-		Site max = maxSite(kind);
-		return new Site(Math.max(Site.MIN_SIDE, Math.min(max.width(), width)), Math.max(Site.MIN_SIDE, Math.min(max.depth(), depth)),
-				Math.max(Site.MIN_HEIGHT, Math.min(max.height(), height)));
+		return Site.clamp(width, depth, height, kind.minSite(), maxSite(kind));
 	}
 }

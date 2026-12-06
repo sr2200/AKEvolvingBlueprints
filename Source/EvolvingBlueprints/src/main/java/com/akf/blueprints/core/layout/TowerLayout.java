@@ -16,26 +16,28 @@ import com.akf.blueprints.core.shared.grid.Pos;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import com.akf.blueprints.core.shared.grid.Rotation;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 塔の組み立て（design.md 2.3）。四角い箱の中で、扉を南にして組み立て、扉の面の遺伝子だけ回して敷地の真ん中に置く。
  * 階は4段ごと。はしごは、いちばん細い段の奥の壁に沿って全部の階をつらぬく（太い段では柱にはり付ける）。
  */
-public final class TowerLayout implements LayoutBuilder {
+public final class TowerLayout implements LayoutBuilder, Attachable {
 	public static final String ID = "tower";
 
 	public static final Fixer<TowerPlan> RULES = new Fixer<>(List.of(
 			new TowerFitSite(), new TowerFitHeight(), new Taper(), new DistinctMaterials()));
 
-	private static final KindSpec SPEC = new KindSpec(ID, List.of(
+	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(List.of(
 			new GeneSpec("plan", "shape", 0, 2, 0, true),
 			GeneSpec.of("girth", "shape", 3, 25, 5),
 			GeneSpec.of("height", "shape", 8, 60, 14),
 			GeneSpec.of("taper", "shape", 0, 2, 0),
 			GeneSpec.of("balcony", "shape", 0, 2, 0),
 			GeneSpec.of("foundation", "shape", 0, 2, 0),
-			new GeneSpec("roof_shape", "roof", 0, 3, 0, true),
+			new GeneSpec("roof_shape", "roof", 0, 4, 0, true),
 			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			new GeneSpec("door_pos", "openings", 0, 3, 0, true),
@@ -53,7 +55,7 @@ public final class TowerLayout implements LayoutBuilder {
 			GeneSpec.of("lights", "decoration", 0, 1, 0),
 			GeneSpec.of("banner", "decoration", 0, 1, 0),
 			GeneSpec.of("wall_mix", "decoration", 0, 3, 0),
-			GeneSpec.of("weathering", "decoration", 0, 2, 0)));
+			GeneSpec.of("weathering", "decoration", 0, 2, 0))));
 
 	@Override
 	public String id() {
@@ -63,6 +65,19 @@ public final class TowerLayout implements LayoutBuilder {
 	@Override
 	public KindSpec defaultSpec() {
 		return SPEC;
+	}
+
+	/** 小屋に付ける時の読み方（R51、design.md 2.16「付ける物ごとの読み方」）。 */
+	private static final List<Reading> READINGS = Arrays.asList(new Reading("girth", 3, 5, 7), null, new Reading("plan", 0, 1, 2), new Reading("roof_shape", 0, 3, 1));
+
+	@Override
+	public Set<Attachment.Mode> attachModes() {
+		return Set.of(Attachment.Mode.JOIN);
+	}
+
+	@Override
+	public List<Reading> attachReadings() {
+		return READINGS;
 	}
 
 	public TowerPlan plan(Genome genome, Site site, MaterialLookup materials, List<String> fixes) {
@@ -140,8 +155,33 @@ public final class TowerLayout implements LayoutBuilder {
 			slit(g, hi, y, mid, Dir.EAST);
 		}
 
-		// はしご
+		// 灯室（灯台）：いちばん上の階の上の段を窓にする（はしごの後ろの壁は残す）。しま：壁を差し色にする
 		int lz = p.margin() + t + 1;
+		boolean lamp = p.lampRoom > 0 && n >= 2;
+		if (lamp) {
+			for (int y = Math.max(p.floorY(n - 1) + 1, top - p.lampRoom); y < top; y++) {
+				for (int x = 0; x < side; x++) {
+					for (int z = 0; z < side; z++) {
+						if (!last.edge(x, z) || x == cx && z == lz - 1) continue;
+						for (Dir d : Dir.values()) {
+							if (last.inside(x + d.dx(), z + d.dz())) continue;
+							g.set(x, y, z, Cell.of(WINDOW, d));
+							break;
+						}
+					}
+				}
+			}
+		}
+		if (p.stripes > 0) {
+			for (int y = f + 1; y < top; y++) {
+				int r = Math.floorMod(y - f, p.stripes == 1 ? 2 : 4);
+				if (p.stripes == 1 ? r != 0 : r < 2) continue;
+				for (int x = 0; x < side; x++) for (int z = 0; z < side; z++) if (g.role(x, y, z) == WALL) g.set(x, y, z, ACCENT);
+			}
+		}
+		if (lamp && last.g() >= 5) g.set(cx, p.floorY(n - 1) + 1, p.margin() + p.girth / 2, DECOR_BEACON);
+
+		// はしご
 		int ladderTop = p.roof == RoofShape.FLAT ? top : p.floorY(n - 1);
 		for (int y = f + 1; y <= ladderTop; y++) {
 			g.set(cx, y, lz, Cell.of(LADDER, Dir.SOUTH));
@@ -171,22 +211,10 @@ public final class TowerLayout implements LayoutBuilder {
 		// 旗は扉の上端から1マス空ける（壁の旗は下へ垂れるので、すぐ上だと扉にかかる）
 		if (p.banner) g.set(cx, f + 4, front + 1, Cell.of(DECOR_BANNER, Dir.SOUTH));
 
-		// 見張り台
-		if (p.balcony == 1 && n >= 2 || p.balcony == 2) {
-			int k = p.balcony == 1 ? n / 2 : -1;
-			int y = k < 0 ? top : p.floorY(k);
-			Shape ring = k < 0 ? last : new Shape(p, p.segment(k - 1));
-			for (int x = 0; x < side; x++) {
-				for (int z = 0; z < side; z++) {
-					if (ring.inside(x, z)) continue;
-					boolean touches = false;
-					for (Dir d : Dir.values()) touches |= ring.inside(x + d.dx(), z + d.dz());
-					if (!touches) continue;
-					g.set(x, y, z, FLOOR);
-					g.set(x, y + 1, z, ACCENT);
-				}
-			}
-		}
+		// 見張り台・回廊（回廊はいちばん上の階の床のまわり）
+		if (p.balcony == 1 && n >= 2) ring(g, new Shape(p, p.segment(n / 2 - 1)), side, p.floorY(n / 2));
+		if (p.balcony == 2) ring(g, last, side, top);
+		if (p.gallery && n >= 2) ring(g, new Shape(p, p.segment(n - 2)), side, p.floorY(n - 1));
 
 		// 屋根
 		if (p.roof == RoofShape.FLAT) {
@@ -239,6 +267,20 @@ public final class TowerLayout implements LayoutBuilder {
 		List<List<Pos>> placed = local.rooms().stream().map(r -> r.stream().map(q -> q.offset(ox, 0, oz)).toList()).toList();
 		List<Pos> in = local.inside().stream().map(q -> q.offset(ox, 0, oz)).toList();
 		return new Layout(out, local.start().offset(ox, 0, oz), placed, in, p.materials, fixes);
+	}
+
+	/** 形 {@code ring} のまわり1マスに、床（段 y）と手すり（段 y＋1）。 */
+	private static void ring(RoleGrid g, Shape ring, int side, int y) {
+		for (int x = 0; x < side; x++) {
+			for (int z = 0; z < side; z++) {
+				if (ring.inside(x, z)) continue;
+				boolean touches = false;
+				for (Dir d : Dir.values()) touches |= ring.inside(x + d.dx(), z + d.dz());
+				if (!touches) continue;
+				g.set(x, y, z, FLOOR);
+				g.set(x, y + 1, z, ACCENT);
+			}
+		}
 	}
 
 	private static void slit(RoleGrid g, int x, int y, int z, Dir facing) {

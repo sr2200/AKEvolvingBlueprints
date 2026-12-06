@@ -1,5 +1,6 @@
 {
 	"block": "minecraft:cobbled_deepslate",
 	"stairs": "minecraft:cobbled_deepslate_stairs",
-	"slab": "minecraft:cobbled_deepslate_slab"
+	"slab": "minecraft:cobbled_deepslate_slab",
+	"fence": "minecraft:cobbled_deepslate_wall"
 }

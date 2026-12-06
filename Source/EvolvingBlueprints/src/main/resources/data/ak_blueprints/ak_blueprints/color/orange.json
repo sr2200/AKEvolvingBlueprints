@@ -1,0 +1,17 @@
+{
+	"index": 2,
+	"dye": "orange",
+	"wall": [
+		"ak_blueprints:orange_terracotta",
+		"ak_blueprints:terracotta",
+		"ak_blueprints:red_sandstone",
+		"ak_blueprints:smooth_red_sandstone",
+		"ak_blueprints:copper",
+		"ak_blueprints:orange_concrete"
+	],
+	"accent": [
+		"ak_blueprints:orange_wool",
+		"ak_blueprints:orange_terracotta",
+		"ak_blueprints:orange_concrete"
+	]
+}

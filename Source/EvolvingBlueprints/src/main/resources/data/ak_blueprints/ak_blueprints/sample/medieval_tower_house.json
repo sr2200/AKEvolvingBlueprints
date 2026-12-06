@@ -1,0 +1,23 @@
+{
+	"kind": "ak_blueprints:cottage",
+	"palette": "ak_blueprints:medieval",
+	"name": "sample.ak_blueprints.medieval_tower_house",
+	"genes": {
+		"width": 9,
+		"depth": 9,
+		"floors": 2,
+		"roof_shape": 1,
+		"attach_kind": 1,
+		"attach_place": 0,
+		"attach_size": 1,
+		"attach_height": 1,
+		"shutters": 1,
+		"lights": 1
+	},
+	"site": {
+		"width": 21,
+		"depth": 15,
+		"height": 24
+	},
+	"weight": 1
+}

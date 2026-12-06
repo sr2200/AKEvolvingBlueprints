@@ -1,0 +1,122 @@
+{
+	"layout": "fountain",
+	"order": 150,
+	"category": "small",
+	"genes": {
+		"plan": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true
+		},
+		"size": {
+			"group": "shape",
+			"min": 3,
+			"max": 13,
+			"default": 7,
+			"fit_site": {
+				"axis": "side",
+				"at_least": 9
+			}
+		},
+		"rim_height": {
+			"group": "shape",
+			"min": 1,
+			"max": 2,
+			"default": 1
+		},
+		"tiers": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 1
+		},
+		"column": {
+			"group": "shape",
+			"min": 1,
+			"max": 4,
+			"default": 2
+		},
+		"foundation": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"wall": {
+			"group": "materials"
+		},
+		"accent": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"wall_mix_mat": {
+			"group": "materials"
+		},
+		"spout": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 1
+		},
+		"lights": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"planters": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"wall_mix": {
+			"group": "decoration",
+			"min": 0,
+			"max": 3,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"main_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [26, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+		},
+		"accent_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [26, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+		}
+	},
+	"default_site": {
+		"width": 9,
+		"depth": 9,
+		"height": 7
+	},
+	"min_site": {
+		"width": 3,
+		"depth": 3,
+		"height": 3
+	},
+	"max_site": {
+		"width": 15,
+		"depth": 15,
+		"height": 12
+	}
+}

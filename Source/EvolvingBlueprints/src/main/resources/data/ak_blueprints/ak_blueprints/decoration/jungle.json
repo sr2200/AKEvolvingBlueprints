@@ -22,5 +22,48 @@
 	],
 	"ladder": [
 		"minecraft:ladder"
+	],
+	"lamp": [
+		"minecraft:lantern"
+	],
+	"chain": [
+		"minecraft:iron_chain"
+	],
+	"beacon": [
+		"minecraft:sea_lantern",
+		"minecraft:glowstone"
+	],
+	"hay": [
+		"minecraft:hay_block"
+	],
+	"sail": [
+		"minecraft:white_wool",
+		"minecraft:lime_wool"
+	],
+	"awning": [
+		"minecraft:lime_wool",
+		"minecraft:yellow_wool"
+	],
+	"goods": [
+		"minecraft:barrel",
+		"minecraft:melon",
+		"minecraft:pumpkin"
+	],
+	"leaves": [
+		"minecraft:jungle_leaves"
+	],
+	"sign": [
+		"minecraft:jungle_wall_sign"
+	],
+	"clock": [
+		"minecraft:target"
+	],
+	"crop": [
+		"minecraft:carrots",
+		"minecraft:potatoes"
+	],
+	"furnace": [
+		"minecraft:furnace",
+		"minecraft:smoker"
 	]
 }

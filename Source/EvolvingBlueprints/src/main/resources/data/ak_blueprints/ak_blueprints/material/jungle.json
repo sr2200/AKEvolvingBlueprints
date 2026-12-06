@@ -4,5 +4,7 @@
 	"slab": "minecraft:jungle_slab",
 	"pillar": "minecraft:jungle_log",
 	"door": "minecraft:jungle_door",
-	"trapdoor": "minecraft:jungle_trapdoor"
+	"trapdoor": "minecraft:jungle_trapdoor",
+	"fence": "minecraft:jungle_fence",
+	"fence_gate": "minecraft:jungle_fence_gate"
 }

@@ -1,0 +1,25 @@
+{
+	"kind": "ak_blueprints:barn",
+	"palette": "ak_blueprints:plains",
+	"name": "sample.ak_blueprints.plains_barn",
+	"genes": {
+		"width": 11,
+		"depth": 13,
+		"wall_height": 5,
+		"loft": 2,
+		"lean_to": 1,
+		"roof_shape": 1,
+		"big_door": 1,
+		"loft_door": 1,
+		"stalls": 2,
+		"hay": 2,
+		"lower_wall": 1,
+		"lights": 1
+	},
+	"site": {
+		"width": 15,
+		"depth": 15,
+		"height": 16
+	},
+	"weight": 1
+}

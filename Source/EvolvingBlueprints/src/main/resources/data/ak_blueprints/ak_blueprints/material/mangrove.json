@@ -4,5 +4,7 @@
 	"slab": "minecraft:mangrove_slab",
 	"pillar": "minecraft:mangrove_log",
 	"door": "minecraft:mangrove_door",
-	"trapdoor": "minecraft:mangrove_trapdoor"
+	"trapdoor": "minecraft:mangrove_trapdoor",
+	"fence": "minecraft:mangrove_fence",
+	"fence_gate": "minecraft:mangrove_fence_gate"
 }

@@ -92,6 +92,9 @@ public final class BlockMesh {
 		return translucent.length > 0;
 	}
 
+	/** 水の代わりに描くブロック。 */
+	private static final BlockState WATER_STAND_IN = Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState();
+
 	/** 幅 sizeX・高さ sizeY・奥行き sizeZ の格子を組み立てる。クライアントのスレッドで呼ぶ。 */
 	public static BlockMesh build(int sizeX, int sizeY, int sizeZ, BlockSource source) {
 		return build(sizeX, sizeY, sizeZ, source, 0.0F);
@@ -130,6 +133,8 @@ public final class BlockMesh {
 					BlockState state = source.get(x, y, z);
 					if (state.isAir()) continue;
 					blocks++;
+					// 水はブロックの形の描き方で描けないので、薄い青の色付きガラスで描く（design.md 2.16）
+					if (!state.getFluidState().isEmpty() && state.getRenderShape() != RenderShape.MODEL) state = WATER_STAND_IN;
 					if (state.getRenderShape() != RenderShape.MODEL) continue;
 					pos.set(x, y, z);
 					BlockStateModel model = models.get(state);

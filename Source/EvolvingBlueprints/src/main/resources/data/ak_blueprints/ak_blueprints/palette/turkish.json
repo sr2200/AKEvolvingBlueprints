@@ -1,0 +1,88 @@
+{
+	"group": "other",
+	"colors": ["white", "blue", "light_blue"],
+	"order": 0,
+	"decoration": "ak_blueprints:desert",
+	"weights": {
+		"ak_blueprints:cottage": {
+			"window_shape": [
+				1,
+				3
+			],
+			"window_size": [
+				1,
+				1,
+				3
+			],
+			"roof_shape": [
+				1,
+				3,
+				0,
+				2,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0
+			]
+		},
+		"ak_blueprints:tower": {
+			"roof_shape": [
+				2,
+				0,
+				0,
+				4,
+				1
+			]
+		}
+	},
+	"roles": {
+		"road_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:stone_bricks"
+		],
+		"wall": [
+			"ak_blueprints:smooth_quartz",
+			"ak_blueprints:calcite",
+			"ak_blueprints:white_concrete"
+		],
+		"frame": [
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:polished_diorite",
+			"ak_blueprints:cut_sandstone"
+		],
+		"roof_mat": [
+			"ak_blueprints:polished_deepslate",
+			"ak_blueprints:oxidized_copper",
+			"ak_blueprints:warped"
+		],
+		"floor": [
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:polished_andesite"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:light_blue_glass"
+		],
+		"accent": [
+			"ak_blueprints:light_blue_terracotta",
+			"ak_blueprints:cyan_terracotta",
+			"ak_blueprints:blue_terracotta"
+		],
+		"base_mat": [
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:stone_bricks"
+		],
+		"trim_mat": [
+			"ak_blueprints:cut_sandstone",
+			"ak_blueprints:smooth_quartz"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:cyan_terracotta",
+			"ak_blueprints:light_blue_terracotta"
+		]
+	}
+}

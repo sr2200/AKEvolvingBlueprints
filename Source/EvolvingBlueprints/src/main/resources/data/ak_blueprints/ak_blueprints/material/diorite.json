@@ -1,5 +1,6 @@
 {
 	"block": "minecraft:diorite",
 	"stairs": "minecraft:diorite_stairs",
-	"slab": "minecraft:diorite_slab"
+	"slab": "minecraft:diorite_slab",
+	"fence": "minecraft:diorite_wall"
 }

@@ -13,6 +13,11 @@
 	"priority": 10,
 	"decoration": "ak_blueprints:snowy",
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:dirt_path",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:cobblestone"
+		],
 		"wall": [
 			"ak_blueprints:spruce",
 			"ak_blueprints:stripped_spruce",

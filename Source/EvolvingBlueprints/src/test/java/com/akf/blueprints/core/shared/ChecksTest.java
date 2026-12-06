@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.akf.blueprints.core.shared.fix.Checker;
 import com.akf.blueprints.core.shared.fix.FixRule;
 import com.akf.blueprints.core.shared.fix.Fixer;
+import com.akf.blueprints.core.shared.fix.check.Contained;
 import com.akf.blueprints.core.shared.fix.check.Covered;
 import com.akf.blueprints.core.shared.fix.check.InBounds;
 import com.akf.blueprints.core.shared.fix.check.Reachable;
@@ -131,5 +132,28 @@ class ChecksTest {
 
 	private static List<String> ids(RoleGrid g) {
 		return checker().check(g).stream().map(p -> p.rule()).distinct().toList();
+	}
+
+	/** T48：流れるもの（水）が流れ出さない（段階11、design.md 2.16）。 */
+	@Test
+	void fluidMustBeContained() {
+		Contained contained = new Contained(r -> r == TestRole.WATER);
+		// 3×2×3：底と縁で囲った真ん中に水
+		RoleGrid g = new RoleGrid(3, 2, 3, TestRole.WALL);
+		g.set(1, 1, 1, TestRole.WATER);
+		assertEquals(List.of(), contained.check(g), "囲った水は通る");
+		g.set(1, 1, 2, TestRole.AIR);
+		assertEquals(Contained.ID, contained.check(g).getFirst().rule(), "横が空いた水は見つかる");
+		g.set(1, 1, 2, TestRole.WATER);
+		assertEquals(Contained.ID, contained.check(g).getFirst().rule(), "格子の横のふちの水は見つかる（外へ流れ出す）");
+		RoleGrid bottom = new RoleGrid(3, 1, 3, TestRole.WALL);
+		bottom.set(1, 0, 1, TestRole.WATER);
+		assertEquals(List.of(), contained.check(bottom), "格子の下は地面として通す");
+		RoleGrid two = new RoleGrid(4, 2, 3, TestRole.WALL);
+		two.set(1, 1, 1, TestRole.WATER);
+		two.set(2, 1, 1, TestRole.WATER);
+		assertEquals(List.of(), contained.check(two), "水どうしはつながってよい");
+		two.set(2, 0, 1, TestRole.AIR);
+		assertEquals(1, contained.check(two).size(), "下が空いても見つかる");
 	}
 }

@@ -5,6 +5,11 @@
 	"priority": 5,
 	"decoration": "ak_blueprints:cherry",
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:dirt_path",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone_bricks"
+		],
 		"wall": [
 			"ak_blueprints:cherry",
 			"ak_blueprints:stripped_cherry",

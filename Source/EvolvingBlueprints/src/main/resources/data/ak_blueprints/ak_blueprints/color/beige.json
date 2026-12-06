@@ -1,0 +1,16 @@
+{
+	"index": 4,
+	"dye": "white",
+	"wall": [
+		"ak_blueprints:smooth_sandstone",
+		"ak_blueprints:white_terracotta",
+		"ak_blueprints:birch",
+		"ak_blueprints:stripped_birch",
+		"ak_blueprints:stripped_oak"
+	],
+	"accent": [
+		"ak_blueprints:white_terracotta",
+		"ak_blueprints:smooth_sandstone",
+		"ak_blueprints:cut_sandstone"
+	]
+}

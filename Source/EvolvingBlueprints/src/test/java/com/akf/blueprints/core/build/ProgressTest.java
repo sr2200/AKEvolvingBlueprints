@@ -64,4 +64,17 @@ class ProgressTest {
 		Map<String, Integer> left = MaterialCount.remaining(g, ITEM, BLOCK, (x, y, z) -> y == 0 ? "minecraft:oak_planks" : "minecraft:air");
 		assertEquals(Map.of("minecraft:oak_planks", 1, "minecraft:oak_stairs", 1, "minecraft:oak_door", 1), left);
 	}
+
+	/** T49：水は水源だけ合っている。要る材料は水バケツ（段階11、design.md 2.16）。 */
+	@Test
+	void waterMatchesOnlyASource() {
+		RoleGrid g = new RoleGrid(1, 1, 1, BuildingRole.KEEP);
+		g.set(0, 0, 0, BuildingRole.WATER);
+		Function<Cell, String> block = c -> "minecraft:water";
+		Function<Cell, String> item = c -> "minecraft:water_bucket";
+		assertEquals(1, Progress.count(g, block, (x, y, z) -> "minecraft:water").matched());
+		assertEquals(0, Progress.count(g, block, (x, y, z) -> "minecraft:flowing_water").matched(), "流れている水は合わない");
+		assertEquals(Map.of("minecraft:water_bucket", 1), MaterialCount.required(g, item));
+		assertEquals(Map.of("minecraft:water_bucket", 1), MaterialCount.remaining(g, item, block, (x, y, z) -> "minecraft:flowing_water"));
+	}
 }

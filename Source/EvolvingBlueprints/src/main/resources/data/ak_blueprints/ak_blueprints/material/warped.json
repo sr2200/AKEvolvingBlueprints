@@ -4,5 +4,7 @@
 	"slab": "minecraft:warped_slab",
 	"pillar": "minecraft:warped_stem",
 	"door": "minecraft:warped_door",
-	"trapdoor": "minecraft:warped_trapdoor"
+	"trapdoor": "minecraft:warped_trapdoor",
+	"fence": "minecraft:warped_fence",
+	"fence_gate": "minecraft:warped_fence_gate"
 }

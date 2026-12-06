@@ -1,6 +1,8 @@
 package com.akf.blueprints.data;
 
 import com.akf.blueprints.AkBlueprints;
+import com.akf.blueprints.core.layout.Attachment;
+import com.akf.blueprints.core.layout.HouseLayout;
 import com.akf.blueprints.core.layout.LayoutBuilder;
 import com.akf.blueprints.core.layout.Layouts;
 import com.akf.blueprints.core.layout.MaterialGenes;
@@ -39,18 +41,24 @@ import net.minecraft.world.level.block.Block;
 public final class Definitions {
 	/** 合う材料の組が無い時・設計図の材料の組が無い時に使う組。 */
 	public static final Identifier FALLBACK_PALETTE = AkBlueprints.id("plains");
-	public static final Definitions EMPTY = new Definitions(Map.of(), Map.of(), Map.of(), Map.of());
+	public static final Definitions EMPTY = new Definitions(Map.of(), Map.of(), Map.of(), Map.of(), List.of());
 
 	private static volatile Definitions current = EMPTY;
 
 	private final Map<Identifier, KindDef> kinds;
+	/** {@code order} の順（同じなら ID の順）の種類。 */
+	private final List<KindDef> orderedKinds;
 	private final Map<Identifier, PaletteDef> palettes;
 	private final Map<Identifier, MaterialDef> materials;
 	private final Map<Identifier, DecorationDef> decorations;
+	/** 色（番号の順。R63）。 */
+	private final List<ColorDef> colors;
 
 	private Definitions(Map<Identifier, KindDef> kinds, Map<Identifier, PaletteDef> palettes, Map<Identifier, MaterialDef> materials,
-			Map<Identifier, DecorationDef> decorations) {
+			Map<Identifier, DecorationDef> decorations, List<ColorDef> colors) {
+		this.colors = List.copyOf(colors);
 		this.kinds = Collections.unmodifiableMap(new TreeMap<>(kinds));
+		this.orderedKinds = this.kinds.values().stream().sorted(Comparator.comparingInt(KindDef::order).thenComparing(KindDef::id)).toList();
 		this.palettes = Collections.unmodifiableMap(new TreeMap<>(palettes));
 		this.materials = Collections.unmodifiableMap(new TreeMap<>(materials));
 		this.decorations = Collections.unmodifiableMap(new TreeMap<>(decorations));
@@ -64,9 +72,9 @@ public final class Definitions {
 		current = definitions;
 	}
 
-	/** ID の順の種類。 */
-	public Collection<KindDef> kinds() {
-		return kinds.values();
+	/** {@code order} の順（同じなら ID の順）の種類（段階11。机の最初の種類・一覧・コマンドの候補）。 */
+	public List<KindDef> kinds() {
+		return orderedKinds;
 	}
 
 	public Optional<KindDef> kind(Identifier id) {
@@ -106,6 +114,16 @@ public final class Definitions {
 		return decorations;
 	}
 
+	/** 色（番号の順。1 番が先頭。R63）。 */
+	public List<ColorDef> colors() {
+		return colors;
+	}
+
+	/** 色の番号の色。0（おまかせ）・無い番号は空。 */
+	public Optional<ColorDef> color(int index) {
+		return index >= 1 && index <= colors.size() ? Optional.of(colors.get(index - 1)) : Optional.empty();
+	}
+
 	// ---- 読み込み ----
 
 	/** 読み込みの結果：定義の一式と、見つけたおかしな所（ログに出す）。 */
@@ -119,9 +137,16 @@ public final class Definitions {
 				Codec.INT.fieldOf("height").forGetter(SiteJson::height)
 		).apply(i, SiteJson::new));
 
-		Site toSite(int maxW, int maxD, int maxH) {
-			return new Site(Math.max(Site.MIN_SIDE, Math.min(maxW, width)), Math.max(Site.MIN_SIDE, Math.min(maxD, depth)),
-					Math.max(Site.MIN_HEIGHT, Math.min(maxH, height)));
+		Site toSite(Site min, Site max) {
+			return Site.clamp(width, depth, height, min, max);
+		}
+
+		/** そのままの敷地（Mod 全体の最小より小さければ例外）。 */
+		Site exact() {
+			if (width < Site.MIN_SIDE || depth < Site.MIN_SIDE || height < Site.MIN_HEIGHT) {
+				throw new IllegalArgumentException("min_site smaller than " + Site.MIN_SIDE + "x" + Site.MIN_SIDE + "x" + Site.MIN_HEIGHT);
+			}
+			return new Site(width, depth, height);
 		}
 	}
 
@@ -146,8 +171,16 @@ public final class Definitions {
 		}
 	}
 
+	/** 遺伝子の {@code active_if}（段階11）。 */
+	private record ActiveIfJson(String gene, int min) {
+		static final Codec<ActiveIfJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.STRING.fieldOf("gene").forGetter(ActiveIfJson::gene),
+				Codec.INT.fieldOf("min").forGetter(ActiveIfJson::min)
+		).apply(i, ActiveIfJson::new));
+	}
+
 	private record GeneJson(String group, Optional<Integer> min, Optional<Integer> max, Optional<Integer> defaultValue, boolean swap,
-			Optional<FitJson> fitSite, List<Integer> weights) {
+			Optional<FitJson> fitSite, List<Integer> weights, Optional<ActiveIfJson> activeIf) {
 		static final Codec<GeneJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("group").forGetter(GeneJson::group),
 				Codec.INT.optionalFieldOf("min").forGetter(GeneJson::min),
@@ -155,31 +188,61 @@ public final class Definitions {
 				Codec.INT.optionalFieldOf("default").forGetter(GeneJson::defaultValue),
 				Codec.BOOL.optionalFieldOf("swap", false).forGetter(GeneJson::swap),
 				FitJson.CODEC.optionalFieldOf("fit_site").forGetter(GeneJson::fitSite),
-				Codec.INT.listOf().optionalFieldOf("weights", List.of()).forGetter(GeneJson::weights)
+				Codec.INT.listOf().optionalFieldOf("weights", List.of()).forGetter(GeneJson::weights),
+				ActiveIfJson.CODEC.optionalFieldOf("active_if").forGetter(GeneJson::activeIf)
 		).apply(i, GeneJson::new));
 
 		GeneSpec toSpec(String name) {
-			if (group.equals(MaterialGenes.GROUP)) return new GeneSpec(name, group, 0, 0, 0, swap); // 範囲は材料の組で決まる
+			// 使う条件（段階11）：知らない遺伝子を指したら、KindSpec が断る（その種類は読まない）
+			GeneSpec.ActiveIf cond = activeIf.map(a -> new GeneSpec.ActiveIf(a.gene(), a.min())).orElse(null);
+			// 範囲は材料の組で決まる。色の遺伝子（R63）は書いた範囲のまま
+			if (group.equals(MaterialGenes.GROUP) && !MaterialGenes.COLOR_GENES.contains(name)) return new GeneSpec(name, group, 0, 0, 0, swap, List.of(), cond);
 			if (min.isEmpty() || max.isEmpty()) throw new IllegalArgumentException("gene " + name + " needs min and max");
 			// 出やすさ（R45）：負の数・全部 0 は GeneSpec が断る（その種類は読まない）
-			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap, weights);
+			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap, weights, cond);
 		}
 	}
 
-	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite) {
+	/** 種類の {@code attachments} の1つ（段階11、R51）。 */
+	private record AttachmentJson(Identifier kind, String mode) {
+		static final Codec<AttachmentJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Identifier.CODEC.fieldOf("kind").forGetter(AttachmentJson::kind),
+				Codec.STRING.fieldOf("mode").forGetter(AttachmentJson::mode)
+		).apply(i, AttachmentJson::new));
+	}
+
+	/** 付ける物の種類の遺伝子（段階11、R51）。 */
+	private static final String ATTACH_KIND = "attach_kind";
+
+	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite, Optional<SiteJson> minSite, int order, String category,
+			List<AttachmentJson> attachments, Optional<Identifier> defaultPalette, String tab, boolean hidden) {
 		static final Codec<KindJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("layout").forGetter(KindJson::layout),
 				SiteJson.CODEC.fieldOf("default_site").forGetter(KindJson::defaultSite),
-				SiteJson.CODEC.fieldOf("max_site").forGetter(KindJson::maxSite)
+				SiteJson.CODEC.fieldOf("max_site").forGetter(KindJson::maxSite),
+				SiteJson.CODEC.optionalFieldOf("min_site").forGetter(KindJson::minSite),
+				Codec.INT.optionalFieldOf("order", KindDef.DEFAULT_ORDER).forGetter(KindJson::order),
+				Codec.STRING.optionalFieldOf("category", KindDef.Category.MAIN.key()).forGetter(KindJson::category),
+				AttachmentJson.CODEC.listOf().optionalFieldOf("attachments", List.of()).forGetter(KindJson::attachments),
+				Identifier.CODEC.optionalFieldOf("default_palette").forGetter(KindJson::defaultPalette),
+				Codec.STRING.optionalFieldOf("tab", KindDef.Tab.BASIC.key()).forGetter(KindJson::tab),
+				Codec.BOOL.optionalFieldOf("hidden", false).forGetter(KindJson::hidden)
 		).apply(i, KindJson::new));
 	}
 
-	private record PaletteJson(List<String> biomes, int priority, Optional<Identifier> decoration, Map<String, List<Identifier>> roles) {
+	private record PaletteJson(List<String> biomes, int priority, Optional<Identifier> decoration, Map<String, List<Identifier>> roles,
+			String group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors) {
 		static final Codec<PaletteJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.listOf().optionalFieldOf("biomes", List.of()).forGetter(PaletteJson::biomes),
 				Codec.INT.optionalFieldOf("priority", 0).forGetter(PaletteJson::priority),
 				Identifier.CODEC.optionalFieldOf("decoration").forGetter(PaletteJson::decoration),
-				Codec.unboundedMap(Codec.STRING, Identifier.CODEC.listOf()).fieldOf("roles").forGetter(PaletteJson::roles)
+				Codec.unboundedMap(Codec.STRING, Identifier.CODEC.listOf()).fieldOf("roles").forGetter(PaletteJson::roles),
+				// 様式（段階12、R62・R63）
+				Codec.STRING.optionalFieldOf("group", PaletteDef.Group.BIOME.key()).forGetter(PaletteJson::group),
+				Codec.INT.optionalFieldOf("order", PaletteDef.DEFAULT_ORDER).forGetter(PaletteJson::order),
+				Codec.unboundedMap(Codec.STRING, Codec.unboundedMap(Codec.STRING, Codec.INT.listOf())).optionalFieldOf("weights", Map.of())
+						.forGetter(PaletteJson::weights),
+				Codec.STRING.listOf().optionalFieldOf("colors", List.of()).forGetter(PaletteJson::colors)
 		).apply(i, PaletteJson::new));
 	}
 
@@ -205,6 +268,59 @@ public final class Definitions {
 	}
 	private static final Codec<Map<String, List<Identifier>>> DECORATION_CODEC = Codec.unboundedMap(Codec.STRING, Identifier.CODEC.listOf());
 
+	/** 色（R63）。 */
+	private record ColorJson(int index, String dye, List<Identifier> wall, List<Identifier> accent) {
+		static final Codec<ColorJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.INT.fieldOf("index").forGetter(ColorJson::index),
+				Codec.STRING.fieldOf("dye").forGetter(ColorJson::dye),
+				Identifier.CODEC.listOf().fieldOf("wall").forGetter(ColorJson::wall),
+				Identifier.CODEC.listOf().fieldOf("accent").forGetter(ColorJson::accent)
+		).apply(i, ColorJson::new));
+	}
+
+	/**
+	 * 色を読む。番号は 1 から抜けなく並べる：同じ番号の2つ目と、抜けた番号より後ろは読まない（ログに出す。T56）。
+	 */
+	private static List<ColorDef> colors(Map<Identifier, JsonElement> colorJson, Map<Identifier, MaterialDef> materials, List<String> warnings) {
+		TreeMap<Integer, ColorDef> byIndex = new TreeMap<>();
+		sorted(colorJson).forEach((id, json) -> parse("color", id, ColorJson.CODEC, json, warnings).ifPresent(c -> {
+			net.minecraft.world.item.DyeColor dye = net.minecraft.world.item.DyeColor.byName(c.dye(), null);
+			if (dye == null) {
+				warnings.add("color " + id + ": unknown dye " + c.dye() + ", skipped");
+				return;
+			}
+			if (byIndex.containsKey(c.index())) {
+				warnings.add("color " + id + ": index " + c.index() + " is already used by " + byIndex.get(c.index()).id() + ", skipped");
+				return;
+			}
+			try {
+				byIndex.put(c.index(), new ColorDef(id, c.index(), dye, found("color " + id, c.wall(), materials, warnings),
+						found("color " + id, c.accent(), materials, warnings)));
+			} catch (IllegalArgumentException e) {
+				warnings.add(e.getMessage() + ", skipped");
+			}
+		}));
+		List<ColorDef> out = new ArrayList<>();
+		for (ColorDef c : byIndex.values()) {
+			if (c.index() != out.size() + 1) {
+				warnings.add("color " + c.id() + ": index " + c.index() + " skips " + (out.size() + 1) + ", skipped with the rest");
+				break;
+			}
+			out.add(c);
+		}
+		return out;
+	}
+
+	private static List<MaterialDef> found(String what, List<Identifier> ids, Map<Identifier, MaterialDef> materials, List<String> warnings) {
+		List<MaterialDef> out = new ArrayList<>();
+		for (Identifier m : ids) {
+			MaterialDef def = materials.get(m);
+			if (def == null) warnings.add(what + ": unknown material " + m);
+			else out.add(def);
+		}
+		return out;
+	}
+
 	/**
 	 * JSON から定義の一式を作る。おかしな所はその所だけ使わず、{@link Loaded#warnings()} に書く（design.md 7章）。
 	 *
@@ -212,6 +328,12 @@ public final class Definitions {
 	 */
 	public static Loaded build(Map<Identifier, JsonElement> kindJson, Map<Identifier, JsonElement> paletteJson, Map<Identifier, JsonElement> materialJson,
 			Map<Identifier, JsonElement> decorationJson, Function<Identifier, Block> blocks) {
+		return build(kindJson, paletteJson, materialJson, decorationJson, Map.of(), blocks);
+	}
+
+	/** 色（{@code color/}。R63）もいっしょに読む。 */
+	public static Loaded build(Map<Identifier, JsonElement> kindJson, Map<Identifier, JsonElement> paletteJson, Map<Identifier, JsonElement> materialJson,
+			Map<Identifier, JsonElement> decorationJson, Map<Identifier, JsonElement> colorJson, Function<Identifier, Block> blocks) {
 		List<String> warnings = new ArrayList<>();
 
 		Map<Identifier, MaterialDef> materials = new LinkedHashMap<>();
@@ -261,6 +383,7 @@ public final class Definitions {
 			decorations.put(id, new DecorationDef(id, slots));
 		}));
 
+		List<ColorDef> colors = colors(colorJson, materials, warnings);
 		Map<Identifier, PaletteDef> palettes = new LinkedHashMap<>();
 		sorted(paletteJson).forEach((id, json) -> parse("palette", id, PaletteJson.CODEC, json, warnings).ifPresent(p -> {
 			Map<String, List<MaterialDef>> roles = new LinkedHashMap<>();
@@ -286,13 +409,15 @@ public final class Definitions {
 				}
 			}
 			try {
-				palettes.put(id, new PaletteDef(id, p.biomes(), p.priority(), decoration, roles));
+				PaletteDef.Group group = PaletteDef.Group.byKey(p.group()).orElseThrow(() -> new IllegalArgumentException("palette " + id + ": unknown group " + p.group()));
+				palettes.put(id, new PaletteDef(id, p.biomes(), p.priority(), decoration, roles, group, p.order(), p.weights(), p.colors(), colors));
 			} catch (IllegalArgumentException e) {
 				warnings.add(e.getMessage() + ", skipped");
 			}
 		}));
 
 		Map<Identifier, KindDef> kinds = new LinkedHashMap<>();
+		Map<Identifier, List<AttachmentJson>> attachmentJson = new LinkedHashMap<>();
 		sorted(kindJson).forEach((id, json) -> parse("kind", id, KindJson.CODEC, json, warnings).ifPresent(k -> {
 			Optional<LayoutBuilder> builder = Layouts.byId(k.layout());
 			if (builder.isEmpty()) {
@@ -302,16 +427,74 @@ public final class Definitions {
 			try {
 				Map<String, SiteFit> fits = new LinkedHashMap<>();
 				KindSpec spec = new KindSpec(id.toString(), genes(json, fits));
+				KindDef.Category category = KindDef.Category.byKey(k.category())
+						.orElseThrow(() -> new IllegalArgumentException("unknown category " + k.category()));
+				// タブ（段階12、Q41）：知らないタブは「基本」
+				KindDef.Tab tab = KindDef.Tab.byKey(k.tab()).orElseGet(() -> {
+					warnings.add("kind " + id + ": unknown tab " + k.tab() + ", treated as basic");
+					return KindDef.Tab.BASIC;
+				});
 				// Mod 全体の最大（Site.MAX_*）より大きい max_site は、そこまでにする
-				Site max = k.maxSite().toSite(Site.MAX_SIDE, Site.MAX_SIDE, Site.MAX_HEIGHT);
-				Site def = k.defaultSite().toSite(max.width(), max.depth(), max.height());
-				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits));
+				Site max = k.maxSite().toSite(new Site(Site.MIN_SIDE, Site.MIN_SIDE, Site.MIN_HEIGHT), new Site(Site.MAX_SIDE, Site.MAX_SIDE, Site.MAX_HEIGHT));
+				// min_site（段階11）：Mod 全体の最小より小さい・max_site より大きい値は読まない
+				Site min = k.minSite().map(SiteJson::exact).orElse(Site.DEFAULT_MIN);
+				if (k.minSite().isEmpty()) min = Site.clamp(min.width(), min.depth(), min.height(), new Site(Site.MIN_SIDE, Site.MIN_SIDE, Site.MIN_HEIGHT), max);
+				if (min.width() > max.width() || min.depth() > max.depth() || min.height() > max.height()) {
+					throw new IllegalArgumentException("min_site larger than max_site");
+				}
+				Site def = k.defaultSite().toSite(min, max);
+				// おすすめの様式（段階12、R62）：無い組なら使わない
+				Optional<Identifier> defaultPalette = k.defaultPalette();
+				if (defaultPalette.isPresent() && !palettes.containsKey(defaultPalette.get())) {
+					warnings.add("kind " + id + ": unknown default_palette " + defaultPalette.get());
+					defaultPalette = Optional.empty();
+				}
+				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category, defaultPalette, tab, k.hidden()));
+				if (!k.attachments().isEmpty() || spec.gene(ATTACH_KIND).isPresent()) attachmentJson.put(id, k.attachments());
 			} catch (IllegalArgumentException | IllegalStateException e) {
 				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
 			}
 		}));
+		// 2回目：付ける物（段階11、R51）。付ける種類が読めた後に決める
+		attachmentJson.forEach((id, list) -> {
+			KindDef k = kinds.get(id);
+			try {
+				kinds.put(id, withAttachments(k, list, kinds, warnings));
+			} catch (IllegalArgumentException e) {
+				kinds.remove(id);
+				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
+			}
+		});
 
-		return new Loaded(new Definitions(kinds, palettes, materials, decorations), List.copyOf(warnings));
+		return new Loaded(new Definitions(kinds, palettes, materials, decorations, colors), List.copyOf(warnings));
+	}
+
+	/**
+	 * 種類の {@code attachments} を手順に入れる（design.md 7.1）。無い種類・付けられない種類は「なし」にする（ログに出す）。
+	 * 手順が付ける物を持てない・{@code attach_kind} の {@code max} が並びの数と違う時は、その種類を読まない（例外）。
+	 */
+	private static KindDef withAttachments(KindDef k, List<AttachmentJson> list, Map<Identifier, KindDef> kinds, List<String> warnings) {
+		if (!(k.builder() instanceof HouseLayout house)) throw new IllegalArgumentException("layout " + k.builder().id() + " cannot have attachments");
+		int max = k.spec().gene(ATTACH_KIND).map(GeneSpec::max).orElse(-1);
+		if (max != list.size()) throw new IllegalArgumentException(ATTACH_KIND + " max " + max + " differs from attachments " + list.size());
+		List<Attachment> out = new ArrayList<>();
+		for (AttachmentJson a : list) {
+			KindDef target = kinds.get(a.kind());
+			Optional<Attachment.Mode> mode = Attachment.Mode.byKey(a.mode());
+			Attachment made = null;
+			if (target == null) warnings.add("kind " + k.id() + ": unknown attachment kind " + a.kind() + ", treated as none");
+			else if (mode.isEmpty()) warnings.add("kind " + k.id() + ": unknown attachment mode " + a.mode() + ", treated as none");
+			else {
+				try {
+					made = new Attachment(a.kind().toString(), mode.get(), target.builder());
+				} catch (IllegalArgumentException e) {
+					warnings.add("kind " + k.id() + ": " + e.getMessage() + ", treated as none");
+				}
+			}
+			out.add(made);
+		}
+		return new KindDef(k.id(), house.withAttachments(out), k.spec(), k.defaultSite(), k.maxSite(), k.siteFits(), k.minSite(), k.order(), k.category(),
+				k.defaultPalette(), k.tab(), k.hidden());
 	}
 
 	/** 種類の {@code genes}。JSON に書いた順に並べる（まとまりの順もこの順）。{@code fit_site} は {@code fits} に入れる。 */

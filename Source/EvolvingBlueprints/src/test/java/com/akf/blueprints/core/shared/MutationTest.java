@@ -171,4 +171,28 @@ class MutationTest {
 			assertTrue(w == 40 || w >= 11 && w <= 13, "width=" + w);
 		}
 	}
+
+	/** T50：使う条件に合わない遺伝子は、突然変異で選ばない（段階11、design.md 2.16）。 */
+	@Test
+	void inactiveGenesAreNotPicked() {
+		KindSpec spec = new KindSpec("a", List.of(
+				GeneSpec.of("attach_kind", "attachment", 0, 3, 0),
+				GeneSpec.of("attach_size", "attachment", 0, 2, 0).withActiveIf(new GeneSpec.ActiveIf("attach_kind", 1)),
+				GeneSpec.of("width", "shape", 5, 13, 7)));
+		SplittableRandom r = new SplittableRandom(50);
+		Genome off = spec.defaults();
+		assertEquals(List.of("attach_kind", "width"), Mutation.selectable(spec, Set.of(), off).stream().map(GeneSpec::name).toList());
+		assertEquals(3, Mutation.selectable(spec, Set.of()).size(), "条件を見ない一覧（全部止めたかの判定）は全部");
+		for (int i = 0; i < 500; i++) {
+			Genome m = MUTATION.mutate(spec, off, Mutation.SMALL, Set.of(), r);
+			assertEquals(0, m.get("attach_size", -1), "使わない遺伝子は変えない");
+		}
+		Genome on = off.with("attach_kind", 2);
+		assertEquals(3, Mutation.selectable(spec, Set.of(), on).size());
+		// 似すぎの判定：どちらかで使わない遺伝子は数えない
+		com.akf.blueprints.core.shared.evolve.Similarity s = com.akf.blueprints.core.shared.evolve.Similarity.STRICT;
+		assertEquals(0, s.difference(spec, off, off.with("attach_size", 2)));
+		assertEquals(1, s.difference(spec, off, on.with("attach_size", 2)), "付ける物の種類だけ数える");
+		assertEquals(1, s.difference(spec, on, on.with("attach_size", 2)));
+	}
 }

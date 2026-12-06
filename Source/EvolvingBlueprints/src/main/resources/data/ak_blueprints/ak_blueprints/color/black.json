@@ -1,0 +1,17 @@
+{
+	"index": 13,
+	"dye": "black",
+	"wall": [
+		"ak_blueprints:blackstone",
+		"ak_blueprints:polished_blackstone",
+		"ak_blueprints:polished_blackstone_bricks",
+		"ak_blueprints:polished_deepslate",
+		"ak_blueprints:deepslate_bricks",
+		"ak_blueprints:black_concrete"
+	],
+	"accent": [
+		"ak_blueprints:black_wool",
+		"ak_blueprints:black_terracotta",
+		"ak_blueprints:black_concrete"
+	]
+}

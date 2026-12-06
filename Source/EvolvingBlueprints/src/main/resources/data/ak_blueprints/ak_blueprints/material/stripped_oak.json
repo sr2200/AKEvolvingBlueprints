@@ -1,4 +1,6 @@
 {
 	"block": "minecraft:stripped_oak_wood",
-	"pillar": "minecraft:stripped_oak_log"
+	"pillar": "minecraft:stripped_oak_log",
+	"fence": "minecraft:oak_fence",
+	"fence_gate": "minecraft:oak_fence_gate"
 }

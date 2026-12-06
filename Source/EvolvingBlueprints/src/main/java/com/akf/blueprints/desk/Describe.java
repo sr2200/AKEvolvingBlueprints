@@ -50,18 +50,20 @@ public final class Describe {
 				return out;
 			}
 			case CROSSED -> out.add(Component.translatable(PREFIX + "crossed"));
-			case MUTATED -> {
+			case MUTATED, MUTATED_SECOND -> {
 			}
 		}
 		List<Change> changes = GenomeDiff.top(GenomeDiff.diff(spec, parent, candidate), visible, GenomeDiff.LIMIT);
 		for (Change c : changes) out.add(change(kindPath, c, hasKey, materialName));
-		if (changes.isEmpty() && origin == Origin.MUTATED) out.add(Component.translatable(PREFIX + "no_change"));
+		if (changes.isEmpty() && (origin == Origin.MUTATED || origin == Origin.MUTATED_SECOND)) out.add(Component.translatable(PREFIX + "no_change"));
 		return out;
 	}
 
 	/** 違い1つの文。 */
 	public static Component change(String kindPath, Change c, Predicate<String> hasKey, BiFunction<String, Integer, Component> materialName) {
 		String key = changeKey(kindPath, c, hasKey);
+		if (key.endsWith(".added")) return Component.translatable(key, Component.translatable(valueKey(kindPath, c.gene(), c.after())));
+		if (key.endsWith(".removed")) return Component.translatable(key, Component.translatable(valueKey(kindPath, c.gene(), c.before())));
 		if (key.endsWith(".changed")) {
 			if (c.group().equals("materials")) return Component.translatable(key, materialName.apply(c.gene(), c.before()), materialName.apply(c.gene(), c.after()));
 			return Component.translatable(key, Component.translatable(valueKey(kindPath, c.gene(), c.before())),
@@ -75,6 +77,8 @@ public final class Describe {
 	 * 違い1つの文の翻訳キー。次の順で、キーのある最初のもの：
 	 * <ol>
 	 * <li>材料：{@code describe.ak_blueprints.<遺伝子>.changed}（前と後の材料の名前）</li>
+	 * <li>「なし」（0）から付いた・「なし」になった（付ける物。段階11）：{@code .added}（後の値の名前）・{@code .removed}（前の値の名前）。
+	 * キーと値の名前がある時だけ</li>
 	 * <li>値に名前がある（{@code gene.ak_blueprints.<種類>.<遺伝子>.<値>} が前と後の両方にある）：{@code .changed}（前と後の値の名前）</li>
 	 * <li>範囲が2つ（あり／なし）：{@code .on}・{@code .off}</li>
 	 * <li>数：{@code .up}・{@code .down}</li>
@@ -85,6 +89,10 @@ public final class Describe {
 		String base = PREFIX + c.gene();
 		if (c.group().equals("materials")) {
 			if (hasKey.test(base + ".changed")) return base + ".changed";
+		} else if (c.before() == 0 && hasKey.test(base + ".added") && hasKey.test(valueKey(kindPath, c.gene(), c.after()))) {
+			return base + ".added";
+		} else if (c.after() == 0 && hasKey.test(base + ".removed") && hasKey.test(valueKey(kindPath, c.gene(), c.before()))) {
+			return base + ".removed";
 		} else if (hasKey.test(base + ".changed") && hasKey.test(valueKey(kindPath, c.gene(), c.before())) && hasKey.test(valueKey(kindPath, c.gene(), c.after()))) {
 			return base + ".changed";
 		} else if (c.range() == 2 && hasKey.test(base + ".on")) {

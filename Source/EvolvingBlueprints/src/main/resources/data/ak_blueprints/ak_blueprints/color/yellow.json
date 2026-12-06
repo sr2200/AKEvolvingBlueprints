@@ -1,0 +1,18 @@
+{
+	"index": 3,
+	"dye": "yellow",
+	"wall": [
+		"ak_blueprints:sandstone",
+		"ak_blueprints:cut_sandstone",
+		"ak_blueprints:yellow_terracotta",
+		"ak_blueprints:bamboo",
+		"ak_blueprints:stripped_bamboo",
+		"ak_blueprints:bamboo_mosaic",
+		"ak_blueprints:yellow_concrete"
+	],
+	"accent": [
+		"ak_blueprints:yellow_wool",
+		"ak_blueprints:yellow_terracotta",
+		"ak_blueprints:yellow_concrete"
+	]
+}

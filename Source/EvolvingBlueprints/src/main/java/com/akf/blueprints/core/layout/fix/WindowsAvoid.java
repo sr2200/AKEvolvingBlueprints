@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 小屋：窓は角・扉・張り出し・煙突・はしごの壁に重ならない（R43、design.md 2.15）。
+ * 小屋：窓は角・扉・張り出し・煙突・はしご・くっつけた塔の壁に重ならない（R43、design.md 2.15。塔は R51、2.16）。
  * 窓は列（同じ壁・同じ {@code along}）ごとに見る。列の中の1つでもふさがれたら、列の全部を同じだけ 1〜2 マスずらす。
  * ずらせなければ、ふさがれた階の窓だけ取る（その壁のその階の窓が無くなる時は、先に 3 マスまでずらしてみる）。
  */
@@ -91,6 +91,10 @@ public final class WindowsAvoid implements FixRule<HousePlan> {
 			if (HousePlan.wallOf(wing.side) == w.wall && end >= wing.offset && along <= wing.offset + wing.len - 1) return true;
 		}
 		if (p.chimney != null && HousePlan.wallOf(p.chimney) == w.wall && p.chimneyAlong >= along && p.chimneyAlong <= end) return true;
+		if (p.tower() && w.wall == (p.attachLeft() ? Wall.LEFT : Wall.RIGHT)) {
+			int[] b = p.towerBox();
+			if (end >= b[1] - p.z0() && along <= b[3] - p.z0()) return true;
+		}
 		return w.wall == Wall.LEFT && p.ladderOn(w.floor) && along <= 1;
 	}
 

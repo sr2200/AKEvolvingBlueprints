@@ -6,7 +6,10 @@ import com.akf.blueprints.client.BookScreen;
 import com.akf.blueprints.client.BuildGhosts;
 import com.akf.blueprints.client.DraftingDeskScreen;
 import com.akf.blueprints.config.ModConfig;
+import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.data.Definitions;
+import com.akf.blueprints.data.KindDef;
+import com.akf.blueprints.data.PaletteDef;
 import com.akf.blueprints.data.SampleData;
 import com.akf.blueprints.data.SampleDef;
 import com.akf.blueprints.item.BlueprintComponent;
@@ -24,6 +27,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,8 +54,11 @@ import java.util.concurrent.atomic.AtomicReference;
  * <li>desk_nine.png：案の数を 9 にした机の画面
  * <li>ghost.png：見本の設計図（桜の屋敷）を持って地面を見た時の半透明の形
  * <li>building.png：建築の印を置き、下の数段だけ建てたところ（残りは半透明）
- * <li>samples.png：見本の設計図 6つを一度に建てて並べたところ
+ * <li>samples.png：見本の設計図を全部、一度に建てて並べたところ
  * <li>book.png：設計図帳（お気に入りに見本を入れたところ）
+ * <li>styles.png：同じ形の小屋を、様式（和風・中国・イタリア・オランダ・北欧・現代）を変えて並べたところ
+ * <li>kinds.png：和風・洋風・現代・そのほかの種類を並べたところ
+ * （village.png：村の区画図は、見直してから出すので 2026-12-06 から撮らない。撮り方 {@link #village} は残す）
  * </ul>
  * どの絵も GUI（手・ホットバー・チャット）を隠して撮る。進捗の知らせが出ないように、印は持ち主なしで置き、半分より少なく建てる。
  */
@@ -65,6 +72,8 @@ public class PostScreenshots implements FabricClientGameTest {
 	private static final int BUILT_LAYERS = 4;
 	/** 半透明の絵で、手の届く距離（見る地面が遠くなるように）。 */
 	private static final int GHOST_REACH = 40;
+	/** 撮る時の描く距離（チャンク）。 */
+	private static final int RENDER_DISTANCE = 8;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -78,6 +87,7 @@ public class PostScreenshots implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				client.options.guiScale().set(0);
 				client.options.bobView().set(false);
+				client.options.renderDistance().set(RENDER_DISTANCE); // 遠くの建物が霧で消えないように
 				client.resizeGui();
 				hideHud(client, true); // 手・ホットバー・チャットを写さない（画面は出る）
 			});
@@ -93,6 +103,8 @@ public class PostScreenshots implements FabricClientGameTest {
 			shot(failed, "building", () -> building(context, world, dir, ground.north(4)));
 			shot(failed, "samples", () -> samples(context, world, dir, ground.offset(70, 0, -10)));
 			shot(failed, "book", () -> book(context, world, dir));
+			shot(failed, "styles", () -> styles(context, world, dir, ground.offset(-110, 0, -10)));
+			shot(failed, "kinds", () -> kinds(context, world, dir, ground.offset(0, 0, -150)));
 		} finally {
 			context.runOnClient(client -> hideHud(client, false));
 			context.getInput().resizeWindow(854, 480);
@@ -198,22 +210,123 @@ public class PostScreenshots implements FabricClientGameTest {
 	/** 見本の設計図を全部建てて並べる：小屋は前の列、塔は後ろの列。正面の少し上から見る。 */
 	private static void samples(ClientGameTestContext context, TestSingleplayerContext world, Path dir, BlockPos frontCenter) {
 		final int gap = 17;
+		int[] count = {0};
 		world.getServer().runOnServer(server -> {
 			ServerLevel level = (ServerLevel) player(server).level();
 			Definitions defs = Definitions.current();
 			List<BuiltBlueprint> cottages = new ArrayList<>();
 			List<BuiltBlueprint> towers = new ArrayList<>();
 			for (SampleDef s : SampleData.current()) {
-				s.toBlueprint(defs).flatMap(bp -> BuiltBlueprint.build(bp, defs))
-						.ifPresent(b -> (b.kind().id().getPath().equals("tower") ? towers : cottages).add(b));
+				s.toBlueprint(defs).flatMap(bp -> BuiltBlueprint.build(bp, defs)).ifPresent(b -> {
+					String k = b.kind().id().getPath();
+					(k.equals("tower") || k.equals("lighthouse") ? towers : cottages).add(b);
+				});
 			}
 			placeRow(level, cottages, frontCenter, gap);
 			placeRow(level, towers, frontCenter.north(22), gap * 2); // 小屋のすき間から見える所
+			count[0] = cottages.size();
 		});
-		world.getServer().runCommand(String.format("tp @a %.1f %d %.1f 180 14", frontCenter.getX() + 0.5, frontCenter.getY() + 12, frontCenter.getZ() + 34.5));
+		lookAtRow(context, world, frontCenter, count[0], gap, 12);
+		save(context, dir, "samples");
+	}
+
+	/** 同じ形の小屋（平原の農家の遺伝子）を、様式を変えて並べる（R62）。 */
+	private static void styles(ClientGameTestContext context, TestSingleplayerContext world, Path dir, BlockPos frontCenter) {
+		final int gap = 17;
+		List<String> styles = List.of("japanese", "chinese", "italian", "dutch", "nordic", "modern");
+		world.getServer().runCommand("gamemode spectator @a");
+		world.getServer().runOnServer(server -> {
+			ServerLevel level = (ServerLevel) player(server).level();
+			Definitions defs = Definitions.current();
+			BlueprintComponent base = sample(server, "plains_farmhouse");
+			KindDef cottage = defs.kind(base.kind()).orElseThrow();
+			List<BuiltBlueprint> row = new ArrayList<>();
+			for (String s : styles) {
+				PaletteDef palette = defs.paletteOrFallback(Identifier.fromNamespaceAndPath("ak_blueprints", s)).orElseThrow();
+				row.add(BuiltBlueprint.build(cottage, palette, base.genes(), base.site().width(), base.site().depth(), base.site().height(), true));
+			}
+			placeRow(level, row, frontCenter, gap);
+		});
+		lookAtRow(context, world, frontCenter, styles.size(), gap, 12);
+		save(context, dir, "styles");
+	}
+
+	/** 段階12 の新しい種類を、おすすめの様式・既定の遺伝子で建てて並べる（和風・洋風・現代・そのほか。R58〜R61）。 */
+	private static void kinds(ClientGameTestContext context, TestSingleplayerContext world, Path dir, BlockPos frontCenter) {
+		List<String> front = List.of("torii", "machiya", "tavern", "modern_house", "shop", "greenhouse");
+		List<String> back = List.of("pagoda", "church", "clock_tower", "wizard_tower", "windmill");
+		world.getServer().runCommand("gamemode spectator @a");
+		int[] width = {0};
+		world.getServer().runOnServer(server -> {
+			ServerLevel level = (ServerLevel) player(server).level();
+			width[0] = placeLine(level, front, frontCenter, 3);
+			width[0] = Math.max(width[0], placeLine(level, back, frontCenter.north(24), 4));
+		});
+		lookAtRow(context, world, frontCenter, 2, width[0] - 18, 16);
+		save(context, dir, "kinds");
+	}
+
+	/** 村の区画図：見本の小屋・塔と、井戸・お店の設計図を道に沿って並べて建て、斜め上から見る（R55）。2026-12-06 から撮らない（見直してから出す）。 */
+	@SuppressWarnings("unused")
+	private static void village(ClientGameTestContext context, TestSingleplayerContext world, Path dir, BlockPos center) {
+		world.getServer().runCommand("gamemode spectator @a");
+		world.getServer().runOnServer(server -> {
+			ServerLevel level = (ServerLevel) player(server).level();
+			Definitions defs = Definitions.current();
+			List<BlueprintComponent> members = List.of(sample(server, "plains_farmhouse"), sample(server, "taiga_watchtower"), blueprint(defs, "well"),
+					blueprint(defs, "shop"));
+			KindDef kind = defs.kind(Identifier.fromNamespaceAndPath("ak_blueprints", "village")).orElseThrow();
+			PaletteDef palette = defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).orElseThrow();
+			var genes = palette.specFor(kind.spec()).defaults().with("house_count", 6).with("road_width", 3);
+			BuiltBlueprint b = BuiltBlueprint.build(kind, palette, genes, 40, 40, 30, false, members, defs);
+			BlueprintPlacement placement = BlueprintPlacement.at(center, Direction.SOUTH, b);
+			BlueprintPlacer.place(level, placement.origin(), b, placement.rotation());
+		});
+		world.getServer().runCommand(String.format("tp @a %.1f %d %.1f 180 58", center.getX() + 0.5, center.getY() + 42, center.getZ() + 14.5));
+		// 遠くへ飛んだので、チャンクが届いて描かれるまで長めに待つ
+		context.waitTicks(40);
+		waitForChunks(world);
+		context.waitTicks(40);
+		waitForChunks(world);
+		save(context, dir, "village");
+	}
+
+	/** 種類 {@code kinds} を、おすすめの様式・既定の遺伝子・既定の敷地で、左右に {@code gapExtra} ずつあけて真ん中から並べる。並びの幅を返す。 */
+	private static int placeLine(ServerLevel level, List<String> kinds, BlockPos frontCenter, int gapExtra) {
+		Definitions defs = Definitions.current();
+		List<BuiltBlueprint> row = new ArrayList<>();
+		for (String k : kinds) {
+			KindDef kind = defs.kind(Identifier.fromNamespaceAndPath("ak_blueprints", k)).orElseThrow();
+			PaletteDef palette = defs.paletteOrFallback(kind.defaultPalette().orElse(Definitions.FALLBACK_PALETTE)).orElseThrow();
+			Site s = kind.defaultSite();
+			row.add(BuiltBlueprint.build(kind, palette, palette.specFor(kind.spec()).defaults(), s.width(), s.depth(), s.height(), false));
+		}
+		int total = row.stream().mapToInt(b -> b.site().width() + gapExtra).sum() - gapExtra;
+		int x = frontCenter.getX() - total / 2;
+		for (BuiltBlueprint b : row) {
+			int w = b.site().width();
+			BlueprintPlacement placement = BlueprintPlacement.at(new BlockPos(x + w / 2, frontCenter.getY(), frontCenter.getZ()), Direction.SOUTH, b);
+			BlueprintPlacer.place(level, placement.origin(), b, placement.rotation());
+			x += w + gapExtra;
+		}
+		return total;
+	}
+
+	/** 正面の少し上から、{@code count} 個（間 {@code gap}）の並びが入る遠さで見る。 */
+	private static void lookAtRow(ClientGameTestContext context, TestSingleplayerContext world, BlockPos frontCenter, int count, int gap, int up) {
+		double half = (count - 1) * gap / 2.0 + 9;
+		double back = Math.max(34.5, half / 1.2 + 4);
+		world.getServer().runCommand(String.format("tp @a %.1f %d %.1f 180 14", frontCenter.getX() + 0.5, frontCenter.getY() + up, frontCenter.getZ() + back));
 		waitForChunks(world);
 		context.waitTicks(20);
-		save(context, dir, "samples");
+	}
+
+	/** 種類 {@code kind} の既定の設計図（平原の材料の組）。 */
+	private static BlueprintComponent blueprint(Definitions defs, String kind) {
+		KindDef k = defs.kind(Identifier.fromNamespaceAndPath("ak_blueprints", kind)).orElseThrow();
+		PaletteDef palette = defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).orElseThrow();
+		return new BlueprintComponent(1, k.id(), palette.id(), palette.specFor(k.spec()).defaults(), BlueprintComponent.SiteSize.of(k.defaultSite()), "",
+				java.util.Optional.empty(), 0, List.of(), false);
 	}
 
 	/** 設計図帳：お気に入りに見本を入れて開く。 */

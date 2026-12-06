@@ -5,19 +5,59 @@ import java.util.Optional;
 
 /** 組み立ての手順の一覧。 */
 public final class Layouts {
-	public static final HouseLayout COTTAGE = new HouseLayout();
 	public static final TowerLayout TOWER = new TowerLayout();
-	private static final List<LayoutBuilder> ALL = List.of(COTTAGE, TOWER);
+	public static final WellLayout WELL = new WellLayout();
+	public static final FountainLayout FOUNTAIN = new FountainLayout();
+	public static final StreetlampLayout STREETLAMP = new StreetlampLayout();
+	public static final GazeboLayout GAZEBO = new GazeboLayout();
+	public static final StallLayout STALL = new StallLayout();
+	public static final WatchtowerLayout WATCHTOWER = new WatchtowerLayout();
+	public static final ToriiLayout TORII = new ToriiLayout();
+	public static final StoneLanternLayout STONE_LANTERN = new StoneLanternLayout();
+	/**
+	 * 小屋。付ける物は同梱の種類のデータ（{@code kind/cottage.json} の {@code attachments}）と同じ並び（R51、design.md 2.16）。
+	 * 読み込んだデータの並びは、種類ごとに {@link HouseLayout#withAttachments} で入れかえる。
+	 */
+	public static final HouseLayout COTTAGE = new HouseLayout(List.of(
+			attachment(TOWER, Attachment.Mode.JOIN), attachment(WELL, Attachment.Mode.YARD), attachment(STREETLAMP, Attachment.Mode.YARD),
+			attachment(GAZEBO, Attachment.Mode.YARD), attachment(WATCHTOWER, Attachment.Mode.YARD), attachment(STALL, Attachment.Mode.YARD),
+			attachment(FOUNTAIN, Attachment.Mode.YARD), attachment(TORII, Attachment.Mode.YARD), attachment(STONE_LANTERN, Attachment.Mode.YARD)));
+	public static final LighthouseLayout LIGHTHOUSE = new LighthouseLayout();
+	public static final GateLayout GATE = new GateLayout();
+	public static final WindmillLayout WINDMILL = new WindmillLayout();
+	public static final BarnLayout BARN = new BarnLayout();
+	public static final WatermillLayout WATERMILL = new WatermillLayout();
+	public static final VillageLayout VILLAGE = new VillageLayout();
+	public static final BridgeLayout BRIDGE = new BridgeLayout();
+	/** 層を重ねる作り（段階12f）。五重塔・和風の城が使う（段階12g）。 */
+	public static final TieredLayout TIERED = new TieredLayout();
+	/** 全部の手順。{@link Presets} がこのクラスの手順を使うので、初めて使う時に作る（初期化の順で null にならないように）。 */
+	private static final class All {
+		static final List<LayoutBuilder> LIST = join(List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER,
+				LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED, VILLAGE), Presets.JAPANESE, Presets.WESTERN, Presets.MODERN, Presets.OTHER);
+
+		@SafeVarargs
+		private static List<LayoutBuilder> join(List<LayoutBuilder>... lists) {
+			List<LayoutBuilder> out = new java.util.ArrayList<>();
+			for (List<LayoutBuilder> l : lists) out.addAll(l);
+			return List.copyOf(out);
+		}
+	}
 
 	private Layouts() {
 	}
 
+	/** 同梱の種類（{@code ak_blueprints:<手順の名前>}）を付ける物にする。 */
+	private static Attachment attachment(LayoutBuilder b, Attachment.Mode mode) {
+		return new Attachment("ak_blueprints:" + b.id(), mode, b);
+	}
+
 	public static List<LayoutBuilder> all() {
-		return ALL;
+		return All.LIST;
 	}
 
 	/** 手順の名前から引く（知らない名前なら空。その種類は読み込まない）。 */
 	public static Optional<LayoutBuilder> byId(String id) {
-		return ALL.stream().filter(b -> b.id().equals(id)).findFirst();
+		return All.LIST.stream().filter(b -> b.id().equals(id)).findFirst();
 	}
 }

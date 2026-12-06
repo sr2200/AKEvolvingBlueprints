@@ -1,0 +1,65 @@
+{
+	"planter": [
+		"minecraft:azalea_leaves",
+		"minecraft:oak_leaves"
+	],
+	"window_box": [
+		"minecraft:azalea_leaves"
+	],
+	"light": [
+		"minecraft:wall_torch"
+	],
+	"banner": [
+		"minecraft:white_wall_banner",
+		"minecraft:red_wall_banner"
+	],
+	"chimney": [
+		"minecraft:stone_bricks",
+		"minecraft:cobblestone"
+	],
+	"ladder": [
+		"minecraft:ladder"
+	],
+	"lamp": [
+		"minecraft:lantern"
+	],
+	"chain": [
+		"minecraft:iron_chain"
+	],
+	"beacon": [
+		"minecraft:sea_lantern",
+		"minecraft:glowstone"
+	],
+	"hay": [
+		"minecraft:hay_block"
+	],
+	"sail": [
+		"minecraft:white_wool"
+	],
+	"awning": [
+		"minecraft:white_wool",
+		"minecraft:red_wool"
+	],
+	"goods": [
+		"minecraft:barrel",
+		"minecraft:bamboo_block"
+	],
+	"leaves": [
+		"minecraft:cherry_leaves",
+		"minecraft:azalea_leaves"
+	],
+	"sign": [
+		"minecraft:bamboo_wall_sign"
+	],
+	"clock": [
+		"minecraft:target"
+	],
+	"crop": [
+		"minecraft:wheat",
+		"minecraft:carrots"
+	],
+	"furnace": [
+		"minecraft:smoker",
+		"minecraft:furnace"
+	]
+}

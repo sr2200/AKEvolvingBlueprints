@@ -9,7 +9,8 @@ enum TestRole implements Role {
 	WALL(true, false, true, false),
 	DOOR(true, true, false, false),
 	STAIR(true, false, true, false),
-	LADDER(true, true, false, true);
+	LADDER(true, true, false, true),
+	WATER(false, false, false, false);
 
 	private final boolean solid, passable, walkable, climbable;
 

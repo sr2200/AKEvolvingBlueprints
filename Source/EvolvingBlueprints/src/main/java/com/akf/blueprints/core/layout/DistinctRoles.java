@@ -25,9 +25,19 @@ public final class DistinctRoles {
 	 * @param locked 止めたまとまり。材料（{@value MaterialGenes#GROUP}）を止めていれば何もしない
 	 */
 	public static Genome apply(KindSpec kind, Genome genome, MaterialLookup lookup, Set<String> locked) {
+		return apply(kind, genome, lookup, locked, Set.of());
+	}
+
+	/**
+	 * {@code fixed} は机で選んだ色の遺伝子（{@code fixed_colors}）。メインの色と差し色が同じ（おまかせどうしは除く）なら、選んでいない方を
+	 * 隣の番号へ動かす（差し色を先に動かす。R63）。材料を止めていても、選んだ色が同じにならないよう色だけは直す。
+	 */
+	public static Genome apply(KindSpec kind, Genome genome, MaterialLookup lookup, Set<String> locked, Set<String> fixed) {
+		genome = distinctColors(kind, genome, fixed);
 		if (locked.contains(MaterialGenes.GROUP)) return genome;
 		Optional<GeneSpec> wallGene = kind.gene("wall");
 		if (wallGene.isEmpty()) return genome;
+		lookup = lookup.forGenome(genome);
 		String wall = lookup.material("wall", genome.get("wall", wallGene.get().defaultValue()));
 		if (wall == null) return genome;
 		Genome out = genome;
@@ -41,6 +51,21 @@ public final class DistinctRoles {
 			if (moved >= 0) out = out.with(name, moved);
 		}
 		return out;
+	}
+
+	/** メインの色と差し色が同じ色にならないよう、選んでいない方（両方選んでいなければ差し色）を隣の色へ動かす。 */
+	static Genome distinctColors(KindSpec kind, Genome genome, Set<String> fixed) {
+		Optional<GeneSpec> main = kind.gene(MaterialGenes.MAIN_COLOR), accent = kind.gene(MaterialGenes.ACCENT_COLOR);
+		if (main.isEmpty() || accent.isEmpty()) return genome;
+		int m = genome.get(main.get().name(), 0), a = genome.get(accent.get().name(), 0);
+		if (m == 0 || m != a) return genome;
+		GeneSpec move = !fixed.contains(accent.get().name()) ? accent.get() : !fixed.contains(main.get().name()) ? main.get() : null;
+		if (move == null) return genome;
+		int v = genome.get(move.name(), 0);
+		for (int i : new int[]{v + 1, v - 1, v + 2, v - 2}) {
+			if (i >= Math.max(1, move.min()) && i <= move.max()) return genome.with(move.name(), i);
+		}
+		return genome;
 	}
 
 	/** {@code index} から近い順に、範囲の中で {@code wall} と違う材料になる番号。無ければ -1。 */

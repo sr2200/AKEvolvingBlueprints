@@ -1,0 +1,85 @@
+{
+	"layout": "station",
+	"order": 750,
+	"category": "large",
+	"tab": "modern",
+	"default_palette": "ak_blueprints:modern",
+	"default_site": {
+		"width": 13,
+		"depth": 13,
+		"height": 10
+	},
+	"max_site": {
+		"width": 17,
+		"depth": 17,
+		"height": 12
+	},
+	"min_site": {
+		"width": 9,
+		"depth": 9,
+		"height": 7
+	},
+	"genes": {
+		"size": {
+			"group": "shape",
+			"min": 9,
+			"max": 13,
+			"default": 11,
+			"fit_site": {
+				"axis": "side",
+				"at_least": 9
+			}
+		},
+		"post_height": {
+			"group": "shape",
+			"min": 3,
+			"max": 4,
+			"default": 3
+		},
+		"roof_pitch": {
+			"group": "roof",
+			"min": 1,
+			"max": 3,
+			"default": 1
+		},
+		"roof_trim": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"eaves": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 1
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"roof_mat": {
+			"group": "materials"
+		},
+		"floor": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"planters": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		}
+	}
+}

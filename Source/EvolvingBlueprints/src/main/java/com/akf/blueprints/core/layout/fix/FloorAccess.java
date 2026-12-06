@@ -36,7 +36,8 @@ public final class FloorAccess implements FixRule<HousePlan> {
 	/** 出入口を置ける範囲の下。左の張り出しは、1階にはしごがあれば、はしごのはり付く壁（番号 1）を避ける。 */
 	private static int lo(HousePlan p, Wing w) {
 		int lo = Math.max(1, w.offset + 1);
-		return w.side == Side.LEFT && p.ladderOn(0) ? Math.max(lo, 2) : lo;
+		boolean ladder = p.ladderOn(0) || w.full && p.floors >= 3; // 棟は上の階にも出入口がある（R53）
+		return w.side == Side.LEFT && ladder ? Math.max(lo, 2) : lo;
 	}
 
 	/** 出入口を置ける範囲の上。奥の張り出しは、階段の下を避ける。 */

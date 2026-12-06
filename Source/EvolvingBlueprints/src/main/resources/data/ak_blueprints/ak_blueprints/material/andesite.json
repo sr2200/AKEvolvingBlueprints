@@ -1,5 +1,6 @@
 {
 	"block": "minecraft:andesite",
 	"stairs": "minecraft:andesite_stairs",
-	"slab": "minecraft:andesite_slab"
+	"slab": "minecraft:andesite_slab",
+	"fence": "minecraft:andesite_wall"
 }

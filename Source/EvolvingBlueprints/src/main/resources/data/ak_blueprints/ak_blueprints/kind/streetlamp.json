@@ -1,0 +1,67 @@
+{
+	"layout": "streetlamp",
+	"order": 120,
+	"category": "small",
+	"genes": {
+		"post": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true
+		},
+		"post_height": {
+			"group": "shape",
+			"min": 2,
+			"max": 6,
+			"default": 3,
+			"fit_site": {
+				"axis": "height",
+				"minus": 1
+			}
+		},
+		"base": {
+			"group": "shape",
+			"min": 0,
+			"max": 2,
+			"default": 1
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"arms": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true
+		},
+		"cap": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 1
+		}
+	},
+	"default_site": {
+		"width": 3,
+		"depth": 3,
+		"height": 6
+	},
+	"min_site": {
+		"width": 1,
+		"depth": 1,
+		"height": 3
+	},
+	"max_site": {
+		"width": 5,
+		"depth": 5,
+		"height": 10
+	}
+}

@@ -3,6 +3,7 @@ package com.akf.blueprints.book;
 import com.akf.blueprints.config.ModConfig;
 import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintItem;
+import com.akf.blueprints.menu.DeskMenu;
 import com.akf.blueprints.net.BookS2C;
 import com.akf.blueprints.registry.ModBlocks;
 import com.akf.blueprints.world.BlueprintBookData;
@@ -70,11 +71,19 @@ public final class BookService {
 		send(player, id, player.getPlainTextName(), open, notice);
 	}
 
-	/** 利き手か、もう片方の手に持った設計図。 */
-	private static @Nullable BlueprintComponent held(ServerPlayer player) {
+	/**
+	 * お気に入りに入れる設計図（R69、design.md 2.18）。利き手 → もう片方の手 → マウスで持っている物 → 開いている机の枠、の順で
+	 * 最初に見つかったもの。
+	 */
+	static @Nullable BlueprintComponent held(ServerPlayer player) {
 		for (InteractionHand hand : InteractionHand.values()) {
 			BlueprintComponent bp = BlueprintItem.blueprint(player.getItemInHand(hand));
 			if (bp != null) return bp;
+		}
+		BlueprintComponent carried = BlueprintItem.blueprint(player.containerMenu.getCarried());
+		if (carried != null) return carried;
+		if (player.containerMenu instanceof DeskMenu menu && menu.desk() != null && !menu.desk().isRemoved()) {
+			return BlueprintItem.blueprint(menu.desk().input());
 		}
 		return null;
 	}

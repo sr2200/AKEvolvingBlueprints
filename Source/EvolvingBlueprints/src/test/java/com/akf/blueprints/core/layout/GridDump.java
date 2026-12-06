@@ -29,6 +29,13 @@ final class GridDump {
 			case ACCENT -> 'a';
 			case DECOR_PLANTER -> 'p';
 			case DECOR_CHIMNEY -> 'C';
+			case FENCE -> '|';
+			case FENCE_GATE -> 'g';
+			case WATER -> 'w';
+			case WHEEL -> 'O';
+			case HAY -> 'Y';
+			case SAIL -> 'S';
+			case DECOR_BEACON -> 'B';
 			default -> '*';
 		};
 	}

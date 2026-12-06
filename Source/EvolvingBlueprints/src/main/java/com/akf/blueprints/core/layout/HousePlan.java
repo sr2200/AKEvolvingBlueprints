@@ -1,7 +1,9 @@
 package com.akf.blueprints.core.layout;
 
 import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.TreeSet;
 
@@ -17,6 +19,12 @@ public final class HousePlan extends BuildingPlan {
 	public static final int MIN_FLOOR_HEIGHT = 3;
 	public static final int MAX_PITCH = 6;
 	public static final int MIN_WING_EXT = 3;
+	/** ロの字（R53）にできる本体の幅・奥行きの下（Q36）。 */
+	public static final int MIN_COURT_BODY = 11;
+	/** ロの字の中庭の幅・奥行きの下（Q36）。 */
+	public static final int MIN_COURT = 3;
+	/** ロの字の棟の奥行きの上。 */
+	public static final int MAX_RING = 5;
 
 	/** 張り出しの場所（正面から見て）。 */
 	public enum Side { LEFT, RIGHT, BACK }
@@ -35,6 +43,8 @@ public final class HousePlan extends BuildingPlan {
 		public int offset;
 		/** 本体の壁の、張り出しへの出入口の場所（壁のはしからの番号）。 */
 		public int opening;
+		/** 本体と同じ高さの棟（R53。false なら1階だけで、片流れの屋根）。 */
+		public boolean full;
 
 		public Wing(Side side, int ext, int len, int offset) {
 			this.side = side;
@@ -109,15 +119,69 @@ public final class HousePlan extends BuildingPlan {
 	public int lowerWall;
 	/** 細かい形（R47。0 なし・1 窓台・2 窓台と軒の下の飾りと柱の根元）。 */
 	public int detail;
+	/** 壁の奥行き（R57、design.md 2.17。0 平ら・1 柱を出す・2 窓を下げる・3 両方）。 */
+	public int wallDepth;
+	/** 出窓（R57。正面の1階の、扉からいちばん遠い窓。{@link #bay()}）。 */
+	public boolean bayWindow;
+	/** 窓の形（R62。0 四角・1 アーチ）。 */
+	public int windowShape;
+	/** 平面の形（R53。0 箱・1 ロの字）。 */
+	public int plan;
+	/** 縁側（R53。1階の正面に、床の高さの板の段と軒）。 */
+	public boolean engawa;
 	/** 1階から2階へは階段（false ならはしご）。2階より上は、いつもはしご。 */
 	public boolean stairs;
+	/** 左・右の壁の外に要る余り（水車小屋の車。段階11、design.md 2.16）。小屋では 0。 */
+	public int extraLeft;
+	public int extraRight;
+
+	// ---- 付ける物（段階11、R51、design.md 2.16）。付ける物が無ければ、前の版と同じ形 ----
+	/** 庭に置く物の、敷地の角の大きさの上（付ける物だけの敷地。小屋の敷地が小さければそちら）。 */
+	public static final int YARD_SITE = 15;
+	/** 付ける物（無ければ null）。遺伝子 {@code attach_kind} の値は {@link #attachIndex}。 */
+	public Attachment attach;
+	public int attachIndex;
+	/** 場所（0 左前・1 右前・2 左後ろ・3 右後ろ）。 */
+	public int attachPlace;
+	/** 大きさ・高さ・形の型・屋根の型（0〜2）。 */
+	public int attachSize;
+	public int attachHeight;
+	public int attachStyle;
+	public int attachRoof;
+	/** 本体のまわり（{@link #totalWidth()} の箱）の西・北のはしの下と、東・南のはしの上（庭に置く物のために寄せる。直す決まり {@code FitSite}）。 */
+	public int extentMinX = Integer.MIN_VALUE;
+	public int extentMaxX = Integer.MAX_VALUE;
+	public int extentMinZ = Integer.MIN_VALUE;
+	public int extentMaxZ = Integer.MAX_VALUE;
+	private final Genome genome;
+	private int[] yardKey;
+	private Layout yardLayout;
+	private int[] yardBox;
 
 	private HousePlan(Genome g, Site site, MaterialLookup lookup) {
 		super(g, site, lookup);
+		this.genome = g;
 	}
 
 	public static HousePlan fromGenome(Genome g, Site site, MaterialLookup lookup) {
+		return fromGenome(g, site, lookup, List.of());
+	}
+
+	/**
+	 * @param attachments 付ける物の一覧（遺伝子 {@code attach_kind} の 1, 2, … 番。付けられない物は null）
+	 */
+	public static HousePlan fromGenome(Genome g, Site site, MaterialLookup lookup, List<Attachment> attachments) {
 		HousePlan p = new HousePlan(g, site, lookup);
+		int k = g.get("attach_kind", 0);
+		if (k >= 1 && k <= attachments.size() && attachments.get(k - 1) != null) {
+			p.attach = attachments.get(k - 1);
+			p.attachIndex = k;
+			p.attachPlace = Math.floorMod(g.get("attach_place", 0), 4);
+			p.attachSize = gene(g, "attach_size", 0, 0, 2);
+			p.attachHeight = gene(g, "attach_height", 0, 0, 2);
+			p.attachStyle = gene(g, "attach_style", 0, 0, 2);
+			p.attachRoof = gene(g, "attach_roof", 0, 0, 2);
+		}
 		p.width = gene(g, "width", 7, MIN_BODY, Site.MAX_SIDE);
 		p.depth = gene(g, "depth", 7, MIN_BODY, Site.MAX_SIDE);
 		p.floors = gene(g, "floors", 1, 1, 4);
@@ -130,7 +194,9 @@ public final class HousePlan extends BuildingPlan {
 			int size = gene(g, "wing" + i + "_size", 1, 0, 2);
 			int along = side == Side.BACK ? p.width : p.depth;
 			int len = Math.max(MIN_BODY, along * (2 + size) / 5);
-			p.wings.add(new Wing(side, MIN_WING_EXT + size, len, (along - len) / 2));
+			Wing w = new Wing(side, MIN_WING_EXT + size, len, (along - len) / 2);
+			w.full = g.get("wing" + i + "_height", 0) != 0;
+			p.wings.add(w);
 		}
 		int roof = g.get("roof_shape", 0);
 		p.roof = switch (roof) {
@@ -142,6 +208,8 @@ public final class HousePlan extends BuildingPlan {
 			case 6 -> RoofShape.MANSARD;
 			case 7 -> RoofShape.SAWTOOTH;
 			case 8 -> RoofShape.CURVED;
+			case 9 -> RoofShape.STEP_GABLE;
+			case 10 -> RoofShape.FALSE_FRONT;
 			default -> RoofShape.GABLE;
 		};
 		p.pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
@@ -165,6 +233,11 @@ public final class HousePlan extends BuildingPlan {
 		p.banner = g.get("banner", 0) != 0;
 		p.lowerWall = gene(g, "lower_wall", 0, 0, 2);
 		p.detail = gene(g, "detail", 0, 0, 2);
+		p.wallDepth = gene(g, "wall_depth", 0, 0, 3);
+		p.bayWindow = g.get("bay_window", 0) != 0;
+		p.plan = gene(g, "plan", 0, 0, 1);
+		p.windowShape = gene(g, "window_shape", 0, 0, 1);
+		p.engawa = g.get("engawa", 0) != 0;
 		p.updateDoor();
 		return p;
 	}
@@ -173,7 +246,48 @@ public final class HousePlan extends BuildingPlan {
 
 	/** 屋根が本体から外へ出る長さ（平らな屋根は 0）。 */
 	public int eavesOut() {
-		return roof == RoofShape.FLAT ? 0 : eaves;
+		return flatRoof() ? 0 : eaves;
+	}
+
+	/** 本体の四隅の柱と床の段の梁を、壁の面の1マス外にも出すか（R57）。 */
+	public boolean postsOut() {
+		return wallDepth == 1 || wallDepth == 3;
+	}
+
+	/** 窓を1マス奥へ下げるか（R57）。 */
+	public boolean recessWindows() {
+		return wallDepth >= 2;
+	}
+
+	/** 出窓にする窓：正面の1階の窓のうち、扉からいちばん遠いもの（出窓なし・窓が無ければ null）。 */
+	public Window bay() {
+		if (!bayWindow) return null;
+		Window pick = null;
+		int best = -1;
+		for (Window w : windows) {
+			if (w.wall != Wall.FRONT || w.floor != 0) continue;
+			int dist = Math.abs(2 * doorAlong - w.along - w.end());
+			if (dist > best) {
+				best = dist;
+				pick = w;
+			}
+		}
+		return pick;
+	}
+
+	/** 平らな屋根（看板壁も。R62）か。 */
+	public boolean flatRoof() {
+		return roof == RoofShape.FLAT || roof == RoofShape.FALSE_FRONT;
+	}
+
+	/** 看板壁の、屋根より上の高さ（R62）。 */
+	public int falseFrontHeight() {
+		return roof == RoofShape.FALSE_FRONT ? Math.max(2, Math.min(4, width / 3)) : 0;
+	}
+
+	/** アーチの窓にするか（R62。窓の幅が 2 の時だけ）。 */
+	public boolean archWindows() {
+		return windowShape == 1 && windowWidth >= 2 && windowHeight >= 2;
 	}
 
 	/** 2階から上が正面へ出る長さ（1階だけなら 0）。 */
@@ -181,29 +295,146 @@ public final class HousePlan extends BuildingPlan {
 		return floors >= 2 ? jetty : 0;
 	}
 
+	/** 張り出しが本体の外へ出る長さ（棟は屋根の軒も入れる）。 */
 	public int wingExt(Side side) {
 		int e = 0;
-		for (Wing w : wings) if (w.side == side) e = Math.max(e, w.ext);
+		for (Wing w : wings) if (w.side == side) e = Math.max(e, w.ext + (w.full ? eavesOut() : 0));
 		return e;
 	}
+
+	// ---- ロの字（R53） ----
+
+	public boolean court() {
+		return plan == 1;
+	}
+
+	/** ロの字の棟の奥行き（外の壁と中庭の側の壁を入れる）。 */
+	public int ring() {
+		return Math.min(MAX_RING, (Math.min(width, depth) - MIN_COURT) / 2);
+	}
+
+	/** 中庭（壁を入れない）：{x0, z0, x1, z1}。ロの字でなければ null。 */
+	public int[] courtBox() {
+		if (!court()) return null;
+		int t = ring();
+		return new int[] {x0() + t, z0() + t, x1() - t, z1() - t};
+	}
+
+	/** 中庭へ出る扉の x（正面の棟の、中庭の側の壁。扉の場所に近い所）。 */
+	public int courtDoorX() {
+		int[] c = courtBox();
+		return Math.max(c[0], Math.min(c[2], x0() + doorAlong));
+	}
+
+	/** 平面で建物のあるマスか（本体から中庭を除いた所と、棟の張り出し）。 */
+	public boolean inFootprint(int x, int z) {
+		if (x >= x0() && x <= x1() && z >= z0() && z <= zTop()) {
+			int[] c = courtBox();
+			return c == null || x < c[0] || x > c[2] || z < c[1] || z > c[3];
+		}
+		for (Wing w : wings) {
+			if (!w.full) continue;
+			int[] b = HouseLayout.wingBox(this, w);
+			if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return true;
+		}
+		return false;
+	}
+
+	/** 平面の外のふち（横の隣のどれかが建物の外か中庭）か。 */
+	public boolean footprintEdge(int x, int z) {
+		return inFootprint(x, z) && (!inFootprint(x - 1, z) || !inFootprint(x + 1, z) || !inFootprint(x, z - 1) || !inFootprint(x, z + 1));
+	}
+
+	/**
+	 * 屋根の高さの表：本体（ロの字なら4つの棟）と、本体と同じ高さの張り出し（棟）を、それぞれの軒の広さで作って重ね、高い方を取る。
+	 * 屋根の無いマスは -1。表の西・北のはしは {@link #roofOrigin()}。棟の向きは、張り出しは本体から外へ、ロの字の棟は長い向き。
+	 */
+	public int[][] mergedRoof() {
+		List<int[]> parts = roofParts();
+		if (parts.size() == 1 && !court()) return roofLevels();
+		int[] o = roofOrigin(parts);
+		int maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+		for (int[] r : parts) {
+			maxX = Math.max(maxX, r[0] + r[2] - 1);
+			maxZ = Math.max(maxZ, r[1] + r[3] - 1);
+		}
+		int[][] lv = new int[maxX - o[0] + 1][maxZ - o[1] + 1];
+		for (int[] col : lv) Arrays.fill(col, -1);
+		for (int[] r : parts) {
+			int[][] part = Roof.levels(roof, r[2], r[3], pitch, r[4] == 1);
+			for (int i = 0; i < r[2]; i++) {
+				for (int j = 0; j < r[3]; j++) {
+					int a = r[0] - o[0] + i, b = r[1] - o[1] + j;
+					lv[a][b] = Math.max(lv[a][b], part[i][j]);
+				}
+			}
+		}
+		return lv;
+	}
+
+	/** {@link #mergedRoof()} の表の西・北のはし {x, z}。 */
+	public int[] roofOrigin() {
+		return roofOrigin(roofParts());
+	}
+
+	private static int[] roofOrigin(List<int[]> parts) {
+		int x = Integer.MAX_VALUE, z = Integer.MAX_VALUE;
+		for (int[] r : parts) {
+			x = Math.min(x, r[0]);
+			z = Math.min(z, r[1]);
+		}
+		return new int[] {x, z};
+	}
+
+	/** 屋根の長方形の一覧 {西のはし, 北のはし, 幅, 奥行き, 棟が x の向きなら 1}（軒を入れる）。 */
+	private List<int[]> roofParts() {
+		int e = eavesOut(), x0 = x0(), z0 = z0(), x1 = x1(), zt = zTop();
+		List<int[]> parts = new ArrayList<>();
+		if (court()) {
+			int t = ring();
+			parts.add(new int[] {x0 - e, z0 - e, width + 2 * e, t + 2 * e, 1});
+			parts.add(new int[] {x0 - e, zt - (t - 1) - jettyOut() - e, width + 2 * e, t + jettyOut() + 2 * e, 1});
+			parts.add(new int[] {x0 - e, z0 - e, t + 2 * e, depth + jettyOut() + 2 * e, 0});
+			parts.add(new int[] {x1 - (t - 1) - e, z0 - e, t + 2 * e, depth + jettyOut() + 2 * e, 0});
+		} else {
+			parts.add(new int[] {x0 - e, z0 - e, width + 2 * e, depth + jettyOut() + 2 * e, ridgeAlongX ? 1 : 0});
+		}
+		for (Wing w : wings) {
+			if (!w.full) continue;
+			int[] b = HouseLayout.wingBox(this, w);
+			parts.add(new int[] {b[0] - e, b[1] - e, b[2] - b[0] + 1 + 2 * e, b[3] - b[1] + 1 + 2 * e, w.side == Side.BACK ? 0 : 1});
+		}
+		return parts;
+	}
+
 
 	/** 正面の外の飾り（植え込み・明かり・旗・窓の飾り）があるか。 */
 	public boolean frontDecor() {
 		return wantPlanters || lights || banner || windowBoxes || shutters;
 	}
 
+	/** 縁側を置くか（ポーチがあればポーチを先にする）。 */
+	public boolean hasEngawa() {
+		return engawa && porch == 0;
+	}
+
 	/** 正面の外の踏み段（ポーチか、土台がある時の踏み台＋階段）の奥行き。 */
 	public int stepsDepth() {
-		int landing = porch > 0 ? porch : (foundation > 0 ? 1 : 0);
+		int landing = porch > 0 ? porch : (foundation > 0 || engawa ? 1 : 0);
 		return landing + Math.max(0, foundation - 1);
 	}
 
 	public int leftExtent() {
-		return Math.max(Math.max(eavesOut(), wingExt(Side.LEFT)), chimney == Side.LEFT ? 1 : 0);
+		return Math.max(Math.max(Math.max(eavesOut(), wingExt(Side.LEFT)), chimney == Side.LEFT ? 1 : 0), Math.max(extraLeft, towerOut(true)));
 	}
 
 	public int rightExtent() {
-		return Math.max(Math.max(eavesOut(), wingExt(Side.RIGHT)), chimney == Side.RIGHT ? 1 : 0);
+		return Math.max(Math.max(Math.max(eavesOut(), wingExt(Side.RIGHT)), chimney == Side.RIGHT ? 1 : 0), Math.max(extraRight, towerOut(false)));
+	}
+
+	/** くっつけた塔が左（右）の壁の外へ出る長さ。 */
+	private int towerOut(boolean left) {
+		return tower() && attachLeft() == left ? towerGirth() - 1 : 0;
 	}
 
 	public int backExtent() {
@@ -222,13 +453,21 @@ public final class HousePlan extends BuildingPlan {
 		return backExtent() + depth + frontExtent();
 	}
 
-	/** 本体の西のはし（敷地の真ん中に置く）。 */
+	/** 本体の西のはし（敷地の真ん中に置く。庭に置く物がある時は、それを避けて寄せる）。 */
 	public int x0() {
-		return (site.width() - totalWidth()) / 2 + leftExtent();
+		return start(site.width(), totalWidth(), extentMinX, extentMaxX) + leftExtent();
 	}
 
 	public int z0() {
-		return (site.depth() - totalDepth()) / 2 + backExtent();
+		return start(site.depth(), totalDepth(), extentMinZ, extentMaxZ) + backExtent();
+	}
+
+	/** まわりの箱の始まり：真ん中。{@code min}・{@code max} があれば、その間に収める。 */
+	private static int start(int side, int total, int min, int max) {
+		int s = (side - total) / 2;
+		if (s < min) s = min;
+		if (max != Integer.MAX_VALUE && s + total - 1 > max) s = max - total + 1;
+		return s;
 	}
 
 	public int x1() {
@@ -259,20 +498,172 @@ public final class HousePlan extends BuildingPlan {
 	/** 屋根の広さ（本体＋軒）の高さの表。 */
 	public int[][] roofLevels() {
 		int e = eavesOut();
-		return Roof.levels(roof, width + 2 * e, depth + jettyOut() + 2 * e, pitch, ridgeAlongX);
+		int[][] lv = Roof.levels(roof, width + 2 * e, depth + jettyOut() + 2 * e, pitch, ridgeAlongX);
+		if (roof == RoofShape.STEP_GABLE) {
+			// 段の破風：棟のはしの軒は出さない（破風の壁が屋根より上に出る。R62）
+			for (int i = 0; i < lv.length; i++) {
+				for (int j = 0; j < lv[0].length; j++) {
+					boolean end = ridgeAlongX ? i < e || i >= lv.length - e : j < e || j >= lv[0].length - e;
+					if (end) lv[i][j] = -1;
+				}
+			}
+		}
+		return lv;
 	}
 
 	public int roofTopY() {
-		return roofBase() + (roof == RoofShape.FLAT ? 0 : Roof.max(roofLevels()));
+		if (flatRoof()) return roofBase() + falseFrontHeight();
+		return roofBase() + Roof.max(mergedRoof()) + (roof == RoofShape.STEP_GABLE ? 1 : 0);
 	}
 
 	public int chimneyTopY() {
-		return roofBase() + Math.max(1, roof == RoofShape.FLAT ? 0 : Roof.max(roofLevels()));
+		return roofBase() + Math.max(1, flatRoof() ? 0 : Roof.max(mergedRoof()));
 	}
 
-	/** いちばん上のブロックまでの高さ（段の数）。 */
+	/** いちばん上のブロックまでの高さ（段の数。くっつけた塔も入れる）。 */
 	public int totalHeight() {
+		return Math.max(houseHeight(), tower() ? towerHeight() : 0);
+	}
+
+	/** 付ける物を入れない高さ。 */
+	public int houseHeight() {
 		return Math.max(roofTopY(), chimney != null ? chimneyTopY() : 0) + 1;
+	}
+
+	// ---- 付ける物 ----
+
+	public boolean tower() {
+		return attach != null && attach.mode() == Attachment.Mode.JOIN;
+	}
+
+	public boolean yard() {
+		return attach != null && attach.mode() == Attachment.Mode.YARD;
+	}
+
+	/** 付ける物を取る。 */
+	public void removeAttachment() {
+		attach = null;
+		attachIndex = 0;
+	}
+
+	/** 場所が左（左前・左後ろ）か。 */
+	public boolean attachLeft() {
+		return attachPlace % 2 == 0;
+	}
+
+	/** 場所が前（左前・右前）か。 */
+	public boolean attachFront() {
+		return attachPlace < 2;
+	}
+
+	/** 付ける物の遺伝子 {@code slot}（0 大きさ・1 高さ・2 形の型・3 屋根の型）の値（0〜2）。 */
+	private int attachValue(int slot) {
+		return switch (slot) {
+			case 0 -> attachSize;
+			case 1 -> attachHeight;
+			case 2 -> attachStyle;
+			default -> attachRoof;
+		};
+	}
+
+	/** 付ける種類の遺伝子の値に読みかえた値（読み方が無ければ {@code fallback}）。 */
+	private int reading(int slot, int fallback) {
+		Attachable.Reading r = attach.attachable().attachReadings().get(slot);
+		return r == null ? fallback : r.values()[attachValue(slot)];
+	}
+
+	/** 塔の太さ。 */
+	public int towerGirth() {
+		return reading(0, 3 + 2 * attachSize);
+	}
+
+	/** 塔の平面（0 四角・1 角を落とした四角・2 八角）。 */
+	public int towerPlan() {
+		return reading(2, attachStyle);
+	}
+
+	/** 塔の屋根（塔の遺伝子 {@code roof_shape} と同じ読み方）。 */
+	public RoofShape towerRoof() {
+		return switch (reading(3, 0)) {
+			case 1 -> RoofShape.FLAT;
+			case 2 -> RoofShape.GABLE;
+			case 3 -> RoofShape.DOME;
+			default -> RoofShape.SPIRE;
+		};
+	}
+
+	/** 塔の箱（共にする壁を含む）：{x0, z0, x1, z1}。 */
+	public int[] towerBox() {
+		int s = towerGirth();
+		int bx0 = attachLeft() ? x0() - s + 1 : x1();
+		int bz0 = attachFront() ? z1() - s + 1 : z0();
+		return new int[] {bx0, bz0, bx0 + s - 1, bz0 + s - 1};
+	}
+
+	/** 塔の上の部屋の床（本体の屋根のてっぺんと同じ・2 上・4 上）。 */
+	public int towerRoomY() {
+		return roofTopY() + 2 * attachHeight;
+	}
+
+	/** 塔のてっぺんの床（上の部屋は高さ 3）。 */
+	public int towerTopY() {
+		return towerRoomY() + 4;
+	}
+
+	public int[][] towerRoofLevels() {
+		int s = towerGirth();
+		return Roof.levels(towerRoof(), s, s, 1, true);
+	}
+
+	public int towerHeight() {
+		if (towerRoof() == RoofShape.FLAT) return towerTopY() + 2;
+		return towerTopY() + 1 + Roof.max(towerRoofLevels()) + 1;
+	}
+
+	/** 庭に置く物の敷地（小屋の敷地の角。付ける種類の最小より小さければ null）。 */
+	private Site yardSite() {
+		Site min = attach.builder().minSite();
+		int w = Math.min(site.width(), YARD_SITE), d = Math.min(site.depth(), YARD_SITE);
+		if (w < min.width() || d < min.depth() || site.height() < min.height()) return null;
+		return new Site(w, d, site.height());
+	}
+
+	/** 庭に置く物の組み立て（付ける物だけの敷地。組み立てられなければ null）。 */
+	public Layout yardLayout() {
+		int[] key = {attachIndex, attachSize, attachHeight, attachStyle, attachRoof};
+		if (!Arrays.equals(key, yardKey)) {
+			yardKey = key;
+			Site s = yardSite();
+			yardLayout = s == null ? null
+					: attach.builder().build(attach.attachable().attachGenome(genome, new int[] {attachSize, attachHeight, attachStyle, attachRoof}), s, lookup);
+			yardBox = yardLayout == null ? null : box(yardLayout.grid());
+		}
+		return yardLayout;
+	}
+
+	/** 庭に置く物の、ブロックのある所の箱（付ける物だけの敷地の中）：{x0, z0, x1, z1}。無ければ null。 */
+	public int[] yardBox() {
+		yardLayout();
+		return yardBox;
+	}
+
+	/** 庭に置く物の箱の、小屋の敷地での西・北のはし：{x, z}。 */
+	public int[] yardOrigin() {
+		int[] b = yardBox();
+		int fw = b[2] - b[0] + 1, fd = b[3] - b[1] + 1;
+		return new int[] {attachLeft() ? 0 : site.width() - fw, attachFront() ? site.depth() - fd : 0};
+	}
+
+	private static int[] box(RoleGrid g) {
+		int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, -1, -1};
+		g.forEach((x, y, z, cell) -> {
+			if (cell.role() == BuildingRole.KEEP) return;
+			b[0] = Math.min(b[0], x);
+			b[1] = Math.min(b[1], z);
+			b[2] = Math.max(b[2], x);
+			b[3] = Math.max(b[3], z);
+		});
+		return b[2] < 0 ? null : b;
 	}
 
 	/** 張り出しが付く本体の壁の長さ。 */

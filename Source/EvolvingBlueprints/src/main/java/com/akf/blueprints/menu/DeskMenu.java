@@ -45,6 +45,11 @@ public class DeskMenu extends AbstractContainerMenu {
 		return pos;
 	}
 
+	/** サーバーだけ：開いた机（クライアントでは null）。 */
+	public @Nullable DraftingDeskBlockEntity desk() {
+		return desk;
+	}
+
 	public @Nullable DeskView view() {
 		return view;
 	}

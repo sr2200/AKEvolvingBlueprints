@@ -49,6 +49,25 @@ class BlueprintComponentTest {
 		assertEquals(plain, BlueprintComponent.CODEC.parse(JsonOps.INSTANCE, written).getOrThrow());
 	}
 
+	/** T61：区画図の中の建物（members）を書いて読み直すと同じ。中の設計図の members は捨てる。 */
+	@Test
+	void membersRoundTripAndAreNotNested() {
+		BlueprintComponent house = BlueprintComponent.of(COTTAGE, PLAINS, Genome.of(Map.of("width", 7)), new Site(9, 9, 12), null, 0);
+		BlueprintComponent village = BlueprintComponent.of(net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "village"), PLAINS,
+				Genome.EMPTY, new Site(31, 31, 16), null, 3).withMembers(List.of(house, house.withName("Shop")));
+		JsonElement json = BlueprintComponent.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();
+		assertEquals(village, BlueprintComponent.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(2, village.members().size());
+		BlueprintComponent nested = house.withMembers(List.of(village));
+		assertTrue(nested.members().getFirst().members().isEmpty(), "中の設計図は members を持たない");
+		assertEquals(BlueprintComponent.MAX_MEMBERS, house.withMembers(List.of(house, house, house, house, house)).members().size());
+		// 机に設計図が無くても、members から組み立てられる
+		Definitions defs = TestDefinitions.bundled().definitions();
+		BuiltBlueprint b = BuiltBlueprint.build(village, defs).orElseThrow();
+		assertTrue(b.layout().rooms().size() >= 1);
+		assertTrue(b.requiredMaterials().size() > 1);
+	}
+
 	@Test
 	void readsMinimalOldData() {
 		BlueprintComponent bp = decode("""
@@ -86,7 +105,7 @@ class BlueprintComponentTest {
 	void unknownKindOrPalette() {
 		Definitions defs = TestDefinitions.bundled().definitions();
 		BlueprintComponent noKind = decode("""
-				{"kind": "ak_blueprints:castle", "palette": "ak_blueprints:plains", "site": {"width": 9, "depth": 9, "height": 12}}""");
+				{"kind": "ak_blueprints:spaceship", "palette": "ak_blueprints:plains", "site": {"width": 9, "depth": 9, "height": 12}}""");
 		assertTrue(BuiltBlueprint.build(noKind, defs).isEmpty());
 		BlueprintComponent noPalette = decode("""
 				{"kind": "ak_blueprints:tower", "palette": "other:gone", "site": {"width": 9, "depth": 9, "height": 20}}""");

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 class DeskStateTest {
 	private static final Identifier COTTAGE = Identifier.fromNamespaceAndPath("ak_blueprints", "cottage");
 	private static final Identifier TOWER = Identifier.fromNamespaceAndPath("ak_blueprints", "tower");
+	private static final Identifier WELL = Identifier.fromNamespaceAndPath("ak_blueprints", "well");
 	private static final Identifier PLAINS = Identifier.fromNamespaceAndPath("ak_blueprints", "plains");
 	private static final Identifier DESERT = Identifier.fromNamespaceAndPath("ak_blueprints", "desert");
 
@@ -160,10 +161,10 @@ class DeskStateTest {
 
 	private void assertDistinctRoles(String when) {
 		DeskState.Resolved r = desk.resolve(defs).orElseThrow();
-		var lookup = r.palette().lookup();
 		List<Genome> all = desk.current().candidates();
 		for (int i = 0; i < all.size(); i++) {
 			Genome g = all.get(i);
+			var lookup = r.palette().lookup().forGenome(g); // 色でしぼった候補（R63）
 			if (when.equals("next") && i == 0) continue; // 選んだ案はそのまま残す
 			String wall = lookup.material("wall", g.get("wall", 0));
 			for (String other : List.of("frame", "trim_mat")) {
@@ -172,6 +173,8 @@ class DeskStateTest {
 				for (int k = 0; k < r.palette().count(other); k++) canDiffer |= !wall.equals(lookup.material(other, k));
 				if (canDiffer) assertNotEquals(wall, m, when + " slot " + i + " " + other + " " + g);
 			}
+			int main = g.get("main_color", 0);
+			if (main != 0) assertNotEquals(main, g.get("accent_color", 0), when + " slot " + i + " colors " + g);
 		}
 	}
 
@@ -182,7 +185,7 @@ class DeskStateTest {
 		Genome after = desk.current().candidates().get(0);
 		assertEquals(DESERT, desk.current().palette());
 		for (var gene : desk.resolve(defs).orElseThrow().spec().genes()) {
-			if (gene.group().equals("materials")) {
+			if (gene.group().equals("materials") && !com.akf.blueprints.core.layout.MaterialGenes.COLOR_GENES.contains(gene.name())) {
 				assertTrue(after.get(gene.name(), -1) <= palette(DESERT).count(gene.name()) - 1, gene.name());
 			} else {
 				assertEquals(before.get(gene.name(), -1), after.get(gene.name(), -1), gene.name());
@@ -204,6 +207,28 @@ class DeskStateTest {
 		assertEquals(Optional.of(Notice.NO_KIND), desk.setKind(defs, Identifier.fromNamespaceAndPath("x", "y"), random));
 	}
 
+	/** T55：種類のおすすめの様式（default_palette、R62）は、今の組がバイオームの組の時だけ使う。 */
+	@Test
+	void defaultPaletteOnlyReplacesBiomePalettes() {
+		var kinds = TestDefinitions.read("kind");
+		Identifier japanese = Identifier.fromNamespaceAndPath("ak_blueprints", "japanese");
+		Identifier italian = Identifier.fromNamespaceAndPath("ak_blueprints", "italian");
+		kinds.get(TOWER).getAsJsonObject().addProperty("default_palette", japanese.toString());
+		Definitions d = TestDefinitions.build(kinds, TestDefinitions.read("palette"), TestDefinitions.read("material"), TestDefinitions.read("decoration"))
+				.definitions();
+		assertEquals(Optional.of(japanese), d.kind(TOWER).orElseThrow().defaultPalette());
+		DeskState a = new DeskState();
+		a.start(d.kind(COTTAGE).orElseThrow(), d.palette(PLAINS).orElseThrow(), random);
+		a.setKind(d, TOWER, random);
+		assertEquals(japanese, a.current().palette(), "バイオームの組なら、おすすめの様式にする");
+		DeskState b = new DeskState();
+		b.start(d.kind(COTTAGE).orElseThrow(), d.palette(italian).orElseThrow(), random);
+		b.setKind(d, TOWER, random);
+		assertEquals(italian, b.current().palette(), "様式を選んでいれば変えない");
+		a.setKind(d, COTTAGE, random);
+		assertEquals(japanese, a.current().palette(), "おすすめの無い種類では今の組のまま");
+	}
+
 	@Test
 	void siteIsClampedToKind() {
 		// 種類の max_site と設定の max_* の小さい方まで
@@ -212,6 +237,9 @@ class DeskStateTest {
 		assertEquals(max.width(), desk.site().width());
 		assertEquals(5, desk.site().depth());
 		assertEquals(max.height(), desk.site().height());
+		// T46：「−」は種類の min_site まで（小屋は省いているので 5×5×8）
+		desk.setSite(defs, 1, 1, 1);
+		assertEquals(kind(COTTAGE).minSite(), desk.site());
 	}
 
 	@Test
@@ -244,6 +272,76 @@ class DeskStateTest {
 		loaded.load(old);
 		assertEquals(com.akf.blueprints.core.evolve.Origin.UNKNOWN, loaded.current().origin(0));
 		assertEquals(com.akf.blueprints.core.evolve.Origin.UNKNOWN, loaded.current().origin(99));
+	}
+
+	/** T56：机で色を選ぶと、全部の案と親がその色になり、突然変異で変わらず、保存して読み直しても残る（R63）。おまかせで外れる。 */
+	@Test
+	void chosenColorsStick() {
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		assertEquals(Optional.empty(), desk.setColor(defs, "main_color", 3));
+		assertEquals(Optional.empty(), desk.setColor(defs, "accent_color", 3));
+		for (Genome g : desk.current().candidates()) {
+			assertEquals(3, g.get("main_color", 0));
+			assertEquals(3, g.get("accent_color", 0), "両方選んだら同じでも動かさない");
+		}
+		assertEquals(3, desk.current().parent().orElseThrow().get("main_color", 0));
+		desk.setColor(defs, "accent_color", 8);
+		for (int round = 0; round < 10; round++) {
+			desk.select(round % 4, false);
+			desk.next(defs, null, random);
+			desk.reject(defs, random);
+			for (Genome g : desk.current().candidates()) {
+				assertEquals(3, g.get("main_color", 0), "突然変異で変えない");
+				assertEquals(8, g.get("accent_color", 0));
+			}
+		}
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(java.util.Map.of("main_color", 3, "accent_color", 8), loaded.fixedColors());
+		loaded.setColor(defs, "main_color", 0);
+		assertEquals(java.util.Map.of("accent_color", 8), loaded.fixedColors(), "おまかせで外れる");
+		for (Genome g : loaded.current().candidates()) assertEquals(0, g.get("main_color", -1));
+		json.getAsJsonObject().remove("fixed_colors");
+		DeskState old = new DeskState();
+		old.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertTrue(old.fixedColors().isEmpty(), "前の版の机は選んでいない");
+	}
+
+	/** T67：屋根の形を決めると、全部の案と親がその形になり、後の世代でも変わらず、保存しても残る。おまかせ（-1）で外れる（R72）。 */
+	@Test
+	void chosenRoofSticks() {
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		assertEquals(Optional.empty(), desk.setColor(defs, DeskState.ROOF_SHAPE, 5));
+		for (Genome g : desk.current().candidates()) assertEquals(5, g.get("roof_shape", 0));
+		assertEquals(5, desk.current().parent().orElseThrow().get("roof_shape", 0));
+		for (int round = 0; round < 10; round++) {
+			desk.select(round % 4, false);
+			desk.select((round + 1) % 4, false);
+			desk.next(defs, null, random);
+			desk.reject(defs, random);
+			for (Genome g : desk.current().candidates()) assertEquals(5, g.get("roof_shape", 0), "掛け合わせ・突然変異・野生の案でも変えない");
+		}
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(java.util.Map.of("roof_shape", 5), loaded.fixedColors());
+		loaded.setColor(defs, DeskState.ROOF_SHAPE, -1);
+		assertTrue(loaded.fixedColors().isEmpty(), "おまかせで外れる");
+	}
+
+	/** T66：種類を変えると、止めるの印と決めた屋根の形・色が外れる（R66）。 */
+	@Test
+	void changingKindClearsLocksAndRoof() {
+		desk.toggleLock(defs, "roof");
+		desk.toggleLock(defs, "shape");
+		desk.setColor(defs, DeskState.ROOF_SHAPE, 2);
+		desk.setColor(defs, "main_color", 4);
+		assertEquals(Optional.empty(), desk.setKind(defs, TOWER, random));
+		assertTrue(desk.locks().isEmpty(), "止めるの印は外れる");
+		assertTrue(desk.fixedColors().isEmpty(), "屋根の形も色も外れる");
 	}
 
 	/** T45：前に保存した机の敷地は、既定が変わっても変わらない（R48）。 */
@@ -291,14 +389,51 @@ class DeskStateTest {
 		assertEquals(11, desk.site().width());
 		assertEquals(List.of(new BlueprintComponent.Parent("Lookout", "Sam"), new BlueprintComponent.Parent("Old", "Kim")), desk.lineage());
 
-		// 種類の違う案と枠の設計図は掛け合わせられない
-		desk.setKind(defs, COTTAGE, random);
+		// 種類の違う案と枠の設計図は掛け合わせられない（どちらも小屋でない組。T50）
+		desk.setKind(defs, WELL, random);
 		desk.select(0, false);
 		desk.select(DeskRules.INPUT_SLOT, true);
 		assertEquals(Optional.of(Notice.KIND_MISMATCH), desk.next(defs, input, random));
 		// 枠が空になったら、その選びは外れる
 		desk.inputRemoved();
 		assertEquals(List.of(0), desk.current().selected());
+	}
+
+	@Test
+	void cottageAndTowerMakeAHouseWithATower() {
+		// T50：小屋と付けられる種類（塔）を掛け合わせると、子は小屋で、付ける物が塔になる。どちらを先に選んでも同じ
+		Genome tower = palette(DESERT).specFor(kind(TOWER).spec()).defaults().with("girth", 7).with("plan", 2).with("roof_shape", 3);
+		BlueprintComponent input = new BlueprintComponent(BlueprintComponent.DATA_VERSION, TOWER, DESERT, tower, new BlueprintComponent.SiteSize(11, 11, 24),
+				"Lookout", Optional.empty(), 3, List.of(), false);
+		for (boolean inputFirst : List.of(true, false)) {
+			setUp();
+			Genome house = desk.current().candidates().get(0);
+			if (inputFirst) desk.select(DeskRules.INPUT_SLOT, true);
+			desk.select(0, false);
+			if (!inputFirst) desk.select(DeskRules.INPUT_SLOT, true);
+			assertEquals(Optional.empty(), desk.next(defs, input, random));
+			assertEquals(COTTAGE, desk.current().kind(), "子は小屋");
+			assertEquals(PLAINS, desk.current().palette(), "小屋の材料の組");
+			List<Genome> cs = desk.current().candidates();
+			Genome first = cs.get(0);
+			assertEquals(1, first.get("attach_kind", 0), "塔");
+			assertEquals(2, first.get("attach_size", 0), "太さ 7 → 大");
+			assertEquals(2, first.get("attach_style", 0), "八角");
+			assertEquals(1, first.get("attach_roof", 0), "ドーム");
+			assertEquals(house.get("width", -1), first.get("width", -2), "1つ目は小屋の親のまま");
+			for (int i = 0; i < cs.size() - 1; i++) {
+				if (desk.current().wildSlot() != i) assertEquals(1, cs.get(i).get("attach_kind", 0), "枠 " + i);
+			}
+		}
+
+		// 付ける物のまとまりを止めていれば、うつさない
+		setUp();
+		desk.toggleLock(defs, com.akf.blueprints.core.layout.HouseLayout.ATTACHMENT);
+		Genome house = desk.current().candidates().get(0);
+		desk.select(0, false);
+		desk.select(DeskRules.INPUT_SLOT, true);
+		assertEquals(Optional.empty(), desk.next(defs, input, random));
+		assertEquals(house.get("attach_kind", 0), desk.current().candidates().get(0).get("attach_kind", -1));
 	}
 
 	@Test

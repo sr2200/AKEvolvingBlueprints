@@ -31,7 +31,14 @@ public final class LayoutAppearance implements Appearance {
 	@Override
 	public int difference(Genome a, Genome b) {
 		if (a.equals(b)) return 0;
-		return difference(layout(a), layout(b));
+		// 材料は ID で比べる（色でしぼると、同じ番号でも材料が違う。R63）
+		MaterialLookup la = lookup.forGenome(a), lb = lookup.forGenome(b);
+		return difference(layout(a), layout(b), (gene, i) -> key(la, gene, i), (gene, i) -> key(lb, gene, i));
+	}
+
+	private static String key(MaterialLookup lookup, String gene, int index) {
+		String id = lookup.material(gene, index);
+		return id == null ? String.valueOf(index) : id;
 	}
 
 	private Layout layout(Genome g) {
@@ -46,6 +53,11 @@ public final class LayoutAppearance implements Appearance {
 
 	/** 2つの組み立ての見た目の違い（0〜100）。 */
 	public static int difference(Layout a, Layout b) {
+		return difference(a, b, (gene, i) -> String.valueOf(i), (gene, i) -> String.valueOf(i));
+	}
+
+	/** 材料を {@code ma}・{@code mb}（遺伝子の名前と番号 → 比べる鍵）で比べる見た目の違い。 */
+	static int difference(Layout a, Layout b, MaterialLookup ma, MaterialLookup mb) {
 		RoleGrid ga = a.grid(), gb = b.grid();
 		if (ga.width() != gb.width() || ga.height() != gb.height() || ga.depth() != gb.depth()) return 100;
 		int diff = 0, solidA = 0, solidB = 0;
@@ -56,7 +68,7 @@ public final class LayoutAppearance implements Appearance {
 					if (ca.role().solid()) solidA++;
 					if (cb.role().solid()) solidB++;
 					if (!ca.role().solid() && !cb.role().solid()) continue;
-					if (!ca.equals(cb) || material(a, ca) != material(b, cb)) diff++;
+					if (!ca.equals(cb) || !java.util.Objects.equals(material(a, ca, ma), material(b, cb, mb))) diff++;
 				}
 			}
 		}
@@ -73,10 +85,10 @@ public final class LayoutAppearance implements Appearance {
 		return Cell.of(r.fresh());
 	}
 
-	/** マスの材料の番号（材料を使わない役割は -1）。 */
-	private static int material(Layout l, Cell c) {
-		if (!(c.role() instanceof BuildingRole r)) return -1;
+	/** マスの材料の鍵（材料を使わない役割は null）。 */
+	private static String material(Layout l, Cell c, MaterialLookup keys) {
+		if (!(c.role() instanceof BuildingRole r)) return null;
 		String gene = r.materialGene();
-		return gene == null ? -1 : l.materials().getOrDefault(gene, 0);
+		return gene == null ? null : keys.material(gene, l.materials().getOrDefault(gene, 0));
 	}
 }

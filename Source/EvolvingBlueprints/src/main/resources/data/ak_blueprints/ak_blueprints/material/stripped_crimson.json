@@ -1,4 +1,6 @@
 {
 	"block": "minecraft:stripped_crimson_hyphae",
-	"pillar": "minecraft:stripped_crimson_stem"
+	"pillar": "minecraft:stripped_crimson_stem",
+	"fence": "minecraft:crimson_fence",
+	"fence_gate": "minecraft:crimson_fence_gate"
 }

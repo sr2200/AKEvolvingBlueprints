@@ -1,0 +1,15 @@
+{
+	"index": 8,
+	"dye": "blue",
+	"wall": [
+		"ak_blueprints:blue_concrete",
+		"ak_blueprints:blue_terracotta",
+		"ak_blueprints:lapis_block",
+		"ak_blueprints:dark_prismarine"
+	],
+	"accent": [
+		"ak_blueprints:blue_wool",
+		"ak_blueprints:blue_terracotta",
+		"ak_blueprints:blue_concrete"
+	]
+}

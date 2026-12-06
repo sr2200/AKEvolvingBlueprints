@@ -28,9 +28,10 @@ import net.minecraft.resources.Identifier;
  * @param generation  机で進めた世代の数
  * @param parents     親の記録（2代前まで）
  * @param sample      見本の設計図か（範囲の外の値を残す）
+ * @param members     区画図（R55）の中の建物の設計図（4つまで。区画図でなければ空。中の設計図は members を持たない）
  */
 public record BlueprintComponent(int dataVersion, Identifier kind, Identifier palette, Genome genes, SiteSize site, String name,
-		Optional<Author> author, int generation, List<Parent> parents, boolean sample) {
+		Optional<Author> author, int generation, List<Parent> parents, boolean sample, List<BlueprintComponent> members) {
 	/** 今の形の版。 */
 	public static final int DATA_VERSION = 1;
 
@@ -71,7 +72,7 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 		}
 	}, Genome::values);
 
-	public static final Codec<BlueprintComponent> CODEC = RecordCodecBuilder.create(i -> i.group(
+	public static final Codec<BlueprintComponent> CODEC = Codec.recursive("blueprint", self -> RecordCodecBuilder.create(i -> i.group(
 			// 既定の値つきの optionalFieldOf は既定と同じ値を書かないので、版はいつも書く。無い時は 1
 			Codec.INT.optionalFieldOf("data_version").xmap(v -> v.orElse(1), Optional::of).forGetter(BlueprintComponent::dataVersion),
 			Identifier.CODEC.fieldOf("kind").forGetter(BlueprintComponent::kind),
@@ -82,8 +83,9 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 			Author.CODEC.optionalFieldOf("author").forGetter(BlueprintComponent::author),
 			Codec.INT.optionalFieldOf("generation", 0).forGetter(BlueprintComponent::generation),
 			Parent.CODEC.listOf().optionalFieldOf("parents", List.of()).forGetter(BlueprintComponent::parents),
-			Codec.BOOL.optionalFieldOf("sample", false).forGetter(BlueprintComponent::sample)
-	).apply(i, BlueprintComponent::new));
+			Codec.BOOL.optionalFieldOf("sample", false).forGetter(BlueprintComponent::sample),
+			self.listOf().optionalFieldOf("members", List.of()).forGetter(BlueprintComponent::members)
+	).apply(i, BlueprintComponent::new)));
 
 	public static final StreamCodec<ByteBuf, BlueprintComponent> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
 
@@ -93,6 +95,22 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 		author = author == null ? Optional.empty() : author;
 		generation = Math.max(0, generation);
 		parents = parents == null ? List.of() : List.copyOf(parents);
+		// 中の設計図は members を持たない（区画図の中に区画図は入れない）
+		members = members == null ? List.of() : members.stream().limit(MAX_MEMBERS).map(m -> m.members().isEmpty() ? m : m.withMembers(List.of())).toList();
+	}
+
+	/** 区画図の中の建物の数の上（Q43）。 */
+	public static final int MAX_MEMBERS = 4;
+
+	/** 区画図でない設計図（段階12 より前の形）。 */
+	public BlueprintComponent(int dataVersion, Identifier kind, Identifier palette, Genome genes, SiteSize site, String name, Optional<Author> author,
+			int generation, List<Parent> parents, boolean sample) {
+		this(dataVersion, kind, palette, genes, site, name, author, generation, parents, sample, List.of());
+	}
+
+	/** 区画図の中の建物を入れかえたもの。 */
+	public BlueprintComponent withMembers(List<BlueprintComponent> newMembers) {
+		return new BlueprintComponent(dataVersion, kind, palette, genes, site, name, author, generation, parents, sample, newMembers);
 	}
 
 	/** 机で作った（または野生の）設計図。 */
@@ -101,6 +119,6 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 	}
 
 	public BlueprintComponent withName(String newName) {
-		return new BlueprintComponent(dataVersion, kind, palette, genes, site, newName, author, generation, parents, sample);
+		return new BlueprintComponent(dataVersion, kind, palette, genes, site, newName, author, generation, parents, sample, members);
 	}
 }

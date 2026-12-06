@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * 屋根を作る。屋根の広さ（長方形）のマスごとに「何段目か」を決め（高さの表）、それを階段・ハーフブロック・全部のブロックにする。
- * 長方形の添え字は {@code [i][j]}（i が x、j が z）。
+ * 長方形の添え字は {@code [i][j]}（i が x、j が z）。段が -1 のマスは屋根が無い（いくつかの屋根を重ねた表。R53）。
  */
 public final class Roof {
 	private Roof() {
@@ -35,24 +35,32 @@ public final class Roof {
 				int dx = Math.min(i, rw - 1 - i), dz = Math.min(j, rd - 1 - j);
 				int across = ridgeAlongX ? dz : dx, along = ridgeAlongX ? dx : dz;
 				lv[i][j] = switch (shape) {
-					case GABLE -> across / p;
+					case GABLE, STEP_GABLE -> across / p;
 					case HIP -> Math.min(dx, dz) / p;
 					case SHED -> (ridgeAlongX ? rd - 1 - j : rw - 1 - i) / p;
-					case FLAT -> 0;
+					case FLAT, FALSE_FRONT -> 0;
 					case GAMBREL -> gambrel(across, (acrossLen + 1) / 2, p);
 					case SPIRE -> 2 * Math.min(dx, dz) / p;
 					case HIP_GABLE -> (along >= k ? across : Math.min(across, along)) / p;
 					case MANSARD -> gambrel(Math.min(dx, dz), (Math.min(rw, rd) + 1) / 2, p);
 					case SAWTOOTH -> ((ridgeAlongX ? i : j) % SAW_TOOTH) / p;
 					case CURVED -> Math.max(0, across - 1) / p;
-					case DOME -> {
-						int c = Math.max(0, r - Math.min(dx, dz));
-						yield (int) Math.sqrt((double) (r * r - c * c)); // 整数の平方根（r は小さいので double で足りる）
+					case DOME -> dome(r, Math.min(dx, dz));
+					case ONION -> {
+						// ドームのてっぺんの近くを、とがらせて高くする
+						int m = Math.min(dx, dz), d = dome(r, m);
+						yield m >= r - 1 ? d + 2 * (m - (r - 2)) : d;
 					}
 				};
 			}
 		}
 		return lv;
+	}
+
+	/** ドームの段：ふちから {@code m} マス入ったマス（半径 {@code r}）。 */
+	private static int dome(int r, int m) {
+		int c = Math.max(0, r - m);
+		return (int) Math.sqrt((double) (r * r - c * c)); // 整数の平方根（r は小さいので double で足りる）
 	}
 
 	/** のこぎり屋根の1つの歯の長さ。 */
@@ -113,13 +121,14 @@ public final class Roof {
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
 				int level = lv[i][j];
+				if (level < 0) continue; // 屋根の無いマス（重ねた屋根の外。R53）
 				int x = rx0 + i, z = rz0 + j;
 				g.set(x, baseY + level, z, cell(lv, i, j, max));
 				int low = level;
 				Dir lower = Dir.NORTH;
 				for (Dir d : Dir.values()) {
 					int ni = i + d.dx(), nj = j + d.dz();
-					if (ni >= 0 && nj >= 0 && ni < rw && nj < rd && lv[ni][nj] < low) {
+					if (ni >= 0 && nj >= 0 && ni < rw && nj < rd && lv[ni][nj] >= 0 && lv[ni][nj] < low) {
 						low = lv[ni][nj];
 						lower = d;
 					}
@@ -140,7 +149,7 @@ public final class Roof {
 		int rw = lv.length, rd = lv[0].length, n = 0;
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
-				if (i != 0 && j != 0 && i != rw - 1 && j != rd - 1) continue;
+				if (lv[i][j] < 0 || !rim(lv, i, j)) continue;
 				int x = rx0 + i, y = baseY + lv[i][j], z = rz0 + j;
 				if (!g.inBounds(x, y, z)) continue;
 				Cell c = g.get(x, y, z);
@@ -157,6 +166,61 @@ public final class Roof {
 			}
 		}
 		return n;
+	}
+
+	/**
+	 * 屋根の階段（{@link BuildingRole#ROOF}・{@link BuildingRole#ROOF_TRIM}）の角の形を、バニラがまわりの階段から決める形にそろえる。
+	 * いくつかの屋根を重ねた所（谷。R53）では、段の表から決めた形がバニラと違うことがあるため、置き終わった後に当てる（Q13）。
+	 * 決め方はバニラの階段と同じ：向きの先の階段が直角なら外角、向きの反対の階段が直角なら内角。
+	 */
+	public static void matchVanilla(RoleGrid g) {
+		List<int[]> pos = new ArrayList<>();
+		List<Cell> cells = new ArrayList<>();
+		g.forEach((x, y, z, cell) -> {
+			if (cell.role() != BuildingRole.ROOF && cell.role() != BuildingRole.ROOF_TRIM) return;
+			Dir dir = cell.facing();
+			if (dir == null) return;
+			Corner shape = Corner.STRAIGHT;
+			Cell front = stairAt(g, x + dir.dx(), y, z + dir.dz());
+			if (front != null && axis(front.facing()) != axis(dir) && canTake(g, x, y, z, dir, front.facing().opposite())) {
+				shape = front.facing() == dir.counterClockwise() ? Corner.OUTER_LEFT : Corner.OUTER_RIGHT;
+			} else {
+				Cell back = stairAt(g, x - dir.dx(), y, z - dir.dz());
+				if (back != null && axis(back.facing()) != axis(dir) && canTake(g, x, y, z, dir, back.facing())) {
+					shape = back.facing() == dir.counterClockwise() ? Corner.INNER_LEFT : Corner.INNER_RIGHT;
+				}
+			}
+			if (shape != cell.corner()) {
+				pos.add(new int[] {x, y, z});
+				cells.add(new Cell(cell.role(), dir, shape));
+			}
+		});
+		for (int i = 0; i < pos.size(); i++) g.set(pos.get(i)[0], pos.get(i)[1], pos.get(i)[2], cells.get(i));
+	}
+
+	/** 下の半分の階段のマス（屋根・縁取り・中の階段・柱の根元）。無ければ null。 */
+	private static Cell stairAt(RoleGrid g, int x, int y, int z) {
+		if (!g.inBounds(x, y, z)) return null;
+		Cell c = g.get(x, y, z);
+		if (c == null || c.facing() == null) return null;
+		var r = c.role();
+		return r == BuildingRole.ROOF || r == BuildingRole.ROOF_TRIM || r == BuildingRole.STAIR || r == BuildingRole.DECOR_POST_BASE ? c : null;
+	}
+
+	private static boolean canTake(RoleGrid g, int x, int y, int z, Dir facing, Dir side) {
+		Cell n = stairAt(g, x + side.dx(), y, z + side.dz());
+		return n == null || n.facing() != facing;
+	}
+
+	private static boolean axis(Dir d) {
+		return d.dx() != 0;
+	}
+
+	/** 屋根のふちのマスか（表のいちばん外か、横の隣に屋根の無いマス（-1）がある）。 */
+	private static boolean rim(int[][] lv, int i, int j) {
+		int rw = lv.length, rd = lv[0].length;
+		if (i == 0 || j == 0 || i == rw - 1 || j == rd - 1) return true;
+		return lv[i - 1][j] < 0 || lv[i + 1][j] < 0 || lv[i][j - 1] < 0 || lv[i][j + 1] < 0;
 	}
 
 	static boolean open(RoleGrid g, int x, int y, int z) {

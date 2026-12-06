@@ -4,5 +4,7 @@
 	"slab": "minecraft:oak_slab",
 	"pillar": "minecraft:oak_log",
 	"door": "minecraft:oak_door",
-	"trapdoor": "minecraft:oak_trapdoor"
+	"trapdoor": "minecraft:oak_trapdoor",
+	"fence": "minecraft:oak_fence",
+	"fence_gate": "minecraft:oak_fence_gate"
 }

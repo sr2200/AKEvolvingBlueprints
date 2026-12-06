@@ -1,0 +1,107 @@
+{
+	"group": "asia",
+	"colors": ["white", "brown", "black", "gray"],
+	"order": 0,
+	"decoration": "ak_blueprints:japanese",
+	"weights": {
+		"ak_blueprints:cottage": {
+			"roof_shape": [
+				2,
+				2,
+				0,
+				0,
+				0,
+				4,
+				0,
+				0,
+				4,
+				0,
+				0
+			],
+			"engawa": [
+				1,
+				2
+			],
+			"shutters": [
+				1,
+				2
+			],
+			"eaves": [
+				0,
+				1,
+				3
+			],
+			"chimney": [
+				6,
+				0,
+				0,
+				1
+			],
+			"wall_depth": [
+				1,
+				2,
+				0,
+				1
+			]
+		},
+		"ak_blueprints:tower": {
+			"roof_shape": [
+				1,
+				0,
+				3,
+				0,
+				0
+			]
+		}
+	},
+	"roles": {
+		"road_mat": [
+			"ak_blueprints:dirt_path",
+			"ak_blueprints:polished_andesite",
+			"ak_blueprints:stone_bricks"
+		],
+		"wall": [
+			"ak_blueprints:white_concrete",
+			"ak_blueprints:calcite",
+			"ak_blueprints:white_terracotta"
+		],
+		"frame": [
+			"ak_blueprints:stripped_dark_oak",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce"
+		],
+		"roof_mat": [
+			"ak_blueprints:deepslate_tiles",
+			"ak_blueprints:polished_deepslate",
+			"ak_blueprints:dark_oak"
+		],
+		"floor": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:bamboo"
+		],
+		"glass": [
+			"ak_blueprints:white_glass",
+			"ak_blueprints:glass"
+		],
+		"accent": [
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:andesite",
+			"ak_blueprints:cobblestone"
+		],
+		"base_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone_bricks",
+			"ak_blueprints:andesite"
+		],
+		"trim_mat": [
+			"ak_blueprints:dark_oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:deepslate_tiles"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:white_terracotta",
+			"ak_blueprints:calcite"
+		]
+	}
+}

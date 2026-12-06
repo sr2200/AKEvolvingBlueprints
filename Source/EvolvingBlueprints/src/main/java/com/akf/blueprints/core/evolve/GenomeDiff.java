@@ -11,10 +11,11 @@ import java.util.function.Predicate;
 /**
  * 2つの遺伝子の違い（R35 の案の説明、design.md 2.12。I29 の比べる画面でも使う）。種類の一覧にある遺伝子だけを見る。
  * 材料は、似すぎの判定（{@link NextGeneration#SIMILARITY}）と違い、番号の差が 1 でも出す。
+ * どちらかで使わない遺伝子（使う条件に合わない。段階11）は出さない。
  */
 public final class GenomeDiff {
 	/** 目立つ順のまとまり（ここに無いまとまりは後ろ）。 */
-	public static final List<String> GROUP_ORDER = List.of("shape", "roof", "materials", "openings", "decoration");
+	public static final List<String> GROUP_ORDER = List.of("shape", "roof", "attachment", "materials", "openings", "decoration");
 	/** 説明に出す数の上。 */
 	public static final int LIMIT = 3;
 
@@ -41,6 +42,7 @@ public final class GenomeDiff {
 	public static List<Change> diff(KindSpec kind, Genome before, Genome after) {
 		List<Change> out = new ArrayList<>();
 		for (GeneSpec g : kind.genes()) {
+			if (!kind.active(g, before) || !kind.active(g, after)) continue;
 			int b = before.get(g.name(), g.defaultValue()), a = after.get(g.name(), g.defaultValue());
 			if (a != b) out.add(new Change(g.name(), g.group(), b, a, g.swap(), g.max() - g.min() + 1));
 		}

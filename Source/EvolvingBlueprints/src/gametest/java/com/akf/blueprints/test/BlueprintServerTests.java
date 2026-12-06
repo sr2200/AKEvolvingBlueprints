@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  */
 public class BlueprintServerTests {
 	private static final String SITE = "ak_blueprints_test:site";
+	private static final String BIG_SITE = "ak_blueprints_test:big_site";
 	private static final Identifier COTTAGE = Identifier.fromNamespaceAndPath("ak_blueprints", "cottage");
 	private static final Identifier TOWER = Identifier.fromNamespaceAndPath("ak_blueprints", "tower");
 	private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -56,7 +57,7 @@ public class BlueprintServerTests {
 		Definitions defs = Definitions.current();
 		helper.assertTrue(defs.kind(COTTAGE).isPresent(), "cottage is not loaded");
 		helper.assertTrue(defs.kind(TOWER).isPresent(), "tower is not loaded");
-		helper.assertValueEqual(defs.palettes().size(), 9, "palettes");
+		helper.assertValueEqual(defs.palettes().size(), 26, "palettes"); // バイオーム 9・様式 17（R62）
 		helper.assertTrue(defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).isPresent(), "plains is not loaded");
 		helper.succeed();
 	}
@@ -93,6 +94,52 @@ public class BlueprintServerTests {
 		helper.succeed();
 	}
 
+	/**
+	 * T62：小屋・塔のほかの全部の種類と区画図を、コマンドと同じ置き方で建てると完成になる（4つの向き。R55・R58〜R61）。
+	 * 敷地は種類の既定の大きさ。場所は {@code big_site}（32 × 40 × 32）。
+	 */
+	@GameTest(structure = BIG_SITE, maxTicks = 400)
+	public void everyKindIsCompleteWhenBuilt(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+		SplittableRandom random = new SplittableRandom(62);
+		Definitions defs = Definitions.current();
+		List<String> palettes = List.of("plains", "desert", "snowy", "japanese", "modern");
+		List<BlueprintComponent> members = List.of(member(defs, COTTAGE, 11, 11, 12), member(defs, Identifier.fromNamespaceAndPath("ak_blueprints", "well"), 5, 5, 8));
+		List<String> failures = new ArrayList<>();
+		int built = 0;
+		for (KindDef kind : defs.kinds()) {
+			if (kind.id().equals(COTTAGE) || kind.id().equals(TOWER)) continue; // T14 で確かめる
+			var site = kind.defaultSite();
+			for (Direction front : List.of(Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST)) {
+				PaletteDef palette = defs.paletteOrFallback(Identifier.fromNamespaceAndPath("ak_blueprints", palettes.get(random.nextInt(palettes.size())))).orElseThrow();
+				Genome genes = palette.specFor(kind.spec()).random(random);
+				BuiltBlueprint b = BuiltBlueprint.build(kind, palette, genes, site.width(), site.depth(), site.height(), false, members, defs);
+				Rotation rotation = BlueprintPlacer.rotationFor(front);
+				int span = Math.max(b.site().width(), b.site().depth());
+				clear(level, origin, span, b.site().height());
+				BlueprintPlacer.Placed placed = BlueprintPlacer.place(level, origin, b, rotation);
+				Progress.Result r = BlueprintPlacer.progress(level, origin, b, rotation);
+				String what = kind.id().getPath() + " " + palette.id().getPath() + " facing " + front;
+				if (placed.blocks() == 0) failures.add("nothing placed: " + what);
+				else if (r.matched() != r.total()) failures.add(what + " " + r.matched() + "/" + r.total());
+				built++;
+				clear(level, origin, span, b.site().height());
+			}
+		}
+		helper.assertTrue(built >= 4 * 40, "too few kinds were built: " + built);
+		helper.assertTrue(failures.isEmpty(), failures.size() + " buildings are not complete: " + String.join("; ", failures.subList(0, Math.min(8, failures.size()))));
+		helper.succeed();
+	}
+
+	/** 区画図の中の建物の設計図（既定の遺伝子）。 */
+	private static BlueprintComponent member(Definitions defs, Identifier id, int w, int d, int h) {
+		KindDef kind = kind(id);
+		PaletteDef palette = defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).orElseThrow();
+		return new BlueprintComponent(1, id, palette.id(), palette.specFor(kind.spec()).defaults(), new BlueprintComponent.SiteSize(w, d, h), "", java.util.Optional.empty(),
+				0, List.of(), false);
+	}
+
 	/** T15：設計図の付加情報が、アイテムごと保存して読み直しても同じ。 */
 	@GameTest
 	public void blueprintSurvivesSaving(GameTestHelper helper) {
@@ -125,11 +172,12 @@ public class BlueprintServerTests {
 		int checked = 0;
 		KindDef cottage = kind(COTTAGE);
 		KindSpec cottageSpec = palette.specFor(cottage.spec());
-		for (int shape = 0; shape <= 8; shape++) { // R36 で 5〜8 を足した
+		for (int shape = 0; shape <= 10; shape++) { // R36 で 5〜8、R62 で 9・10 を足した
 			for (int ridge = 0; ridge <= 1; ridge++) {
 				for (int pitch = 1; pitch <= 3; pitch++) {
 					Genome g = cottageSpec.defaults().with("width", 7).with("depth", 9).with("roof_shape", shape).with("ridge_dir", ridge)
-							.with("roof_pitch", pitch).with("wing_count", 1).with("wing1_side", shape % 3).with("dormers", 2);
+							.with("roof_pitch", pitch).with("wing_count", 1).with("wing1_side", shape % 3).with("dormers", 2)
+							.with("wing1_height", pitch == 2 ? 1 : 0); // 棟の張り出しの屋根の谷（R53）
 					checked += compareRoof(level, origin, BuiltBlueprint.build(cottage, palette, g, 11, 11, 14, false), mismatches);
 				}
 			}
@@ -137,7 +185,7 @@ public class BlueprintServerTests {
 		KindDef tower = kind(TOWER);
 		KindSpec towerSpec = palette.specFor(tower.spec());
 		for (int plan = 0; plan <= 2; plan++) {
-			for (int shape : new int[]{0, 2, 3}) { // 3 はドーム（R36）
+			for (int shape : new int[]{0, 2, 3, 4}) { // 3 はドーム（R36）、4 は玉ねぎ（R62）
 				Genome g = towerSpec.defaults().with("plan", plan).with("girth", 7).with("height", 14).with("roof_shape", shape);
 				checked += compareRoof(level, origin, BuiltBlueprint.build(tower, palette, g, 11, 11, 22, false), mismatches);
 			}
@@ -145,6 +193,37 @@ public class BlueprintServerTests {
 		helper.assertTrue(checked > 100, "too few roof stairs were checked: " + checked);
 		helper.assertTrue(mismatches.isEmpty(), mismatches.size() + " of " + checked + " roof stairs differ from vanilla: "
 				+ String.join("; ", mismatches.subList(0, Math.min(8, mismatches.size()))));
+		helper.succeed();
+	}
+
+	/** T57：建てた旗に模様が書かれ、旗は差し色の染料の色。合っているかの数え方は模様を見ない（R54）。 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void bannerPatternIsWritten(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+		KindDef kind = kind(COTTAGE);
+		PaletteDef palette = palette("plains");
+		int blue = Definitions.current().colors().stream().filter(c -> c.id().getPath().equals("blue")).findFirst().orElseThrow().index();
+		Genome genome = palette.specFor(kind.spec()).normalize(Genome.of(java.util.Map.of("banner", 1, "banner_pattern", 4, "accent_color", blue)), false);
+		BuiltBlueprint b = BuiltBlueprint.build(kind, palette, genome, 11, 11, 12, false);
+		clear(level, origin);
+		BlueprintPlacer.place(level, origin, b, Rotation.NONE);
+		int[] banners = {0};
+		b.layout().grid().forEach((x, y, z, cell) -> {
+			if (cell.role() != BuildingRole.DECOR_BANNER) return;
+			banners[0]++;
+			BlockPos pos = origin.offset(x, y, z);
+			var entity = level.getBlockEntity(pos);
+			helper.assertTrue(entity instanceof net.minecraft.world.level.block.entity.BannerBlockEntity, "no banner at " + pos);
+			var be = (net.minecraft.world.level.block.entity.BannerBlockEntity) entity;
+			helper.assertValueEqual(be.getBaseColor(), net.minecraft.world.item.DyeColor.BLUE, "banner color");
+			var layers = be.getPatterns().layers();
+			helper.assertValueEqual(layers.size(), 1, "pattern layers");
+			helper.assertTrue(layers.getFirst().pattern().is(Identifier.withDefaultNamespace("cross")), "pattern is cross");
+		});
+		helper.assertTrue(banners[0] > 0, "the house has a banner");
+		Progress.Result progress = BlueprintPlacer.progress(level, origin, b, Rotation.NONE);
+		helper.assertValueEqual(progress.matched(), progress.total(), "complete");
 		helper.succeed();
 	}
 
@@ -171,14 +250,20 @@ public class BlueprintServerTests {
 
 	/** 場所を空気にする（前に建てたものの残りを消す）。 */
 	private static void clear(ServerLevel level, BlockPos origin) {
-		for (BlockPos p : BlockPos.betweenClosed(origin, origin.offset(11, 21, 11))) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
+		clear(level, origin, 12, 22);
+	}
+
+	/** 場所の角から {@code span} × {@code height} × {@code span} を空気にする。 */
+	private static void clear(ServerLevel level, BlockPos origin, int span, int height) {
+		for (BlockPos p : BlockPos.betweenClosed(origin, origin.offset(span - 1, height - 1, span - 1))) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
 	}
 
 	/** いちばん下の、ブロックを置く（空気でも残す所でもない）マスの世界の位置。 */
 	private static BlockPos firstSolid(Layout layout, BlockPos origin) {
 		BlockPos[] found = {null};
 		layout.grid().forEach((x, y, z, cell) -> {
-			if (found[0] == null && !((BuildingRole) cell.role()).open() && cell.role() != BuildingRole.DOOR_UPPER) found[0] = origin.offset(x, y, z);
+			BuildingRole r = com.akf.blueprints.core.layout.MemberRole.base(cell.role());
+			if (found[0] == null && !r.open() && r != BuildingRole.DOOR_UPPER) found[0] = origin.offset(x, y, z);
 		});
 		if (found[0] == null) throw new IllegalStateException("no solid cell");
 		return found[0];

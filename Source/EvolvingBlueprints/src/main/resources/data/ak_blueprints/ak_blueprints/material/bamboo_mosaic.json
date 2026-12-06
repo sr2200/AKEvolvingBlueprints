@@ -1,0 +1,10 @@
+{
+	"block": "minecraft:bamboo_mosaic",
+	"stairs": "minecraft:bamboo_mosaic_stairs",
+	"slab": "minecraft:bamboo_mosaic_slab",
+	"pillar": "minecraft:bamboo_block",
+	"door": "minecraft:bamboo_door",
+	"trapdoor": "minecraft:bamboo_trapdoor",
+	"fence": "minecraft:bamboo_fence",
+	"fence_gate": "minecraft:bamboo_fence_gate"
+}

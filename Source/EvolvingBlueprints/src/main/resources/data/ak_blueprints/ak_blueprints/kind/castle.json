@@ -1,0 +1,266 @@
+{
+	"layout": "castle",
+	"order": 560,
+	"category": "large",
+	"tab": "western",
+	"default_palette": "ak_blueprints:medieval",
+	"default_site": {
+		"width": 27,
+		"depth": 27,
+		"height": 24
+	},
+	"max_site": {
+		"width": 31,
+		"depth": 31,
+		"height": 40
+	},
+	"genes": {
+		"width": {
+			"group": "shape",
+			"min": 15,
+			"max": 29,
+			"default": 21,
+			"fit_site": {
+				"axis": "width",
+				"minus": 2,
+				"at_least": 13
+			}
+		},
+		"depth": {
+			"group": "shape",
+			"min": 15,
+			"max": 29,
+			"default": 21,
+			"fit_site": {
+				"axis": "depth",
+				"minus": 2,
+				"at_least": 13
+			}
+		},
+		"floors": {
+			"group": "shape",
+			"min": 1,
+			"max": 3,
+			"default": 2,
+			"fit_site": {
+				"axis": "height",
+				"minus": 4,
+				"per": 9,
+				"at_least": 3
+			}
+		},
+		"floor_height": {
+			"group": "shape",
+			"min": 3,
+			"max": 5,
+			"default": 3
+		},
+		"foundation": {
+			"group": "shape",
+			"min": 1,
+			"max": 2,
+			"default": 1
+		},
+		"roof_pitch": {
+			"group": "roof",
+			"min": 1,
+			"max": 3,
+			"default": 1
+		},
+		"ridge_dir": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true
+		},
+		"roof_trim": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"door_pos": {
+			"group": "openings",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"window_gap": {
+			"group": "openings",
+			"min": 2,
+			"max": 4,
+			"default": 3
+		},
+		"window_sill": {
+			"group": "openings",
+			"min": 1,
+			"max": 2,
+			"default": 1
+		},
+		"wall_depth": {
+			"group": "openings",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true,
+			"weights": [
+				3,
+				2,
+				2,
+				2
+			]
+		},
+		"wall": {
+			"group": "materials"
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"roof_mat": {
+			"group": "materials"
+		},
+		"floor": {
+			"group": "materials"
+		},
+		"glass": {
+			"group": "materials"
+		},
+		"accent": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"wall_mix_mat": {
+			"group": "materials"
+		},
+		"lights": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"banner": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"lower_wall": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"wall_mix": {
+			"group": "decoration",
+			"min": 0,
+			"max": 3,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"detail": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"attach_place": {
+			"group": "attachment",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true
+		},
+		"attach_size": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"attach_height": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"attach_style": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true
+		},
+		"attach_roof": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true
+		},
+		"main_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		"accent_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		"banner_pattern": {
+			"group": "decoration",
+			"min": 0,
+			"max": 8,
+			"default": 0,
+			"swap": true,
+			"active_if": {
+				"gene": "banner",
+				"min": 1
+			}
+		}
+	}
+}

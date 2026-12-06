@@ -24,7 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * T16：机の画面が開き、案が描かれ（落ちない）、スクリーンショットを撮る（{@code desk_screen}・{@code desk_screen_next}・{@code desk_screen_nine} など）。
- * 案の上を左ボタンでドラッグすると回る（2026-12-05 に直した不具合）。案の数を 9 にすると 9案が3列に並ぶ（R38、T37）。
+ * 案の上を左ボタンでドラッグすると回る（2026-12-05 に直した不具合）。種類を変える確かめは真ん中の小窓に出て、「やめる」で小窓だけ閉じ、Enter で変わる（段階12c-2）。案の数を 9 にすると 9案が3列に並ぶ（R38、T37）。
  * {@code runClientGameTestMinimal} でも同じように動く。
  */
 public class DeskClientGameTest implements FabricClientGameTest {
@@ -37,9 +37,11 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			world.getConnection().waitForChunksRender();
 			if (ClientDefinitions.current().kinds().isEmpty()) throw new AssertionError("definitions were not sent to the client");
 
+			BlockPos[] deskPos = {null};
 			world.getServer().runOnServer(server -> {
 				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
 				BlockPos pos = player.blockPosition().north(2);
+				deskPos[0] = pos;
 				player.level().setBlockAndUpdate(pos, ModBlocks.DRAFTING_DESK.defaultBlockState());
 				if (!(player.level().getBlockEntity(pos) instanceof DraftingDeskBlockEntity desk)) throw new AssertionError("no desk block entity");
 				desk.open(player);
@@ -89,6 +91,34 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_next");
 
+			// 案の比較（R56、段階12e）：掛け合わせの案を親と並べる。親を切りかえ、Esc で閉じる
+			context.runOnClient(c -> {
+				if (c.player.containerMenu instanceof DeskMenu m && m.view().secondParent() == null) throw new AssertionError("no second parent after crossing");
+				call(c.gui.screen(), "openCompare", 0);
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != 0) throw new AssertionError("compare view did not open");
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("desk_compare");
+			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.compare.switch").getString()));
+			context.waitTicks(3);
+			context.runOnClient(c -> {
+				if (!field(c.gui.screen(), "compareSecond", Boolean.class)) throw new AssertionError("parent was not switched");
+			});
+			context.takeScreenshot("desk_compare_second");
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+			context.waitTicks(2);
+			context.runOnClient(c -> {
+				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != -1) throw new AssertionError("Esc did not close the compare view");
+			});
+			// 比べる表示の「戻る」（R68）。開いている間は、世代の「戻る」は押せない
+			context.runOnClient(c -> {
+				call(c.gui.screen(), "openCompare", 0);
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.compare.back").getString());
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != -1) throw new AssertionError("Back did not close the compare view");
+				if (c.player.containerMenu instanceof DeskMenu m && m.view().generation() != 1) throw new AssertionError("the generation moved");
+			});
+
 			// 最初へ：確かめが出て、「戻す」で最初の世代に戻る
 			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.first").getString()));
 			context.waitTicks(2);
@@ -104,18 +134,161 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("desk_screen_nine");
 			context.runOnClient(c -> ModConfig.get().candidateCount = ModConfig.DEFAULT_CANDIDATE_COUNT);
 
-			// 塔に変える
-			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:tower", 0, 0, 0)));
+			// 種類を選ぶと、真ん中に確かめの小窓が出る。種類のボタンの文字は変わらない。「やめる」で小窓だけ閉じる（段階12c-2）
+			String kindBefore = context.computeOnClient(c -> field(c.gui.screen(), "kindButton", Button.class).getMessage().getString());
+			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
+			context.waitTicks(2);
+			context.runOnClient(c -> {
+				if (field(c.gui.screen(), "pendingKind", Object.class) == null) throw new AssertionError("no confirmation");
+				if (!field(c.gui.screen(), "kindButton", Button.class).getMessage().getString().equals(kindBefore)) throw new AssertionError("kind button changed before confirming");
+			});
+			context.takeScreenshot("desk_screen_kind_ask");
+			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.ask.cancel").getString()));
+			context.waitTicks(2);
+			context.runOnClient(c -> {
+				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("cancel closed the desk screen");
+				if (field(c.gui.screen(), "pendingKind", Object.class) != null) throw new AssertionError("confirmation still open");
+				if (!(c.player.containerMenu instanceof DeskMenu m) || m.view().kind().getPath().equals("tower")) throw new AssertionError("kind changed on cancel");
+			});
+			// Esc でも小窓だけ閉じる（机の画面は開いたまま）
+			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
+			context.waitTicks(2);
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+			context.waitTicks(2);
+			context.runOnClient(c -> {
+				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
+				if (field(c.gui.screen(), "pendingKind", Object.class) != null) throw new AssertionError("Esc did not close the confirmation");
+			});
+			// 塔に変える：もう一度選んで Enter
+			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
+			context.waitTicks(2);
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0)));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("tower"), 100);
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_tower");
+
+			// 種類の一覧（3列）を開いて閉じる。井戸に変える（T52。段階11）
+			context.runOnClient(c -> call(c.gui.screen(), "toggleKindList"));
+			context.waitTicks(2);
+			context.takeScreenshot("desk_kind_list");
+			context.runOnClient(c -> call(c.gui.screen(), "toggleKindList"));
+			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:well", 0, 0, 0)));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("well"), 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_well");
+			// 大きな建物（段階11c）：風車に変える
+			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:windmill", 0, 0, 0)));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("windmill"), 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_windmill");
+
+			// 様式の一覧を開いて閉じる（R62、T63）
+			context.runOnClient(c -> call(c.gui.screen(), "togglePaletteList"));
+			context.waitTicks(2);
+			context.takeScreenshot("desk_palette_list");
+			context.runOnClient(c -> call(c.gui.screen(), "togglePaletteList"));
+			context.waitTicks(2);
+
+			// 色の一覧を開いて閉じる。小屋に戻してメインの色を紫・差し色を青にする（R63、段階12d）
+			context.runOnClient(c -> call(c.gui.screen(), "toggleColorList"));
+			context.waitTicks(2);
+			context.takeScreenshot("desk_color_list");
+			context.runOnClient(c -> call(c.gui.screen(), "toggleColorList"));
+			context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:cottage", 0, 0, 0)));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("cottage"), 100);
+			// 色・屋根の小窓（R67・R72）：「戻る」は何も変えず、「決める」で選んだ物を送る
+			context.runOnClient(c -> {
+				call(c.gui.screen(), "toggleColorList");
+				@SuppressWarnings("unchecked")
+				java.util.Map<String, Integer> pending = (java.util.Map<String, Integer>) field(c.gui.screen(), "pendingFixed", java.util.Map.class);
+				pending.put("main_color", 3);
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.color.back").getString());
+				call(c.gui.screen(), "toggleColorList");
+				pending.put("main_color", 9);
+				pending.put("accent_color", 8);
+				pending.put("roof_shape", 2);
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.color.ok").getString());
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().fixedColor("accent_color") == 8
+					&& m.view().fixed("roof_shape", -1) == 2, 100);
+			context.runOnClient(c -> {
+				DeskView v = ((DeskMenu) c.player.containerMenu).view();
+				if (v.fixedColor("main_color") != 9) throw new AssertionError("main color is " + v.fixedColor("main_color"));
+				for (var g : v.candidates()) if (g.get("roof_shape", -1) != 2) throw new AssertionError("roof shape was not applied");
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_colored");
+
+			// 種類の一覧のタブ（段階12f）と、段階12g の種類を1つずつ見る
+			context.runOnClient(c -> call(c.gui.screen(), "toggleKindList"));
+			context.waitTicks(2);
+			context.takeScreenshot("desk_kind_list_tabs");
+			context.runOnClient(c -> call(c.gui.screen(), "toggleKindList"));
+			for (String kind : NEW_KINDS) {
+				context.runOnClient(c -> ClientPlayNetworking.send(new DeskActionC2S(id, "kind", "ak_blueprints:" + kind, 0, 0, 0)));
+				context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals(kind), 100);
+				context.waitTicks(5);
+				context.getInput().setCursorPos(0, 0); // 案の説明が重ならないように
+				context.runOnClient(c -> {
+					setField(c.gui.screen(), "zoomed", 0);
+					call(c.gui.screen(), "refresh");
+				});
+				context.waitTicks(3);
+				context.takeScreenshot("desk_kind_" + kind);
+				context.runOnClient(c -> {
+					setField(c.gui.screen(), "zoomed", -1);
+					call(c.gui.screen(), "refresh");
+				});
+			}
 
 			// 閉じるボタンで閉じる
 			context.runOnClient(c -> press(c.gui.screen(), "×"));
 			context.waitFor(c -> c.gui.screen() == null && !(c.player.containerMenu instanceof DeskMenu), 100);
 			context.waitTicks(2);
+
+			// 区画図（T63、R55）：種類が区画図の机に、小屋と井戸の設計図を入れると建物の枠に入り、案に建物が並ぶ
+			world.getServer().runOnServer(server -> {
+				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+				if (!(player.level().getBlockEntity(deskPos[0]) instanceof DraftingDeskBlockEntity desk)) throw new AssertionError("no desk block entity");
+				for (String kind : java.util.List.of("cottage", "well")) {
+					if (!desk.insert(blueprint(kind)).isEmpty()) throw new AssertionError("a blueprint came back from the member slots");
+				}
+				desk.open(player);
+			});
+			context.waitFor(c -> c.gui.screen() instanceof DraftingDeskScreen && c.player.containerMenu instanceof DeskMenu m && m.view() != null
+					&& m.view().members().size() == 2, 100);
+			context.waitTicks(10);
+			context.runOnClient(c -> {
+				DeskView v = ((DeskMenu) c.player.containerMenu).view();
+				if (!v.kind().getPath().equals("village")) throw new AssertionError("kind is not village: " + v.kind());
+				for (var g : v.candidates()) {
+					if (DeskMeshes.get(v, g).isEmpty()) throw new AssertionError("no village mesh for " + g);
+				}
+			});
+			context.getInput().setCursorPos(0, 0);
+			context.takeScreenshot("desk_screen_village");
+			context.runOnClient(c -> press(c.gui.screen(), "×"));
+			context.waitFor(c -> c.gui.screen() == null && !(c.player.containerMenu instanceof DeskMenu), 100);
+			context.waitTicks(2);
 		}
 	}
+
+	/** 種類 {@code kind} の既定の設計図（平原の材料の組）。サーバーで呼ぶ。 */
+	private static net.minecraft.world.item.ItemStack blueprint(String kind) {
+		var defs = com.akf.blueprints.data.Definitions.current();
+		var k = defs.kind(net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", kind)).orElseThrow();
+		var palette = defs.paletteOrFallback(com.akf.blueprints.data.Definitions.FALLBACK_PALETTE).orElseThrow();
+		var bp = new com.akf.blueprints.item.BlueprintComponent(1, k.id(), palette.id(), palette.specFor(k.spec()).defaults(),
+				com.akf.blueprints.item.BlueprintComponent.SiteSize.of(k.defaultSite()), "", java.util.Optional.empty(), 0, java.util.List.of(), false);
+		return com.akf.blueprints.item.BlueprintItem.create(bp);
+	}
+
+	/** 段階12g の種類（机で見て写真を撮る）。 */
+	private static final java.util.List<String> NEW_KINDS = java.util.List.of("storehouse", "machiya", "farmhouse_thatched", "inn", "temple", "shrine",
+			"pagoda", "japanese_castle", "tea_house", "torii", "stone_lantern", "bell_tower_jp",
+			"tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle",
+			"modern_house", "apartment", "mansion", "office", "shop", "station", "school", "garage", "greenhouse",
+			"wizard_tower", "treehouse", "harbor", "village");
 
 	/** 画面の private なメソッドを呼ぶ（案の欄の場所を知るため）。 */
 	private static Object call(Screen screen, String name, int... args) {
@@ -126,6 +299,39 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			m.setAccessible(true);
 			Object[] values = java.util.Arrays.stream(args).boxed().toArray();
 			return m.invoke(screen, values);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** 種類を選ぶ（一覧で押したのと同じ）。 */
+	private static void choose(Screen screen, String kind) {
+		try {
+			var m = DraftingDeskScreen.class.getDeclaredMethod("choose", net.minecraft.resources.Identifier.class);
+			m.setAccessible(true);
+			m.invoke(screen, net.minecraft.resources.Identifier.parse(kind));
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** 画面の private な欄。 */
+	private static <T> T field(Screen screen, String name, Class<T> type) {
+		try {
+			var f = DraftingDeskScreen.class.getDeclaredField(name);
+			f.setAccessible(true);
+			return type.cast(f.get(screen));
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** 画面の private な欄に入れる。 */
+	private static void setField(Screen screen, String name, Object value) {
+		try {
+			var f = DraftingDeskScreen.class.getDeclaredField(name);
+			f.setAccessible(true);
+			f.set(screen, value);
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError(e);
 		}

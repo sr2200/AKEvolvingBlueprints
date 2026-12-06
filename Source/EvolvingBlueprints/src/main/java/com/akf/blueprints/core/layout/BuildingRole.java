@@ -51,6 +51,8 @@ public enum BuildingRole implements Role {
 	DECOR_SILL(true, false, true, false),
 	/** 柱の根元（R47。本体の四隅の柱の外の、地面の1つ上の階段。材料は土台）。向きは柱の方（高い方）。 */
 	DECOR_POST_BASE(true, false, true, false),
+	/** アーチの窓の上の角（壁の材料の逆さの階段。向きは、階段の高い方＝窓の外のはし。R62）。 */
+	ARCH(true, false, true, false),
 	/**
 	 * 古びた壁・壁に混ぜた材料・土台・差し色（R37。組み立ての最後に、元の役割の一部を置きかえる。{@link Weathering}）。
 	 * 性質は元の役割と同じ。マスの向きは、材料の一式の {@code weathered} のどれを使うかの番号に使う（ブロックに向きは無い）。
@@ -58,7 +60,53 @@ public enum BuildingRole implements Role {
 	WALL_AGED(true, false, true, false),
 	WALL_MIX_AGED(true, false, true, false),
 	FOUNDATION_AGED(true, false, true, false),
-	ACCENT_AGED(true, false, true, false);
+	ACCENT_AGED(true, false, true, false),
+	// ---- 段階11 で足した役割（design.md 2.16。後ろに足すだけにする） ----
+	/** 手すり・欄干・細い柱（材料 {@code frame} の {@code fence}。木はフェンス、石は塀）。跳んで越えられないので「立てない」。 */
+	FENCE(true, false, false, false),
+	/** 戸（材料 {@code frame} の {@code fence_gate}）。向きは通る向き。 */
+	FENCE_GATE(true, true, false, false),
+	/** 水（水源）。歩ける確かめでは通れない。浮きの確かめでは、ブロックの無いマス。 */
+	WATER(false, false, false, false),
+	/** 水車のふち（材料 {@code trim_mat} の {@code block}）。 */
+	WHEEL(true, false, true, false),
+	/** 鎖（飾り {@code chain}）。 */
+	CHAIN(true, true, false, false),
+	/** 置く明かり（飾り {@code lamp}、{@code hanging=false}）。 */
+	DECOR_LAMP(true, true, false, false),
+	/** 吊るす明かり（飾り {@code lamp}、{@code hanging=true}）。 */
+	DECOR_LAMP_HANGING(true, true, false, false),
+	/** 灯台の灯（飾り {@code beacon}。光る全部のブロック）。 */
+	DECOR_BEACON(true, false, true, false),
+	/** 干し草（飾り {@code hay}）。 */
+	HAY(true, false, true, false),
+	/** 風車の布の羽（飾り {@code sail}）。 */
+	SAIL(true, false, true, false),
+	/** 屋台の日よけ（飾り {@code awning}）。マスの向きは候補の番号（2色のしま）。 */
+	AWNING(true, false, true, false),
+	/** 屋台の品物（飾り {@code goods}）。マスの向きは候補の番号。 */
+	DECOR_GOODS(true, false, true, false),
+	// ---- 段階12 で足した役割（design.md 2.17。後ろに足すだけにする） ----
+	/** 木の幹（材料 {@code frame} の {@code pillar}。ツリーハウス）。 */
+	TRUNK(true, false, true, false),
+	/** 葉（飾り {@code leaves}。消えない葉）。 */
+	LEAVES(true, false, true, false),
+	/** 壁の看板（飾り {@code sign}）。向きは、はり付く壁と反対。 */
+	DECOR_SIGN(true, true, false, false),
+	/** 鐘（上から吊る）。向きは鐘の面。 */
+	DECOR_BELL(true, false, false, false),
+	/** 時計の文字盤（飾り {@code clock}）。 */
+	DECOR_CLOCK(true, false, true, false),
+	/** 耕した土。 */
+	FARMLAND(true, false, true, false),
+	/** 作物（飾り {@code crop}。育ちきった形）。耕した土の上だけ。マスの向きは候補の番号。 */
+	CROP(false, true, false, false),
+	/** かまど（飾り {@code furnace}）。向きは前。 */
+	FURNACE(true, false, true, false),
+	/** 道（材料 {@code road_mat}）。 */
+	PATH(true, false, true, false),
+	/** 石垣の上り下りの階段（材料 {@code base_mat} の階段）。向きは高い方。 */
+	BASE_STAIR(true, false, true, false);
 
 	/** 古びる前の役割（古びた役割でなければ、この役割）。 */
 	public BuildingRole fresh() {
@@ -120,13 +168,15 @@ public enum BuildingRole implements Role {
 	 */
 	public String materialGene() {
 		return switch (this) {
-			case FOUNDATION, FOUNDATION_AGED, DECOR_POST_BASE -> "base_mat";
+			case FOUNDATION, FOUNDATION_AGED, DECOR_POST_BASE, BASE_STAIR -> "base_mat";
 			case FLOOR, STAIR -> "floor";
 			case WALL, WALL_AGED -> "wall";
 			case WALL_MIX, WALL_MIX_AGED -> "wall_mix_mat";
-			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER -> "frame";
+			case ARCH -> "wall";
+			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER, FENCE, FENCE_GATE, TRUNK -> "frame";
+			case PATH -> "road_mat";
 			case ROOF, ROOF_EDGE, ROOF_TOP -> "roof_mat";
-			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL -> "trim_mat";
+			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL, WHEEL -> "trim_mat";
 			case WINDOW -> "glass";
 			case ACCENT, ACCENT_AGED -> "accent";
 			default -> null;

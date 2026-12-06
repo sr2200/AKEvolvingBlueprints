@@ -10,7 +10,10 @@ import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.data.KindDef;
 import com.akf.blueprints.data.PaletteDef;
 import com.akf.blueprints.item.BlueprintComponent;
+import com.akf.blueprints.core.layout.VillageLayout;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -53,7 +56,29 @@ public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Si
 		Optional<KindDef> kind = defs.kind(bp.kind());
 		Optional<PaletteDef> palette = defs.paletteOrFallback(bp.palette());
 		if (kind.isEmpty() || palette.isEmpty()) return Optional.empty();
-		return Optional.of(build(kind.get(), palette.get(), bp.genes(), bp.site().width(), bp.site().depth(), bp.site().height(), bp.sample()));
+		return Optional.of(build(kind.get(), palette.get(), bp.genes(), bp.site().width(), bp.site().depth(), bp.site().height(), bp.sample(), bp.members(), defs));
+	}
+
+	/**
+	 * 組み立てる（区画図なら、中の建物の設計図 {@code members} も組み立てて並べる。R55、design.md 2.17）。
+	 * 中の設計図のうち、組み立てられない物（知らない種類・区画図）は、空の枠として扱う。
+	 */
+	public static BuiltBlueprint build(KindDef kind, PaletteDef palette, Genome genes, int width, int depth, int height, boolean sample,
+			List<BlueprintComponent> members, Definitions defs) {
+		if (!(kind.builder() instanceof VillageLayout village)) return build(kind, palette, genes, width, depth, height, sample);
+		KindSpec spec = palette.specFor(kind.spec());
+		Genome genome = spec.normalize(genes, sample);
+		Site site = kind.clampSite(width, depth, height);
+		List<Layout> layouts = new ArrayList<>();
+		List<PaletteResolver> resolvers = new ArrayList<>();
+		for (BlueprintComponent m : members) {
+			boolean nested = defs.kind(m.kind()).map(k -> k.builder() instanceof VillageLayout).orElse(true);
+			Optional<BuiltBlueprint> b = nested ? Optional.empty() : build(m, defs); // cached の中から呼ばれるので、覚えた物は使わない
+			layouts.add(b.map(BuiltBlueprint::layout).orElse(null));
+			resolvers.add(b.map(BuiltBlueprint::resolver).orElse(null));
+		}
+		Layout layout = village.build(genome, site, palette.lookup(), layouts);
+		return new BuiltBlueprint(kind, palette, genome, site, layout, new VillageResolver(palette, layout.materials(), genome, resolvers));
 	}
 
 	/** 組み立てる。遺伝子は種類と材料の組に合わせ（見本なら範囲の外を残す）、敷地は種類の範囲に収める。 */
@@ -62,7 +87,7 @@ public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Si
 		Genome genome = spec.normalize(genes, sample);
 		Site site = kind.clampSite(width, depth, height);
 		Layout layout = kind.builder().build(genome, site, palette.lookup());
-		return new BuiltBlueprint(kind, palette, genome, site, layout, new PaletteResolver(palette, layout.materials()));
+		return new BuiltBlueprint(kind, palette, genome, site, layout, new PaletteResolver(palette, layout.materials(), genome));
 	}
 
 	/** 置く向きに回した組み立ての結果。 */

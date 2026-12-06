@@ -4,6 +4,11 @@
 	],
 	"decoration": "ak_blueprints:jungle",
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:dirt_path",
+			"ak_blueprints:mossy_cobblestone",
+			"ak_blueprints:cobblestone"
+		],
 		"wall": [
 			"ak_blueprints:jungle",
 			"ak_blueprints:stripped_jungle",

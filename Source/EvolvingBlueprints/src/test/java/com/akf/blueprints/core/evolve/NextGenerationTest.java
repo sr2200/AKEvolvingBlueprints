@@ -93,6 +93,66 @@ class NextGenerationTest {
 	}
 
 	@Test
+	void twoSelectedSplitCrossesAndBothMutants() {
+		// T65（R65）：掛け合わせは案の数の半分（切り捨て。1つ以上）、残りは1つ目・2つ目を交互に変えた案。
+		// 掛け合わせた子は、止めていないまとまりが2つ以上なら、どちらの親ともまとまりごと同じにならない
+		assertEquals(2, NextGeneration.crossCount(4));
+		assertEquals(3, NextGeneration.crossCount(6));
+		assertEquals(4, NextGeneration.crossCount(9));
+		assertEquals(1, NextGeneration.crossCount(2));
+		SplittableRandom r = new SplittableRandom(31);
+		for (int count : new int[] {4, 6, 9}) {
+			NextGeneration gen = new NextGeneration(new Settings(count, 0, 2, 20));
+			int crosses = NextGeneration.crossCount(count);
+			for (int i = 0; i < RUNS; i++) {
+				Candidate a = cottage(r), b = cottage(r);
+				Generation g = made(gen.select(List.of(a, b), Change.NORMAL, Set.of(), r));
+				for (int s = 0; s < count; s++) {
+					Origin want = s < crosses ? Origin.CROSSED : (s - crosses) % 2 == 0 ? Origin.MUTATED : Origin.MUTATED_SECOND;
+					assertEquals(want, g.origin(s), "count=" + count + " slot=" + s);
+					if (s >= crosses) continue;
+					Genome c = g.get(s).genome();
+					boolean fromA = false, fromB = false;
+					for (String group : COTTAGE.groups()) {
+						boolean sameA = true, sameB = true;
+						for (GeneSpec spec : COTTAGE.genesIn(group)) {
+							int v = c.get(spec.name(), spec.defaultValue());
+							sameA &= v == a.genome().get(spec.name(), spec.defaultValue());
+							sameB &= v == b.genome().get(spec.name(), spec.defaultValue());
+						}
+						if (sameA && !sameB) fromA = true;
+						if (sameB && !sameA) fromB = true;
+					}
+					// 似すぎの判定で作り直すので、親がまとまりごと同じ時もある。違うまとまりがあれば両方から
+					if (!a.genome().equals(b.genome())) assertTrue(fromA || fromB, "どちらかの親から受け継ぐ");
+				}
+			}
+		}
+	}
+
+	@Test
+	void crossTakesFromBothParents() {
+		// T65（R65）：Crossover.cross は、止めていないまとまりが2つ以上なら、両方の親から1つ以上受け継ぐ
+		SplittableRandom r = new SplittableRandom(32);
+		for (int i = 0; i < RUNS * 5; i++) {
+			Genome a = cottage(r).genome(), b = cottage(r).genome();
+			Genome c = com.akf.blueprints.core.shared.evolve.Crossover.cross(COTTAGE, a, b, Set.of(), r);
+			int fromA = 0, fromB = 0;
+			for (String group : COTTAGE.groups()) {
+				boolean sameA = true;
+				for (GeneSpec spec : COTTAGE.genesIn(group)) sameA &= c.get(spec.name(), spec.defaultValue()) == a.get(spec.name(), spec.defaultValue());
+				boolean sameB = true;
+				for (GeneSpec spec : COTTAGE.genesIn(group)) sameB &= c.get(spec.name(), spec.defaultValue()) == b.get(spec.name(), spec.defaultValue());
+				if (sameA && !sameB) fromA++;
+				if (sameB && !sameA) fromB++;
+			}
+			boolean allDiffer = COTTAGE.groups().stream().allMatch(group -> COTTAGE.genesIn(group).stream()
+					.anyMatch(spec -> a.get(spec.name(), spec.defaultValue()) != b.get(spec.name(), spec.defaultValue())));
+			if (allDiffer) assertTrue(fromA >= 1 && fromB >= 1, "a=" + fromA + " b=" + fromB);
+		}
+	}
+
+	@Test
 	void lockedGroupsStayInEveryCandidateEvenWild() {
 		NextGeneration alwaysWild = new NextGeneration(new Settings(4, 1, 2, 20));
 		SplittableRandom r = new SplittableRandom(4);
@@ -110,8 +170,15 @@ class NextGenerationTest {
 		NextGeneration half = new NextGeneration(new Settings(4, 0.5, 2, 20));
 		SplittableRandom r = new SplittableRandom(5);
 		int wild = 0, runs = 2000;
+		// 1つ選んだ時は、確率が 0 でなければ必ず1つ（R64）
+		for (int i = 0; i < RUNS; i++) {
+			Generation g = made(half.select(List.of(cottage(r)), Change.NORMAL, Set.of(), r));
+			assertTrue(g.wildSlot() >= 1, "1つ選んだ時は必ず野生の案");
+			assertEquals(Origin.WILD, g.origin(g.wildSlot()));
+		}
+		// 2つ選んだ時は確率で
 		for (int i = 0; i < runs; i++) {
-			if (made(half.select(List.of(cottage(r)), Change.NORMAL, Set.of(), r)).wildSlot() >= 0) wild++;
+			if (made(half.select(List.of(cottage(r), cottage(r)), Change.NORMAL, Set.of(), r)).wildSlot() >= 0) wild++;
 		}
 		assertTrue(wild > runs * 0.45 && wild < runs * 0.55, "wild=" + wild);
 		for (int i = 0; i < RUNS; i++) {

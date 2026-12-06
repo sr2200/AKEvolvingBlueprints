@@ -28,8 +28,14 @@ class LayoutChecksTest {
 
 	static Site randomSite(SplittableRandom r) {
 		// 8回に1回は、同梱の種類の max_site（31×31×64）までの大きい敷地（T39）
-		if (r.nextInt(8) == 0) return new Site(r.nextInt(Site.MIN_SIDE, 32), r.nextInt(Site.MIN_SIDE, 32), r.nextInt(Site.MIN_HEIGHT, 65));
-		return new Site(r.nextInt(Site.MIN_SIDE, 16), r.nextInt(Site.MIN_SIDE, 16), r.nextInt(Site.MIN_HEIGHT, 31));
+		if (r.nextInt(8) == 0) return new Site(r.nextInt(Site.DEFAULT_MIN.width(), 32), r.nextInt(Site.DEFAULT_MIN.depth(), 32), r.nextInt(Site.DEFAULT_MIN.height(), 65));
+		return new Site(r.nextInt(Site.DEFAULT_MIN.width(), 16), r.nextInt(Site.DEFAULT_MIN.depth(), 16), r.nextInt(Site.DEFAULT_MIN.height(), 31));
+	}
+
+	/** {@link #randomSite} を、種類の最小の敷地（min_site）より小さくしない（ゲームの中でも、机とコマンドが min_site に収める）。 */
+	static Site randomSite(LayoutBuilder b, SplittableRandom r) {
+		Site s = randomSite(r), min = b.minSite();
+		return new Site(Math.max(min.width(), s.width()), Math.max(min.depth(), s.depth()), Math.max(min.height(), s.height()));
 	}
 
 	static void checkMany(LayoutBuilder builder, long seed) {

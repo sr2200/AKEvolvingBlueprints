@@ -1,0 +1,174 @@
+{
+	"layout": "japanese_castle",
+	"order": 370,
+	"category": "large",
+	"tab": "japanese",
+	"default_palette": "ak_blueprints:japanese",
+	"default_site": {
+		"width": 25,
+		"depth": 25,
+		"height": 36
+	},
+	"max_site": {
+		"width": 31,
+		"depth": 31,
+		"height": 64
+	},
+	"min_site": {
+		"width": 7,
+		"depth": 7,
+		"height": 8
+	},
+	"genes": {
+		"size": {
+			"group": "shape",
+			"min": 9,
+			"max": 15,
+			"default": 11
+		},
+		"tier_count": {
+			"group": "shape",
+			"min": 2,
+			"max": 5,
+			"default": 3
+		},
+		"tier_shrink": {
+			"group": "shape",
+			"min": 1,
+			"max": 2,
+			"default": 1
+		},
+		"tier_height": {
+			"group": "shape",
+			"min": 4,
+			"max": 6,
+			"default": 4
+		},
+		"stone_base": {
+			"group": "shape",
+			"min": 2,
+			"max": 6,
+			"default": 4
+		},
+		"tier_roof": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true
+		},
+		"roof_pitch": {
+			"group": "roof",
+			"min": 1,
+			"max": 3,
+			"default": 1
+		},
+		"eaves": {
+			"group": "roof",
+			"min": 1,
+			"max": 2,
+			"default": 1
+		},
+		"roof_trim": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"window_gap": {
+			"group": "openings",
+			"min": 2,
+			"max": 4,
+			"default": 2
+		},
+		"wall": {
+			"group": "materials"
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"roof_mat": {
+			"group": "materials"
+		},
+		"floor": {
+			"group": "materials"
+		},
+		"glass": {
+			"group": "materials"
+		},
+		"accent": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"wall_mix_mat": {
+			"group": "materials"
+		},
+		"lights": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"wall_mix": {
+			"group": "decoration",
+			"min": 0,
+			"max": 3,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		},
+		"main_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		"accent_color": {
+			"group": "materials",
+			"min": 0,
+			"max": 13,
+			"default": 0,
+			"weights": [
+				26,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		}
+	}
+}

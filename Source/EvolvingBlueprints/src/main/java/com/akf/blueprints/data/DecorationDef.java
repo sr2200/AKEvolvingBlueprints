@@ -22,7 +22,9 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 	public enum Slot {
 		PLANTER, WINDOW_BOX, LIGHT, BANNER, CHIMNEY, LADDER,
 		/** 段階11 で足した（design.md 7.4）。 */
-		LAMP, CHAIN, BEACON, HAY, SAIL, AWNING, GOODS;
+		LAMP, CHAIN, BEACON, HAY, SAIL, AWNING, GOODS,
+		/** 段階12 で足した（design.md 2.17・7.4）。 */
+		LEAVES, SIGN, CLOCK, CROP, FURNACE;
 
 		public String key() {
 			return name().toLowerCase(Locale.ROOT);
@@ -43,6 +45,7 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 			return switch (this) {
 				case AWNING -> List.of(Blocks.WOOL.pick(DyeColor.RED), Blocks.WOOL.pick(DyeColor.WHITE));
 				case GOODS -> List.of(Blocks.BARREL, Blocks.PUMPKIN, Blocks.MELON);
+				case CROP -> List.of(Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES);
 				default -> List.of(single());
 			};
 		}
@@ -62,6 +65,11 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 				case SAIL -> Blocks.WOOL.pick(DyeColor.WHITE);
 				case AWNING -> Blocks.WOOL.pick(DyeColor.RED);
 				case GOODS -> Blocks.BARREL;
+				case LEAVES -> Blocks.OAK_LEAVES;
+				case SIGN -> Blocks.OAK_WALL_SIGN;
+				case CLOCK -> Blocks.TARGET;
+				case CROP -> Blocks.WHEAT;
+				case FURNACE -> Blocks.FURNACE;
 			};
 		}
 	}
@@ -77,13 +85,13 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 		blocks = Collections.unmodifiableMap(copy);
 	}
 
-	/** 候補から {@code pick} 番目（候補の数で割った余り）を選ぶ。候補が無ければ決まったブロック。 */
 	/** 置き場所の候補の数（書いていなければ決まった候補の数）。 */
 	public int size(Slot slot) {
 		List<Block> list = blocks.get(slot);
 		return list == null ? slot.fallbacks().size() : list.size();
 	}
 
+	/** 候補から {@code pick} 番目（候補の数で割った余り）を選ぶ。候補が無ければ決まったブロック。 */
 	public Block pick(Slot slot, int pick) {
 		List<Block> list = blocks.get(slot);
 		if (list == null) list = slot.fallbacks();

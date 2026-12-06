@@ -27,7 +27,7 @@ public final class LighthouseLayout implements LayoutBuilder {
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			new GeneSpec("door_pos", "openings", 0, 3, 0, true),
 			GeneSpec.of("slit_gap", "openings", 2, 5, 3)),
-			SmallKit.materials(BuildingPlan.MATERIAL_GENES.toArray(String[]::new)),
+			SmallKit.materials(BuildingPlan.BUILDING_MATERIAL_GENES.toArray(String[]::new)),
 			List.of(GeneSpec.of("lamp_room", "decoration", 2, 3, 2),
 					GeneSpec.of("gallery", "decoration", 0, 1, 1),
 					new GeneSpec("stripes", "decoration", 0, 2, 2, true),

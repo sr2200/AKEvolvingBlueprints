@@ -26,6 +26,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.properties.BellAttachType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
@@ -40,6 +42,8 @@ import net.minecraft.world.level.block.state.properties.StairsShape;
 public final class PaletteResolver {
 	/** 水のマスに要るアイテム。 */
 	public static final String WATER_BUCKET = "minecraft:water_bucket";
+	/** 耕した土に要るアイテム（土を置いて耕す。段階12）。 */
+	public static final String DIRT = "minecraft:dirt";
 	private final Map<String, MaterialDef> materials = new HashMap<>();
 	private final MaterialDef wall;
 	private final Map<Slot, Block> decorations = new EnumMap<>(Slot.class);
@@ -161,6 +165,18 @@ public final class PaletteResolver {
 			case AWNING -> awning(decorationPick + cell.facing().ordinal()).defaultBlockState();
 			case DECOR_GOODS -> facing(decoration.pick(Slot.GOODS, decorationPick + cell.facing().ordinal()), Direction.SOUTH)
 					.trySetValue(BlockStateProperties.FACING, Direction.UP);
+			// 段階12（design.md 2.17）
+			case TRUNK -> block("frame", Shape.PILLAR);
+			case LEAVES -> decorations.get(Slot.LEAVES).defaultBlockState().trySetValue(BlockStateProperties.PERSISTENT, true);
+			case DECOR_SIGN -> decoration(Slot.SIGN, facing);
+			case DECOR_BELL -> Blocks.BELL.defaultBlockState().trySetValue(BlockStateProperties.HORIZONTAL_FACING, facing)
+					.trySetValue(BlockStateProperties.BELL_ATTACHMENT, BellAttachType.CEILING);
+			case DECOR_CLOCK -> decorations.get(Slot.CLOCK).defaultBlockState();
+			case FARMLAND -> Blocks.FARMLAND.defaultBlockState().trySetValue(BlockStateProperties.MOISTURE, 7);
+			case CROP -> grown(decoration.pick(Slot.CROP, decorationPick + cell.facing().ordinal()));
+			case FURNACE -> decoration(Slot.FURNACE, facing);
+			case PATH -> block("road_mat", Shape.BLOCK);
+			case BASE_STAIR -> stairs("base_mat", facing, Corner.STRAIGHT);
 		};
 	}
 
@@ -174,6 +190,7 @@ public final class PaletteResolver {
 	public String itemId(Cell cell) {
 		if (cell.role() == BuildingRole.DOOR_UPPER) return null;
 		if (cell.role() == BuildingRole.WATER) return WATER_BUCKET;
+		if (cell.role() == BuildingRole.FARMLAND) return DIRT; // 土を置いて耕す
 		BlockState s = state(cell);
 		if (s == null || s.isAir()) return null;
 		Item item = s.getBlock().asItem();
@@ -207,6 +224,11 @@ public final class PaletteResolver {
 		Block accentWool = Blocks.WOOL.pick(accentDye);
 		if (Math.floorMod(pick, decoration.size(Slot.AWNING)) == 0) return accentWool;
 		return b == accentWool ? decoration.pick(Slot.AWNING, 0) : b;
+	}
+
+	/** 作物は育ちきった形。 */
+	private static BlockState grown(Block block) {
+		return block instanceof CropBlock crop ? crop.getStateForAge(crop.getMaxAge()) : block.defaultBlockState();
 	}
 
 	private BlockState aged(String role, Dir variant) {

@@ -227,6 +227,35 @@ class PaletteResolverTest {
 		assertNull(BuildingRole.WATER.materialGene());
 	}
 
+	/** T59：段階12 で足した役割 → ブロック（design.md 2.17）。 */
+	@Test
+	void stage12Roles() {
+		PaletteResolver r = resolver();
+		assertTrue(r.state(Cell.of(BuildingRole.TRUNK)).getBlock().defaultBlockState().hasProperty(BlockStateProperties.AXIS), "幹は原木");
+		BlockState leaves = r.state(Cell.of(BuildingRole.LEAVES));
+		assertTrue(leaves.getValue(BlockStateProperties.PERSISTENT), "消えない葉");
+		BlockState sign = r.state(Cell.of(BuildingRole.DECOR_SIGN, Dir.EAST));
+		assertTrue(sign.getBlock() instanceof net.minecraft.world.level.block.WallSignBlock, sign.toString());
+		assertEquals(Direction.EAST, sign.getValue(BlockStateProperties.HORIZONTAL_FACING));
+		BlockState bell = r.state(Cell.of(BuildingRole.DECOR_BELL, Dir.SOUTH));
+		assertEquals(Blocks.BELL, bell.getBlock());
+		assertEquals(net.minecraft.world.level.block.state.properties.BellAttachType.CEILING, bell.getValue(BlockStateProperties.BELL_ATTACHMENT));
+		assertNotNull(r.state(Cell.of(BuildingRole.DECOR_CLOCK)));
+		assertEquals(Blocks.FARMLAND, r.state(Cell.of(BuildingRole.FARMLAND)).getBlock());
+		assertEquals("minecraft:dirt", r.itemId(Cell.of(BuildingRole.FARMLAND)), "土を置いて耕す");
+		BlockState crop = r.state(Cell.of(BuildingRole.CROP));
+		assertTrue(crop.getBlock() instanceof net.minecraft.world.level.block.CropBlock c && c.isMaxAge(crop), "育ちきった作物 " + crop);
+		assertNotEquals(r.state(Cell.of(BuildingRole.CROP, Dir.NORTH)).getBlock(), r.state(Cell.of(BuildingRole.CROP, Dir.EAST)).getBlock(), "作物は向きの番号で選ぶ");
+		BlockState furnace = r.state(Cell.of(BuildingRole.FURNACE, Dir.WEST));
+		assertEquals(Direction.WEST, furnace.getValue(BlockStateProperties.HORIZONTAL_FACING));
+		assertEquals(plains.material("road_mat", 0).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK), r.state(Cell.of(BuildingRole.PATH)).getBlock());
+		BlockState stair = r.state(Cell.of(BuildingRole.BASE_STAIR, Dir.NORTH));
+		assertTrue(stair.getBlock() instanceof net.minecraft.world.level.block.StairBlock || stair.getBlock() == plains.material("base_mat", 0).getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK), stair.toString());
+		assertEquals("road_mat", BuildingRole.PATH.materialGene());
+		assertEquals("frame", BuildingRole.TRUNK.materialGene());
+		assertEquals("base_mat", BuildingRole.BASE_STAIR.materialGene());
+	}
+
 	/** T49：石の柱と梁は塀。フェンスの無い材料は、壁の材料 → オークのフェンス。 */
 	@Test
 	void fenceFallsBack() {

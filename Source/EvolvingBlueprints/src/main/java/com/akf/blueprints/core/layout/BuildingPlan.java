@@ -9,9 +9,12 @@ import java.util.TreeMap;
 public abstract class BuildingPlan {
 	/** 材料の遺伝子の名前（材料の組の役割）。 */
 	/** 材料の遺伝子（材料の組の役割の名前）。後ろの3つは 2026-12-05 に足した（R41・R42。design.md 2.14）。 */
-	public static final List<String> MATERIAL_GENES = List.of("wall", "frame", "roof_mat", "floor", "glass", "accent", "base_mat", "trim_mat", "wall_mix_mat");
-	/** 材料の組に無くてもよい材料の遺伝子 → 代わりに使う候補の役割（前の版のデータパックも読めるように）。 */
-	public static final Map<String, String> MATERIAL_FALLBACK = Map.of("base_mat", "accent", "trim_mat", "frame", "wall_mix_mat", "wall");
+	public static final List<String> MATERIAL_GENES = List.of("wall", "frame", "roof_mat", "floor", "glass", "accent", "base_mat", "trim_mat", "wall_mix_mat",
+			"road_mat");
+	/** 建物の材料の遺伝子（道 {@code road_mat} を除く。段階12 より前の種類が遺伝子に持つ一覧）。 */
+	public static final List<String> BUILDING_MATERIAL_GENES = MATERIAL_GENES.subList(0, MATERIAL_GENES.indexOf("road_mat"));
+	/** 材料の組に無くてもよい材料の遺伝子 → 代わりに使う候補の役割（前の版のデータパックも読めるように。道は段階12）。 */
+	public static final Map<String, String> MATERIAL_FALLBACK = Map.of("base_mat", "accent", "trim_mat", "frame", "wall_mix_mat", "wall", "road_mat", "base_mat");
 
 	public final Site site;
 	public final MaterialLookup lookup;

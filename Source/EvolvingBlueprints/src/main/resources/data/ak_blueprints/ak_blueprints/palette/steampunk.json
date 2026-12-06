@@ -27,6 +27,11 @@
 		}
 	},
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:polished_deepslate",
+			"ak_blueprints:cobbled_deepslate",
+			"ak_blueprints:stone_bricks"
+		],
 		"wall": [
 			"ak_blueprints:exposed_copper",
 			"ak_blueprints:bricks",

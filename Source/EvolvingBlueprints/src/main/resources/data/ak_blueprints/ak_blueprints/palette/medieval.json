@@ -23,6 +23,11 @@
 		}
 	},
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:dirt_path",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:stone_bricks"
+		],
 		"wall": [
 			"ak_blueprints:cobblestone",
 			"ak_blueprints:stone_bricks",

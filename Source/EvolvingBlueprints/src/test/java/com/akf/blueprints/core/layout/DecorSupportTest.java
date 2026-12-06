@@ -26,6 +26,26 @@ class DecorSupportTest {
 		assertEquals(BuildingRole.AIR, g.role(2, 1, 2), "空気の前の旗は取る");
 	}
 
+	/** T59：作物は耕した土の上だけ、鐘は上がはり付ける役割の所だけ。看板も壁にはり付く（段階12f）。 */
+	@Test
+	void cropsNeedFarmlandAndBellsNeedACeiling() {
+		RoleGrid g = new RoleGrid(3, 3, 3, BuildingRole.AIR);
+		g.set(0, 0, 0, BuildingRole.FARMLAND);
+		g.set(0, 1, 0, BuildingRole.CROP);
+		g.set(1, 0, 0, BuildingRole.FLOOR);
+		g.set(1, 1, 0, BuildingRole.CROP);
+		g.set(0, 2, 2, BuildingRole.FRAME);
+		g.set(0, 1, 2, BuildingRole.DECOR_BELL);
+		g.set(2, 1, 2, BuildingRole.DECOR_BELL);
+		g.set(2, 1, 1, Cell.of(BuildingRole.DECOR_SIGN, Dir.SOUTH));
+		assertEquals(3, DecorSupport.prune(g));
+		assertEquals(BuildingRole.CROP, g.role(0, 1, 0), "耕した土の上の作物は残る");
+		assertEquals(BuildingRole.AIR, g.role(1, 1, 0), "床の上の作物は取る");
+		assertEquals(BuildingRole.DECOR_BELL, g.role(0, 1, 2), "柱から吊る鐘は残る");
+		assertEquals(BuildingRole.AIR, g.role(2, 1, 2), "上に何も無い鐘は取る");
+		assertEquals(BuildingRole.AIR, g.role(2, 1, 1), "後ろに壁の無い看板は取る");
+	}
+
 	@Test
 	void everyCottageHangsDecorOnWalls() {
 		checkMany(Layouts.COTTAGE, 31);

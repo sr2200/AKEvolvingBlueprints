@@ -215,6 +215,23 @@ class DefinitionsTest {
 	}
 
 	@Test
+	void kindsReadTab() {
+		// T59：tab を読む。省くと basic、知らないタブは basic にして警告（段階12f、design.md 7.1）
+		String site = "\"default_site\": {\"width\": 9, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";
+		String genes = "\"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 9}}";
+		Map<Identifier, JsonElement> k = new LinkedHashMap<>();
+		k.putAll(TestDefinitions.one("plain", "{\"layout\": \"cottage\", " + genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("jp", "{\"layout\": \"cottage\", \"tab\": \"japanese\", " + genes + ", " + site + "}"));
+		k.putAll(TestDefinitions.one("odd", "{\"layout\": \"cottage\", \"tab\": \"space\", " + genes + ", " + site + "}"));
+		Definitions.Loaded r = build(k, Map.of(), Map.of(), Map.of());
+		Definitions d = r.definitions();
+		assertEquals(KindDef.Tab.BASIC, d.kind(id("plain")).orElseThrow().tab());
+		assertEquals(KindDef.Tab.JAPANESE, d.kind(id("jp")).orElseThrow().tab());
+		assertEquals(KindDef.Tab.BASIC, d.kind(id("odd")).orElseThrow().tab(), "知らないタブは基本");
+		assertEquals(1, r.warnings().size(), r.warnings().toString());
+	}
+
+	@Test
 	void kindsReadOrderCategoryAndMinSite() {
 		// T46：order・category・min_site を読む。おかしな値の種類は読まない（段階11、design.md 7.1）
 		String site = "\"default_site\": {\"width\": 2, \"depth\": 9, \"height\": 12}, \"max_site\": {\"width\": 15, \"depth\": 15, \"height\": 30}";

@@ -34,6 +34,11 @@
 		}
 	},
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:terracotta"
+		],
 		"wall": [
 			"ak_blueprints:smooth_sandstone",
 			"ak_blueprints:yellow_terracotta",

@@ -48,5 +48,22 @@
 		"minecraft:barrel",
 		"minecraft:hay_block",
 		"minecraft:decorated_pot"
+	],
+	"leaves": [
+		"minecraft:acacia_leaves"
+	],
+	"sign": [
+		"minecraft:birch_wall_sign"
+	],
+	"clock": [
+		"minecraft:chiseled_sandstone"
+	],
+	"crop": [
+		"minecraft:wheat",
+		"minecraft:beetroots"
+	],
+	"furnace": [
+		"minecraft:furnace",
+		"minecraft:smoker"
 	]
 }

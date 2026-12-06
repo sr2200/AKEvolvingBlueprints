@@ -39,6 +39,11 @@
 		}
 	},
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:stone_bricks"
+		],
 		"wall": [
 			"ak_blueprints:smooth_quartz",
 			"ak_blueprints:calcite",

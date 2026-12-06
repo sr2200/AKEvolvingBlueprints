@@ -5,6 +5,11 @@
 	],
 	"decoration": "ak_blueprints:desert",
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:smooth_sandstone",
+			"ak_blueprints:cut_sandstone",
+			"ak_blueprints:sandstone"
+		],
 		"wall": [
 			"ak_blueprints:smooth_sandstone",
 			"ak_blueprints:cut_sandstone",

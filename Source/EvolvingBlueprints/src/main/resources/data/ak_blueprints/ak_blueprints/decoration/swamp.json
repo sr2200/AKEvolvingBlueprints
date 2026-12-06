@@ -47,5 +47,22 @@
 	"goods": [
 		"minecraft:barrel",
 		"minecraft:pumpkin"
+	],
+	"leaves": [
+		"minecraft:mangrove_leaves"
+	],
+	"sign": [
+		"minecraft:mangrove_wall_sign"
+	],
+	"clock": [
+		"minecraft:target"
+	],
+	"crop": [
+		"minecraft:beetroots",
+		"minecraft:potatoes"
+	],
+	"furnace": [
+		"minecraft:furnace",
+		"minecraft:smoker"
 	]
 }

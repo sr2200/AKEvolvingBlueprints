@@ -49,5 +49,23 @@
 	"goods": [
 		"minecraft:barrel",
 		"minecraft:nether_wart_block"
+	],
+	"leaves": [
+		"minecraft:nether_wart_block",
+		"minecraft:warped_wart_block"
+	],
+	"sign": [
+		"minecraft:crimson_wall_sign"
+	],
+	"clock": [
+		"minecraft:shroomlight"
+	],
+	"crop": [
+		"minecraft:potatoes",
+		"minecraft:beetroots"
+	],
+	"furnace": [
+		"minecraft:blast_furnace",
+		"minecraft:furnace"
 	]
 }

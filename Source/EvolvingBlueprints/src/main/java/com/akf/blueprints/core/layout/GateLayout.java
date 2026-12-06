@@ -40,7 +40,7 @@ public final class GateLayout implements LayoutBuilder {
 			new GeneSpec("arch", "openings", 0, 1, 1, true),
 			GeneSpec.of("doors", "openings", 0, 1, 0),
 			GeneSpec.of("slit_gap", "openings", 2, 5, 3).withActiveIf(new GeneSpec.ActiveIf("towers", 2))),
-			SmallKit.materials(BuildingPlan.MATERIAL_GENES.toArray(String[]::new)),
+			SmallKit.materials(BuildingPlan.BUILDING_MATERIAL_GENES.toArray(String[]::new)),
 			List.of(GeneSpec.of("walkway", "decoration", 0, 1, 1),
 					GeneSpec.of("banner", "decoration", 0, 1, 0),
 					GeneSpec.of("lights", "decoration", 0, 1, 0),

@@ -46,6 +46,11 @@
 		}
 	},
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:smooth_stone",
+			"ak_blueprints:light_gray_concrete",
+			"ak_blueprints:polished_andesite"
+		],
 		"wall": [
 			"ak_blueprints:white_concrete",
 			"ak_blueprints:light_gray_concrete",

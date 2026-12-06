@@ -85,7 +85,28 @@ public enum BuildingRole implements Role {
 	/** 屋台の日よけ（飾り {@code awning}）。マスの向きは候補の番号（2色のしま）。 */
 	AWNING(true, false, true, false),
 	/** 屋台の品物（飾り {@code goods}）。マスの向きは候補の番号。 */
-	DECOR_GOODS(true, false, true, false);
+	DECOR_GOODS(true, false, true, false),
+	// ---- 段階12 で足した役割（design.md 2.17。後ろに足すだけにする） ----
+	/** 木の幹（材料 {@code frame} の {@code pillar}。ツリーハウス）。 */
+	TRUNK(true, false, true, false),
+	/** 葉（飾り {@code leaves}。消えない葉）。 */
+	LEAVES(true, false, true, false),
+	/** 壁の看板（飾り {@code sign}）。向きは、はり付く壁と反対。 */
+	DECOR_SIGN(true, true, false, false),
+	/** 鐘（上から吊る）。向きは鐘の面。 */
+	DECOR_BELL(true, false, false, false),
+	/** 時計の文字盤（飾り {@code clock}）。 */
+	DECOR_CLOCK(true, false, true, false),
+	/** 耕した土。 */
+	FARMLAND(true, false, true, false),
+	/** 作物（飾り {@code crop}。育ちきった形）。耕した土の上だけ。マスの向きは候補の番号。 */
+	CROP(false, true, false, false),
+	/** かまど（飾り {@code furnace}）。向きは前。 */
+	FURNACE(true, false, true, false),
+	/** 道（材料 {@code road_mat}）。 */
+	PATH(true, false, true, false),
+	/** 石垣の上り下りの階段（材料 {@code base_mat} の階段）。向きは高い方。 */
+	BASE_STAIR(true, false, true, false);
 
 	/** 古びる前の役割（古びた役割でなければ、この役割）。 */
 	public BuildingRole fresh() {
@@ -147,12 +168,13 @@ public enum BuildingRole implements Role {
 	 */
 	public String materialGene() {
 		return switch (this) {
-			case FOUNDATION, FOUNDATION_AGED, DECOR_POST_BASE -> "base_mat";
+			case FOUNDATION, FOUNDATION_AGED, DECOR_POST_BASE, BASE_STAIR -> "base_mat";
 			case FLOOR, STAIR -> "floor";
 			case WALL, WALL_AGED -> "wall";
 			case WALL_MIX, WALL_MIX_AGED -> "wall_mix_mat";
 			case ARCH -> "wall";
-			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER, FENCE, FENCE_GATE -> "frame";
+			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER, FENCE, FENCE_GATE, TRUNK -> "frame";
+			case PATH -> "road_mat";
 			case ROOF, ROOF_EDGE, ROOF_TOP -> "roof_mat";
 			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL, WHEEL -> "trim_mat";
 			case WINDOW -> "glass";

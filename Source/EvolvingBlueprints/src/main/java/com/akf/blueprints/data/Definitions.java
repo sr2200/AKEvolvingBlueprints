@@ -215,7 +215,7 @@ public final class Definitions {
 	private static final String ATTACH_KIND = "attach_kind";
 
 	private record KindJson(String layout, SiteJson defaultSite, SiteJson maxSite, Optional<SiteJson> minSite, int order, String category,
-			List<AttachmentJson> attachments, Optional<Identifier> defaultPalette) {
+			List<AttachmentJson> attachments, Optional<Identifier> defaultPalette, String tab) {
 		static final Codec<KindJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("layout").forGetter(KindJson::layout),
 				SiteJson.CODEC.fieldOf("default_site").forGetter(KindJson::defaultSite),
@@ -224,7 +224,8 @@ public final class Definitions {
 				Codec.INT.optionalFieldOf("order", KindDef.DEFAULT_ORDER).forGetter(KindJson::order),
 				Codec.STRING.optionalFieldOf("category", KindDef.Category.MAIN.key()).forGetter(KindJson::category),
 				AttachmentJson.CODEC.listOf().optionalFieldOf("attachments", List.of()).forGetter(KindJson::attachments),
-				Identifier.CODEC.optionalFieldOf("default_palette").forGetter(KindJson::defaultPalette)
+				Identifier.CODEC.optionalFieldOf("default_palette").forGetter(KindJson::defaultPalette),
+				Codec.STRING.optionalFieldOf("tab", KindDef.Tab.BASIC.key()).forGetter(KindJson::tab)
 		).apply(i, KindJson::new));
 	}
 
@@ -427,6 +428,11 @@ public final class Definitions {
 				KindSpec spec = new KindSpec(id.toString(), genes(json, fits));
 				KindDef.Category category = KindDef.Category.byKey(k.category())
 						.orElseThrow(() -> new IllegalArgumentException("unknown category " + k.category()));
+				// タブ（段階12、Q41）：知らないタブは「基本」
+				KindDef.Tab tab = KindDef.Tab.byKey(k.tab()).orElseGet(() -> {
+					warnings.add("kind " + id + ": unknown tab " + k.tab() + ", treated as basic");
+					return KindDef.Tab.BASIC;
+				});
 				// Mod 全体の最大（Site.MAX_*）より大きい max_site は、そこまでにする
 				Site max = k.maxSite().toSite(new Site(Site.MIN_SIDE, Site.MIN_SIDE, Site.MIN_HEIGHT), new Site(Site.MAX_SIDE, Site.MAX_SIDE, Site.MAX_HEIGHT));
 				// min_site（段階11）：Mod 全体の最小より小さい・max_site より大きい値は読まない
@@ -442,7 +448,7 @@ public final class Definitions {
 					warnings.add("kind " + id + ": unknown default_palette " + defaultPalette.get());
 					defaultPalette = Optional.empty();
 				}
-				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category, defaultPalette));
+				kinds.put(id, new KindDef(id, builder.get(), spec, def, max, fits, min, k.order(), category, defaultPalette, tab));
 				if (!k.attachments().isEmpty() || spec.gene(ATTACH_KIND).isPresent()) attachmentJson.put(id, k.attachments());
 			} catch (IllegalArgumentException | IllegalStateException e) {
 				warnings.add("kind " + id + ": " + e.getMessage() + ", skipped");
@@ -487,7 +493,7 @@ public final class Definitions {
 			out.add(made);
 		}
 		return new KindDef(k.id(), house.withAttachments(out), k.spec(), k.defaultSite(), k.maxSite(), k.siteFits(), k.minSite(), k.order(), k.category(),
-				k.defaultPalette());
+				k.defaultPalette(), k.tab());
 	}
 
 	/** 種類の {@code genes}。JSON に書いた順に並べる（まとまりの順もこの順）。{@code fit_site} は {@code fits} に入れる。 */

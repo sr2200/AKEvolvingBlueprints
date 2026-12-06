@@ -5,6 +5,11 @@
 	],
 	"decoration": "ak_blueprints:swamp",
 	"roles": {
+		"road_mat": [
+			"ak_blueprints:dirt_path",
+			"ak_blueprints:mud_bricks",
+			"ak_blueprints:mossy_cobblestone"
+		],
 		"wall": [
 			"ak_blueprints:mangrove",
 			"ak_blueprints:stripped_mangrove",

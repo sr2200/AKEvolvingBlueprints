@@ -89,6 +89,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private final List<Button> kindListButtons = new ArrayList<>();
 	/** 一覧の列の見出し（分け方の翻訳キーと、左の x）。 */
 	private final List<Object[]> kindListHeaders = new ArrayList<>();
+	/** 種類の一覧で開いているタブ（段階12）。 */
+	private KindDef.@Nullable Tab kindTab;
 	/** 止めるのボタンの数の上（小屋は付ける物で6つになる。段階11）。 */
 	private static final int MAX_GROUPS = 8;
 	private final float[] yawOffset = new float[DeskRules.MAX_COUNT];
@@ -365,17 +367,44 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			closeKindList();
 			return;
 		}
+		DeskView v = menu.view();
+		kindTab = v == null ? null : ClientDefinitions.current().kind(v.kind()).map(KindDef::tab).orElse(null);
+		openKindList();
+	}
+
+	/**
+	 * 種類の一覧を、タブ {@link #kindTab} で作る。種類のあるタブが2つ以上なら、上にタブのボタンを並べる（段階12、Q41）。
+	 */
+	private void openKindList() {
 		closeKindList();
 		DeskView v = menu.view();
 		if (v == null) return;
-		List<KindDef> kinds = ClientDefinitions.current().kinds();
+		List<KindDef> all = ClientDefinitions.current().kinds();
+		List<KindDef.Tab> tabs = java.util.Arrays.stream(KindDef.Tab.values()).filter(t -> all.stream().anyMatch(k -> k.tab() == t)).toList();
+		if (kindTab == null || !tabs.contains(kindTab)) kindTab = tabs.isEmpty() ? KindDef.Tab.BASIC : tabs.getFirst();
+		int headerY = CARDS_TOP + 4;
+		if (tabs.size() > 1) {
+			int tabW = Math.min(90, (width - 2 * M) / tabs.size());
+			for (int i = 0; i < tabs.size(); i++) {
+				KindDef.Tab t = tabs.get(i);
+				Component name = Component.translatable("screen.ak_blueprints.desk.kind_tab." + t.key());
+				Component label = t == kindTab ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
+				kindListButtons.add(addRenderableWidget(Button.builder(label, b -> {
+					kindTab = t;
+					openKindList();
+				}).bounds(M + 4 + i * tabW, CARDS_TOP + 3, tabW - 4, ROW_H).build()));
+			}
+			headerY = CARDS_TOP + 3 + ROW_H + 4;
+		}
+		KindDef.Tab tab = kindTab;
+		List<KindDef> kinds = all.stream().filter(k -> k.tab() == tab).toList();
 		KindDef.Category[] cats = KindDef.Category.values();
 		int cols = cats.length;
 		int colW = (width - 2 * M - (cols - 1) * M) / cols;
-		int top = CARDS_TOP + 4 + font.lineHeight + 4;
+		int top = headerY + font.lineHeight + 4;
 		for (int c = 0; c < cols; c++) {
 			int x = M + c * (colW + M);
-			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.kind_list." + cats[c].key(), x});
+			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.kind_list." + cats[c].key(), x, headerY});
 			int y = top;
 			for (KindDef k : kinds) {
 				if (k.category() != cats[c]) continue;
@@ -882,7 +911,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		// 種類の一覧（R52）：開いている間は案を描かない（絵が一覧の上に重ならないように）
 		if (kindListOpen) {
 			g.fill(M, CARDS_TOP, width - M, cardsBottom(), CARD_BG);
-			for (Object[] h : kindListHeaders) g.text(font, Component.translatable((String) h[0]), (int) h[1] + 4, CARDS_TOP + 4, FIRST);
+			for (Object[] h : kindListHeaders) g.text(font, Component.translatable((String) h[0]), (int) h[1] + 4, h.length > 2 ? (int) h[2] : CARDS_TOP + 4, FIRST);
 		}
 		// 案の比較（R56）
 		if (compareSlot >= 0) extractCompare(g, v, (Util.getMillis() % 72000L) / 72000.0F * 360.0F);

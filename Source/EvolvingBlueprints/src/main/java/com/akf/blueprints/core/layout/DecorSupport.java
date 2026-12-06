@@ -9,16 +9,17 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * 壁にはり付く飾り（明かり・旗）を、はり付ける壁が無い所から取る（design.md 2.3「壁に付ける飾り」）。
+ * 壁にはり付く飾り（明かり・旗・看板）・作物・鐘を、はり付ける壁が無い所から取る（design.md 2.3「壁に付ける飾り」）。
  * 明かり（壁の松明）と旗（壁の旗）は、後ろ（向きと反対）が全部のブロックでないと、バニラでは置けない・落ちる。
  */
 public final class DecorSupport {
 	/** はり付く飾り。 */
-	static final Set<BuildingRole> HANGING = EnumSet.of(BuildingRole.DECOR_LIGHT, BuildingRole.DECOR_BANNER);
+	static final Set<BuildingRole> HANGING = EnumSet.of(BuildingRole.DECOR_LIGHT, BuildingRole.DECOR_BANNER, BuildingRole.DECOR_SIGN);
 	/** はり付ける後ろになれる役割（全部のブロックになるもの）。 */
 	static final Set<BuildingRole> SUPPORT = EnumSet.of(BuildingRole.FOUNDATION, BuildingRole.FLOOR, BuildingRole.WALL, BuildingRole.WALL_MIX,
 			BuildingRole.FRAME, BuildingRole.ROOF_TOP, BuildingRole.ROOF_TRIM_TOP, BuildingRole.ACCENT, BuildingRole.DECOR_CHIMNEY,
-			BuildingRole.WALL_AGED, BuildingRole.WALL_MIX_AGED, BuildingRole.FOUNDATION_AGED, BuildingRole.ACCENT_AGED);
+			BuildingRole.WALL_AGED, BuildingRole.WALL_MIX_AGED, BuildingRole.FOUNDATION_AGED, BuildingRole.ACCENT_AGED,
+			BuildingRole.TRUNK, BuildingRole.DECOR_CLOCK, BuildingRole.FURNACE, BuildingRole.PATH, BuildingRole.HAY);
 
 	private DecorSupport() {
 	}
@@ -30,7 +31,15 @@ public final class DecorSupport {
 			for (int y = 0; y < g.height(); y++) {
 				for (int z = 0; z < g.depth(); z++) {
 					Cell cell = g.get(x, y, z);
-					if (cell == null || !(cell.role() instanceof BuildingRole r) || !HANGING.contains(r)) continue;
+					if (cell == null || !(cell.role() instanceof BuildingRole r)) continue;
+					// 作物は耕した土の上だけ、鐘は上がはり付ける役割の所だけ（段階12）
+					if (r == BuildingRole.CROP && !(y > 0 && g.role(x, y - 1, z) == BuildingRole.FARMLAND)
+							|| r == BuildingRole.DECOR_BELL && !(y + 1 < g.height() && g.role(x, y + 1, z) instanceof BuildingRole above && SUPPORT.contains(above))) {
+						g.set(x, y, z, BuildingRole.AIR);
+						removed++;
+						continue;
+					}
+					if (!HANGING.contains(r)) continue;
 					if (supported(g, x, y, z, cell.facing())) continue;
 					g.set(x, y, z, BuildingRole.AIR);
 					removed++;

@@ -48,5 +48,22 @@
 		"minecraft:barrel",
 		"minecraft:melon",
 		"minecraft:decorated_pot"
+	],
+	"leaves": [
+		"minecraft:acacia_leaves"
+	],
+	"sign": [
+		"minecraft:acacia_wall_sign"
+	],
+	"clock": [
+		"minecraft:target"
+	],
+	"crop": [
+		"minecraft:wheat",
+		"minecraft:beetroots"
+	],
+	"furnace": [
+		"minecraft:furnace",
+		"minecraft:smoker"
 	]
 }

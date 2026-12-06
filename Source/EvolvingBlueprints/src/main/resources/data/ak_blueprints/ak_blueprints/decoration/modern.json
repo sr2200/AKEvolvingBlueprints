@@ -42,5 +42,23 @@
 	],
 	"goods": [
 		"minecraft:barrel"
+	],
+	"leaves": [
+		"minecraft:azalea_leaves"
+	],
+	"sign": [
+		"minecraft:pale_oak_wall_sign"
+	],
+	"clock": [
+		"minecraft:chiseled_quartz_block"
+	],
+	"crop": [
+		"minecraft:wheat",
+		"minecraft:carrots",
+		"minecraft:potatoes"
+	],
+	"furnace": [
+		"minecraft:blast_furnace",
+		"minecraft:smoker"
 	]
 }

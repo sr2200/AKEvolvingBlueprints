@@ -26,8 +26,10 @@ public final class Layouts {
 	public static final BarnLayout BARN = new BarnLayout();
 	public static final WatermillLayout WATERMILL = new WatermillLayout();
 	public static final BridgeLayout BRIDGE = new BridgeLayout();
+	/** 層を重ねる作り（段階12f）。同梱の種類はまだ無い（12g で使う）。 */
+	public static final TieredLayout TIERED = new TieredLayout();
 	private static final List<LayoutBuilder> ALL = List.of(COTTAGE, TOWER, WELL, FOUNTAIN, STREETLAMP, GAZEBO, STALL, WATCHTOWER,
-			LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE);
+			LIGHTHOUSE, GATE, WINDMILL, BARN, WATERMILL, BRIDGE, TIERED);
 
 	private Layouts() {
 	}

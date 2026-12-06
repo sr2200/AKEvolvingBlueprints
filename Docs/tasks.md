@@ -338,11 +338,13 @@
 
 ### 12f 種類を増やす土台（R58〜R61）
 
-- [ ] Q41・Q42・Q45・Q46 を決める
-- [ ] 種類のデータに `tab`。机の種類の一覧にタブ
-- [ ] 新しい役割（`TRUNK`・`LEAVES`・`DECOR_SIGN`・`DECOR_BELL`・`DECOR_CLOCK`・`FARMLAND`・`CROP`・`FURNACE`・`PATH`）と、飾りの新しい項目（`leaves`・`sign`・`clock`・`crop`・`furnace`）・材料の組の `road_mat`
-- [ ] 層を重ねる作り（`TieredPlan`）と石垣
-- [ ] テスト T59
+2026-12-06 に作った（ブランチ `feature/stage12-shapes`）。
+
+- [x] Q41・Q42・Q45・Q46 を決める：案のとおり（2026-12-06）
+- [x] 種類のデータに `tab`。机の種類の一覧にタブ（種類のあるタブが2つ以上の時だけ出る。2026-12-06）
+- [x] 新しい役割（`TRUNK`・`LEAVES`・`DECOR_SIGN`・`DECOR_BELL`・`DECOR_CLOCK`・`FARMLAND`・`CROP`・`FURNACE`・`PATH`、石垣の `BASE_STAIR`）と、飾りの新しい項目（`leaves`・`sign`・`clock`・`crop`・`furnace`）・材料の組の `road_mat`（同梱の組・飾りすべてに書いた。2026-12-06）
+- [x] 層を重ねる作り（`TieredLayout`）と石垣。種類はまだ無い（12g の五重塔などで使う。2026-12-06）
+- [x] テスト T59（2026-12-06）
 
 ### 12g 新しい種類（R58〜R61）
 

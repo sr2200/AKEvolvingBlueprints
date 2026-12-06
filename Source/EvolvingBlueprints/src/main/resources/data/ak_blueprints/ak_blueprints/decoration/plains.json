@@ -48,5 +48,24 @@
 		"minecraft:barrel",
 		"minecraft:pumpkin",
 		"minecraft:melon"
+	],
+	"leaves": [
+		"minecraft:oak_leaves"
+	],
+	"sign": [
+		"minecraft:oak_wall_sign"
+	],
+	"clock": [
+		"minecraft:target"
+	],
+	"crop": [
+		"minecraft:wheat",
+		"minecraft:carrots",
+		"minecraft:potatoes"
+	],
+	"furnace": [
+		"minecraft:furnace",
+		"minecraft:smoker",
+		"minecraft:blast_furnace"
 	]
 }

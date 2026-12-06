@@ -37,7 +37,7 @@ public final class BarnLayout implements LayoutBuilder {
 			new GeneSpec("big_door", "openings", 0, 2, 0, true),
 			GeneSpec.of("loft_door", "openings", 0, 1, 1).withActiveIf(new GeneSpec.ActiveIf("loft", 1)),
 			GeneSpec.of("window_gap", "openings", 3, 6, 4)),
-			SmallKit.materials(BuildingPlan.MATERIAL_GENES.toArray(String[]::new)),
+			SmallKit.materials(BuildingPlan.BUILDING_MATERIAL_GENES.toArray(String[]::new)),
 			List.of(GeneSpec.of("stalls", "decoration", 0, 2, 1),
 					GeneSpec.of("hay", "decoration", 0, 2, 1),
 					GeneSpec.of("lower_wall", "decoration", 0, 2, 0),

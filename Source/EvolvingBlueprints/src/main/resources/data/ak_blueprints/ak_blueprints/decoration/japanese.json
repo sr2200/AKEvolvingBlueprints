@@ -43,5 +43,23 @@
 	"goods": [
 		"minecraft:barrel",
 		"minecraft:bamboo_block"
+	],
+	"leaves": [
+		"minecraft:cherry_leaves",
+		"minecraft:azalea_leaves"
+	],
+	"sign": [
+		"minecraft:bamboo_wall_sign"
+	],
+	"clock": [
+		"minecraft:target"
+	],
+	"crop": [
+		"minecraft:wheat",
+		"minecraft:carrots"
+	],
+	"furnace": [
+		"minecraft:smoker",
+		"minecraft:furnace"
 	]
 }

@@ -23,9 +23,10 @@ import net.minecraft.resources.Identifier;
  * @param order       机の一覧・最初の種類・コマンドの候補の順（小さい順。省くと {@link #DEFAULT_ORDER}。段階11）
  * @param category    机の一覧の列（段階11、R52）
  * @param defaultPalette おすすめの様式（材料の組の ID。段階12、R62）
+ * @param tab         机の一覧のタブ（{@code tab}。省くと {@link Tab#BASIC}。段階12、R58〜R61）
  */
 public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits,
-		Site minSite, int order, Category category, Optional<Identifier> defaultPalette) {
+		Site minSite, int order, Category category, Optional<Identifier> defaultPalette, Tab tab) {
 	/** {@code order} を省いた時の値。 */
 	public static final int DEFAULT_ORDER = 1000;
 
@@ -48,8 +49,33 @@ public record KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site 
 		}
 	}
 
+	/** 机の一覧のタブ（{@code tab}。段階12、Q41）。 */
+	public enum Tab {
+		/** 段階11 までの種類。 */
+		BASIC,
+		MODERN,
+		JAPANESE,
+		WESTERN,
+		OTHER;
+
+		public String key() {
+			return name().toLowerCase(Locale.ROOT);
+		}
+
+		public static Optional<Tab> byKey(String key) {
+			for (Tab t : values()) if (t.key().equals(key)) return Optional.of(t);
+			return Optional.empty();
+		}
+	}
+
 	public KindDef {
 		siteFits = Map.copyOf(siteFits);
+	}
+
+	/** タブの無い種類（段階12e までの形。タブは {@link Tab#BASIC}）。 */
+	public KindDef(Identifier id, LayoutBuilder builder, KindSpec spec, Site defaultSite, Site maxSite, Map<String, SiteFit> siteFits,
+			Site minSite, int order, Category category, Optional<Identifier> defaultPalette) {
+		this(id, builder, spec, defaultSite, maxSite, siteFits, minSite, order, category, defaultPalette, Tab.BASIC);
 	}
 
 	/** 段階11 より前の項目だけの種類（最小は {@link Site#DEFAULT_MIN}・順は既定・分け方は建物）。 */

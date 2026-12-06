@@ -33,7 +33,7 @@ public final class WatermillLayout implements LayoutBuilder {
 			GeneSpec.of("window_gap", "openings", 2, 4, 3),
 			GeneSpec.of("window_size", "openings", 0, 2, 0),
 			GeneSpec.of("window_sill", "openings", 1, 2, 1)),
-			SmallKit.materials(BuildingPlan.MATERIAL_GENES.toArray(String[]::new)),
+			SmallKit.materials(BuildingPlan.BUILDING_MATERIAL_GENES.toArray(String[]::new)),
 			List.of(new GeneSpec("wheel_side", "decoration", 0, 1, 0, true),
 					GeneSpec.of("wheel_size", "decoration", 2, 5, 3),
 					GeneSpec.of("wheel_width", "decoration", 1, 2, 1),

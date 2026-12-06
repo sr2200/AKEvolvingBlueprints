@@ -180,6 +180,20 @@ public final class DeskState {
 
 	// ---- 読む ----
 
+	/**
+	 * 掛け合わせた世代の2つ目の親（案の比較の「親を切りかえる」。R56）。前の世代で2つ目に選んだ案（同じ種類で、枠の設計図でない時）。
+	 * 掛け合わせた案が無い世代・記録に前の世代が無い時は空。記録は「戻る」で戻した時も、その世代を作った時の選び方を持っている。
+	 */
+	public Optional<Genome> secondParent() {
+		if (current == null || current.parent().isEmpty() || !current.originList().contains(com.akf.blueprints.core.evolve.Origin.CROSSED)) return Optional.empty();
+		List<Snapshot> entries = history.entries();
+		if (entries.isEmpty()) return Optional.empty();
+		Snapshot prev = entries.getLast();
+		if (!prev.kind().equals(current.kind()) || prev.selected().size() < 2) return Optional.empty();
+		int slot = prev.selected().get(1);
+		return slot >= 0 && slot < prev.candidates().size() ? Optional.of(prev.candidates().get(slot)) : Optional.empty();
+	}
+
 	/** 机で選んだ色（色の遺伝子の名前 → 番号）。 */
 	public Map<String, Integer> fixedColors() {
 		return Map.copyOf(fixedColors);

@@ -43,6 +43,9 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	 * 0 にすると、ドラッグで回す・ダブルクリックで大きくするが効かない。
 	 */
 	private static final int MOUSE_LEFT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+	private static final int MOUSE_RIGHT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+	/** {@link #dragging} の、比べる表示を回している時の値。 */
+	private static final int DRAG_COMPARE = -2;
 	/** 確かめの小窓の幅の上限。 */
 	private static final int ASK_W = 240;
 	private static final int M = 4;
@@ -90,6 +93,16 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private static final int MAX_GROUPS = 8;
 	private final float[] yawOffset = new float[DeskRules.MAX_COUNT];
 	private int dragging = -1;
+	/** 比べる表示（R56）の案の枠（閉じていれば -1）。開いている間は {@link #kindListOpen} も立てる（案を描かない）。 */
+	private int compareSlot = -1;
+	/** 比べる親が2つ目の親か（掛け合わせた案）。 */
+	private boolean compareSecond;
+	/** 比べる表示の、ドラッグで回した角度（親と案をいっしょに回す）。 */
+	private float compareYaw;
+	private @Nullable Button compareSwitch;
+	/** 比べた結果（届いた状態・枠・親が変わったら作り直す）。 */
+	private List<DeskDescriptions.GroupLine> compareLines = List.of();
+	private @Nullable Object compareKey;
 
 	private Button kindButton;
 	private Button paletteButton;
@@ -472,6 +485,140 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		closeKindList();
 	}
 
+	/**
+	 * 案の比較（R56、design.md 2.17）を開く：案の欄の所に、左に親・右に案を同じ向き・同じ大きさで並べ、右にまとまりごとの違いと数の違いを出す。
+	 * 親の無い案（最初の世代）・野生の案では開かない。掛け合わせた案で2つ目の親が分かれば「親を切りかえる」を出す。
+	 */
+	private void openCompare(int slot) {
+		DeskView v = menu.view();
+		if (v == null || v.parent() == null || slot >= v.candidates().size() || v.origin(slot) == com.akf.blueprints.core.evolve.Origin.WILD) return;
+		closeKindList();
+		compareSlot = slot;
+		compareSecond = false;
+		compareYaw = yawOffset[slot];
+		compareKey = null;
+		if (v.origin(slot) == com.akf.blueprints.core.evolve.Origin.CROSSED && v.secondParent() != null) {
+			Rect r = compareText();
+			compareSwitch = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.desk.compare.switch"), b -> {
+				compareSecond = !compareSecond;
+				compareKey = null;
+			}).bounds(r.x0(), r.y1() - ROW_H, r.x1() - r.x0(), ROW_H).build());
+		}
+		kindListOpen = true;
+		zoomed = -1;
+		refresh();
+	}
+
+	/** 画面の中の四角。 */
+	private record Rect(int x0, int y0, int x1, int y1) {
+	}
+
+	/** 比べる表示の、文の欄（右）。 */
+	private Rect compareText() {
+		int x0 = M, x1 = width - M;
+		int textW = Math.max(150, (x1 - x0) * 2 / 5);
+		return new Rect(x1 - textW, CARDS_TOP + 3, x1 - 3, cardsBottom() - 3);
+	}
+
+	/** 比べる親（2つ目の親を選んでいて、分かればそれ）。 */
+	private @Nullable Genome compareParent(DeskView v) {
+		return compareSecond && v.secondParent() != null ? v.secondParent() : v.parent();
+	}
+
+	/** 比べる表示を描く（案の欄の所に重ねる）。 */
+	private void extractCompare(GuiGraphicsExtractor g, DeskView v, float spin) {
+		Genome parent = compareParent(v);
+		if (compareSlot >= v.candidates().size() || parent == null) return;
+		Genome candidate = v.candidates().get(compareSlot);
+		Rect text = compareText();
+		int x0 = M, x1 = text.x0() - M, mid = (x0 + x1) / 2, y0 = CARDS_TOP + 3 + font.lineHeight + 2, y1 = cardsBottom();
+		g.text(font, Component.translatable(compareSecond ? "screen.ak_blueprints.desk.compare.second_parent" : "screen.ak_blueprints.desk.compare.parent"),
+				x0 + 3, CARDS_TOP + 3, MUTED);
+		g.text(font, Component.translatable("screen.ak_blueprints.desk.compare.candidate", compareSlot + 1), mid + 3, CARDS_TOP + 3, FIRST);
+		g.fill(mid, CARDS_TOP + 2, mid + 1, y1 - 2, 0xFF404048);
+		Optional<DeskMeshes.Built> pb = DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), parent);
+		Optional<DeskMeshes.Built> cb = DeskMeshes.get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), candidate);
+		if (pb.isPresent() && cb.isPresent()) {
+			// 同じ大きさで並べる（小さい方の倍率にそろえる）
+			float scale = Math.min(PreviewRenderState.fitScale(pb.get().mesh(), mid - x0, y1 - y0, PITCH), PreviewRenderState.fitScale(cb.get().mesh(), x1 - mid, y1 - y0, PITCH));
+			float yaw = spin + compareYaw;
+			g.guiRenderState.addPicturesInPictureState(new PreviewRenderState(pb.get().mesh(), yaw, PITCH, x0, y0, mid, y1, scale, null));
+			g.guiRenderState.addPicturesInPictureState(new PreviewRenderState(cb.get().mesh(), yaw, PITCH, mid + 1, y0, x1, y1, scale, null));
+		}
+		// 文の欄：数の違い → まとまりごとの行
+		Object key = java.util.List.of(v, compareSlot, compareSecond);
+		if (!key.equals(compareKey)) {
+			compareKey = key;
+			compareLines = DeskDescriptions.compare(v, parent, candidate);
+		}
+		int tx = text.x0(), tw = text.x1() - text.x0(), ty = text.y0();
+		int bottom = compareSwitch != null ? compareSwitch.getY() - 2 : text.y1();
+		if (pb.isPresent() && cb.isPresent()) {
+			DeskMeshes.Built p = pb.get(), c = cb.get();
+			String size = p.width() + "×" + p.depth() + "×" + p.height();
+			String size2 = c.width() + "×" + c.depth() + "×" + c.height();
+			ty = line(g, Component.translatable("screen.ak_blueprints.desk.compare.size", size, size2), tx, ty, tw, TEXT);
+			int d = c.blocks() - p.blocks();
+			String diff = d > 0 ? "+" + d : d < 0 ? String.valueOf(d) : "±0";
+			ty = line(g, Component.translatable("screen.ak_blueprints.desk.compare.blocks", p.blocks(), c.blocks(), diff), tx, ty, tw, TEXT);
+			ty += 3;
+		}
+		// 変わったまとまりは文を添えて上に、同じまとまりは1行にまとめて下に。入らなければ文を減らし、それでも入らなければ「…」
+		int fit = Math.max(0, (bottom - ty) / (font.lineHeight + 1));
+		List<net.minecraft.util.FormattedCharSequence> rows = new ArrayList<>();
+		List<int[]> style = new ArrayList<>(); // {字下げ, 色}
+		for (int keep = DeskDescriptions.COMPARE_SENTENCES; keep >= 0; keep--) {
+			rows.clear();
+			style.clear();
+			compareRows(rows, style, keep, tw);
+			if (rows.size() <= fit) break;
+		}
+		for (int i = 0; i < rows.size() && i < fit; i++) {
+			if (i == fit - 1 && rows.size() > fit) {
+				g.text(font, "…", tx, ty, 0xFF808080);
+				break;
+			}
+			g.text(font, rows.get(i), tx + style.get(i)[0], ty, style.get(i)[1]);
+			ty += font.lineHeight + 1;
+		}
+	}
+
+	/** 比べる表示のまとまりの行を作る。変わったまとまりの文は {@code keep} 個まで。 */
+	private void compareRows(List<net.minecraft.util.FormattedCharSequence> rows, List<int[]> style, int keep, int tw) {
+		List<Component> same = new ArrayList<>();
+		for (DeskDescriptions.GroupLine l : compareLines) {
+			Component group = Component.translatable("group.ak_blueprints." + l.group());
+			if (!l.changed()) {
+				same.add(group);
+				continue;
+			}
+			addRows(rows, style, Component.translatable("screen.ak_blueprints.desk.compare.changed", group), 0, FIRST, tw);
+			for (Component sentence : l.sentences().subList(0, Math.min(keep, l.sentences().size()))) addRows(rows, style, sentence, 8, DESCRIBE, tw);
+		}
+		if (!same.isEmpty()) {
+			net.minecraft.network.chat.MutableComponent names = Component.empty();
+			for (int i = 0; i < same.size(); i++) {
+				if (i > 0) names.append(Component.translatable("screen.ak_blueprints.desk.compare.separator"));
+				names.append(same.get(i));
+			}
+			addRows(rows, style, Component.translatable("screen.ak_blueprints.desk.compare.same", names), 0, 0xFF808080, tw);
+		}
+	}
+
+	/** {@code text} を幅 {@code w} で折り返して行に足す（字下げ {@code indent}）。 */
+	private void addRows(List<net.minecraft.util.FormattedCharSequence> rows, List<int[]> style, Component text, int indent, int color, int w) {
+		for (net.minecraft.util.FormattedCharSequence row : font.split(text, w - indent)) {
+			rows.add(row);
+			style.add(new int[] { indent, color });
+		}
+	}
+
+	/** 1行（入らなければ切る）を描き、次の行の y を返す。 */
+	private int line(GuiGraphicsExtractor g, Component text, int x, int y, int w, int color) {
+		g.text(font, font.plainSubstrByWidth(text.getString(), w), x, y, color);
+		return y + font.lineHeight + 1;
+	}
+
 	private void choosePalette(Identifier id) {
 		DeskView v = menu.view();
 		if (v != null && !id.equals(v.palette())) send("palette", id.toString(), 0, 0, 0);
@@ -485,6 +632,9 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		paletteListOpen = false;
 		colorListOpen = false;
 		colorSwatches.clear();
+		if (compareSwitch != null) removeWidget(compareSwitch);
+		compareSwitch = null;
+		compareSlot = -1;
 		if (kindListOpen) {
 			kindListOpen = false;
 			refresh();
@@ -561,6 +711,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		super.containerTick();
 		if (menu.view() != shown) {
 			shown = menu.view();
+			// 比べていた案・親が無くなったら、比べる表示を閉じる（種類を変えた時など）
+			if (compareSlot >= 0 && (shown == null || compareParent(shown) == null || compareSlot >= shown.candidates().size())) closeKindList();
 			refresh();
 		}
 		// 確かめの小窓（12c-2）。種類のボタンの文字は、「変える」を押すまで今の種類のまま（refresh で付ける）
@@ -732,6 +884,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			g.fill(M, CARDS_TOP, width - M, cardsBottom(), CARD_BG);
 			for (Object[] h : kindListHeaders) g.text(font, Component.translatable((String) h[0]), (int) h[1] + 4, CARDS_TOP + 4, FIRST);
 		}
+		// 案の比較（R56）
+		if (compareSlot >= 0) extractCompare(g, v, (Util.getMillis() % 72000L) / 72000.0F * 360.0F);
 		// 案
 		float spin = (Util.getMillis() % 72000L) / 72000.0F * 360.0F;
 		for (int i = 0; i < v.candidates().size() && i < DeskRules.MAX_COUNT && !kindListOpen; i++) {
@@ -878,7 +1032,22 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			else if (askCancel.isMouseOver(event.x(), event.y())) askCancel.mouseClicked(event, doubleClick);
 			return true;
 		}
+		if (compareSlot >= 0 && event.y() >= CARDS_TOP && event.y() < cardsBottom()) {
+			// 比べる表示：右クリックで閉じる。絵の所を左ボタンでドラッグすると、親と案がいっしょに回る
+			if (event.button() == MOUSE_RIGHT) {
+				closeKindList();
+				return true;
+			}
+			if (event.button() == MOUSE_LEFT && event.x() < compareText().x0()) {
+				dragging = DRAG_COMPARE;
+				return true;
+			}
+		}
 		int i = cardAt(event.x(), event.y());
+		if (i >= 0 && event.button() == MOUSE_RIGHT) {
+			openCompare(i);
+			return true;
+		}
 		if (i >= 0 && event.button() == MOUSE_LEFT) {
 			if (doubleClick) {
 				zoomed = zoomed == i ? -1 : i;
@@ -897,13 +1066,17 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			yawOffset[dragging] += (float) dx * 2.0F;
 			return true;
 		}
+		if (dragging == DRAG_COMPARE) {
+			compareYaw += (float) dx * 2.0F;
+			return true;
+		}
 		return super.mouseDragged(event, dx, dy);
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		if (asking()) return true;
-		if (dragging >= 0) {
+		if (dragging != -1) {
 			dragging = -1;
 			return true;
 		}

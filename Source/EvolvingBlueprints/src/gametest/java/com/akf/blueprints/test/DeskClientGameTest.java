@@ -89,6 +89,27 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_next");
 
+			// 案の比較（R56、段階12e）：掛け合わせの案を親と並べる。親を切りかえ、Esc で閉じる
+			context.runOnClient(c -> {
+				if (c.player.containerMenu instanceof DeskMenu m && m.view().secondParent() == null) throw new AssertionError("no second parent after crossing");
+				call(c.gui.screen(), "openCompare", 0);
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != 0) throw new AssertionError("compare view did not open");
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("desk_compare");
+			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.compare.switch").getString()));
+			context.waitTicks(3);
+			context.runOnClient(c -> {
+				if (!field(c.gui.screen(), "compareSecond", Boolean.class)) throw new AssertionError("parent was not switched");
+			});
+			context.takeScreenshot("desk_compare_second");
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+			context.waitTicks(2);
+			context.runOnClient(c -> {
+				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != -1) throw new AssertionError("Esc did not close the compare view");
+			});
+
 			// 最初へ：確かめが出て、「戻す」で最初の世代に戻る
 			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.first").getString()));
 			context.waitTicks(2);

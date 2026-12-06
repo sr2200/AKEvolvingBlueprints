@@ -111,6 +111,10 @@ public final class HousePlan extends BuildingPlan {
 	public int lowerWall;
 	/** 細かい形（R47。0 なし・1 窓台・2 窓台と軒の下の飾りと柱の根元）。 */
 	public int detail;
+	/** 壁の奥行き（R57、design.md 2.17。0 平ら・1 柱を出す・2 窓を下げる・3 両方）。 */
+	public int wallDepth;
+	/** 出窓（R57。正面の1階の、扉からいちばん遠い窓。{@link #bay()}）。 */
+	public boolean bayWindow;
 	/** 1階から2階へは階段（false ならはしご）。2階より上は、いつもはしご。 */
 	public boolean stairs;
 	/** 左・右の壁の外に要る余り（水車小屋の車。段階11、design.md 2.16）。小屋では 0。 */
@@ -211,6 +215,8 @@ public final class HousePlan extends BuildingPlan {
 		p.banner = g.get("banner", 0) != 0;
 		p.lowerWall = gene(g, "lower_wall", 0, 0, 2);
 		p.detail = gene(g, "detail", 0, 0, 2);
+		p.wallDepth = gene(g, "wall_depth", 0, 0, 3);
+		p.bayWindow = g.get("bay_window", 0) != 0;
 		p.updateDoor();
 		return p;
 	}
@@ -220,6 +226,32 @@ public final class HousePlan extends BuildingPlan {
 	/** 屋根が本体から外へ出る長さ（平らな屋根は 0）。 */
 	public int eavesOut() {
 		return roof == RoofShape.FLAT ? 0 : eaves;
+	}
+
+	/** 本体の四隅の柱と床の段の梁を、壁の面の1マス外にも出すか（R57）。 */
+	public boolean postsOut() {
+		return wallDepth == 1 || wallDepth == 3;
+	}
+
+	/** 窓を1マス奥へ下げるか（R57）。 */
+	public boolean recessWindows() {
+		return wallDepth >= 2;
+	}
+
+	/** 出窓にする窓：正面の1階の窓のうち、扉からいちばん遠いもの（出窓なし・窓が無ければ null）。 */
+	public Window bay() {
+		if (!bayWindow) return null;
+		Window pick = null;
+		int best = -1;
+		for (Window w : windows) {
+			if (w.wall != Wall.FRONT || w.floor != 0) continue;
+			int dist = Math.abs(2 * doorAlong - w.along - w.end());
+			if (dist > best) {
+				best = dist;
+				pick = w;
+			}
+		}
+		return pick;
 	}
 
 	/** 2階から上が正面へ出る長さ（1階だけなら 0）。 */

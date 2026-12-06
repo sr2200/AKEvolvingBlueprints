@@ -15,9 +15,9 @@
 		"lights": 1
 	},
 	"site": {
-		"width": 15,
+		"width": 21,
 		"depth": 15,
-		"height": 22
+		"height": 24
 	},
 	"weight": 1
 }

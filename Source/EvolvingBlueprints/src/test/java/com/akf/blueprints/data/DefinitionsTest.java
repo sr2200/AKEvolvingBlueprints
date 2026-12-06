@@ -127,7 +127,7 @@ class DefinitionsTest {
 		String site = "\"default_site\": {\"width\": 30, \"depth\": 2, \"height\": 12}, \"max_site\": {\"width\": 11, \"depth\": 11, \"height\": 16}";
 		k.putAll(TestDefinitions.one("good", "{\"layout\": \"cottage\", \"genes\": {\"width\": {\"group\": \"shape\", \"min\": 5, \"max\": 9},"
 				+ " \"wall\": {\"group\": \"materials\", \"min\": 3, \"max\": 99}}, " + site + "}"));
-		k.putAll(TestDefinitions.one("unknown_layout", "{\"layout\": \"castle\", \"genes\": {}, " + site + "}"));
+		k.putAll(TestDefinitions.one("unknown_layout", "{\"layout\": \"spaceship\", \"genes\": {}, " + site + "}"));
 		k.putAll(TestDefinitions.one("bad_range", "{\"layout\": \"tower\", \"genes\": {\"girth\": {\"group\": \"shape\", \"min\": 9, \"max\": 3}}, " + site + "}"));
 		k.putAll(TestDefinitions.one("no_range", "{\"layout\": \"tower\", \"genes\": {\"girth\": {\"group\": \"shape\"}}, " + site + "}"));
 		Definitions.Loaded r = build(k, Map.of(), Map.of(), Map.of());

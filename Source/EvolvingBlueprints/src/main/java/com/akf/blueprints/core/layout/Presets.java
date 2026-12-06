@@ -2,8 +2,12 @@ package com.akf.blueprints.core.layout;
 
 import static com.akf.blueprints.core.layout.BuildingRole.*;
 
+import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.grid.Cell;
+import com.akf.blueprints.core.shared.grid.Dir;
+import com.akf.blueprints.core.shared.grid.Pos;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
@@ -133,4 +137,222 @@ public final class Presets {
 
 	public static final List<LayoutBuilder> JAPANESE = List.of(STOREHOUSE, MACHIYA, FARMHOUSE_THATCHED, TEA_HOUSE, INN, TEMPLE, SHRINE, PAGODA,
 			JAPANESE_CASTLE, BELL_TOWER_JP, Layouts.TORII, Layouts.STONE_LANTERN);
+
+	// ---- 手を加える処理（洋風から） ----
+
+	/** いちばん下の扉（無ければ null）。{@code [x, y, z]} と外の向き。 */
+	private static Object[] door(RoleGrid g) {
+		Object[] found = {null};
+		g.forEach((x, y, z, c) -> {
+			if (c.role() == DOOR_LOWER && (found[0] == null || y < ((int[]) ((Object[]) found[0])[0])[1])) {
+				found[0] = new Object[] {new int[] {x, y, z}, c.facing()};
+			}
+		});
+		return (Object[]) found[0];
+	}
+
+	/** 扉の横の壁に看板を掛ける（扉の上の段か、その上。左か右の1〜2マス横の、後ろが壁の所）。 */
+	static Layout signByDoor(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		Object[] d = door(g);
+		if (d == null) return l;
+		int[] p = (int[]) d[0];
+		Dir out = (Dir) d[1];
+		Dir side = out.clockwise();
+		for (int dy = 1; dy <= 2; dy++) {
+			for (int k = 1; k <= 2; k++) {
+				for (Dir s : new Dir[] {side, side.opposite()}) {
+					int x = p[0] + k * s.dx() + out.dx(), y = p[1] + dy, z = p[2] + k * s.dz() + out.dz();
+					if (!g.inBounds(x, y, z) || !((BuildingRole) g.role(x, y, z)).open()) continue;
+					if (!DecorSupport.supported(g, x, y, z, out)) continue;
+					g.set(x, y, z, Cell.of(DECOR_SIGN, out));
+					return l;
+				}
+			}
+		}
+		return l;
+	}
+
+	/** 中に、かまどを置く：扉からまっすぐ奥の壁の手前（階段・はしごの横は避ける）。部屋の行き先から外す。 */
+	static Layout furnaceInside(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		Object[] d = door(g);
+		if (d == null) return l;
+		int[] p = (int[]) d[0];
+		Dir in = ((Dir) d[1]).opposite();
+		int x = p[0] + in.dx(), y = p[1], z = p[2] + in.dz();
+		while (g.inBounds(x + in.dx(), y, z + in.dz()) && g.role(x + in.dx(), y, z + in.dz()) == AIR) {
+			x += in.dx();
+			z += in.dz();
+		}
+		if (g.role(x, y, z) != AIR || g.role(x, y - 1, z) != FLOOR) return l;
+		if (Math.abs(x - p[0]) + Math.abs(z - p[2]) < 2) return l; // 扉のすぐ前には置かない
+		for (Dir s : Dir.values()) {
+			BuildingRole r = (BuildingRole) g.role(x + s.dx(), y, z + s.dz());
+			if (r == STAIR || r == LADDER) return l;
+		}
+		g.set(x, y, z, Cell.of(FURNACE, in.opposite()));
+		Pos at = new Pos(x, y, z);
+		List<List<Pos>> rooms = new ArrayList<>();
+		for (List<Pos> room : l.rooms()) rooms.add(room.stream().filter(q -> !q.equals(at)).toList());
+		List<Pos> inside = l.inside().stream().filter(q -> !q.equals(at)).toList();
+		Layout out = new Layout(g, l.start(), rooms, inside, l.materials(), l.fixes());
+		if (BuildingChecks.of(out).passes(g)) return out;
+		g.set(x, y, z, AIR); // 行けない所ができるなら置かない
+		return l;
+	}
+
+	/** 壁か（混ぜた材料・古びた壁も）。手を加える処理が、壁の混ぜ方・古び具合で変わらないように。 */
+	static boolean wallLike(BuildingRole r) {
+		BuildingRole f = r.fresh();
+		return f == WALL || f == WALL_MIX;
+	}
+
+	/** 塔の上の方の四方の真ん中に、時計の文字盤を付ける：上から見て、四方の壁の真ん中が壁か窓で、外が空いている最初の段。 */
+	static Layout clockFaces(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		for (int y = g.height() - 2; y >= 2; y--) {
+			int x0 = Integer.MAX_VALUE, x1 = -1, z0 = Integer.MAX_VALUE, z1 = -1;
+			for (int x = 0; x < g.width(); x++) {
+				for (int z = 0; z < g.depth(); z++) {
+					BuildingRole r = (BuildingRole) g.role(x, y, z);
+					if (wallLike(r) || r == WINDOW) {
+						x0 = Math.min(x0, x);
+						x1 = Math.max(x1, x);
+						z0 = Math.min(z0, z);
+						z1 = Math.max(z1, z);
+					}
+				}
+			}
+			if (x1 - x0 < 2 || z1 - z0 < 2) continue;
+			int cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+			List<int[]> faces = new ArrayList<>();
+			for (Dir d : Dir.values()) {
+				int x = d.dx() > 0 ? x1 : d.dx() < 0 ? x0 : cx, z = d.dz() > 0 ? z1 : d.dz() < 0 ? z0 : cz;
+				BuildingRole r = (BuildingRole) g.role(x, y, z);
+				if (!(wallLike(r) || r == WINDOW)) break;
+				if (!g.inBounds(x + d.dx(), y, z + d.dz()) || !((BuildingRole) g.role(x + d.dx(), y, z + d.dz())).open()) break;
+				faces.add(new int[] {x, z});
+			}
+			if (faces.size() < 4) continue;
+			for (int[] f : faces) g.set(f[0], y, f[1], DECOR_CLOCK);
+			DecorSupport.prune(g);
+			return l;
+		}
+		return l;
+	}
+
+	/** 壁に付く飾り。 */
+	private static final java.util.Set<BuildingRole> WALL_DECOR = java.util.EnumSet.of(DECOR_SILL, DECOR_SHUTTER, DECOR_WINDOW_BOX, DECOR_LIGHT,
+			DECOR_BANNER, DECOR_SIGN, DECOR_PLANTER);
+
+	/** いちばん下の階の壁を取り、柱だけにする（市場の建物）。中の空気の確かめから、その階を外す。 */
+	static Layout openGroundFloor(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		Object[] d = door(g);
+		if (d == null) return l;
+		int y0 = ((int[]) d[0])[1], y1 = Math.min(g.height() - 1, y0 + Math.max(2, genome.get("floor_height", 3)) - 1);
+		int[] bb = {Integer.MAX_VALUE, -1, Integer.MAX_VALUE, -1};
+		g.forEach((x, y, z, c) -> {
+			if (y == y0 && (c.role() == FRAME)) {
+				bb[0] = Math.min(bb[0], x);
+				bb[1] = Math.max(bb[1], x);
+				bb[2] = Math.min(bb[2], z);
+				bb[3] = Math.max(bb[3], z);
+			}
+		});
+		for (int y = y0; y <= y1; y++) {
+			for (int x = 0; x < g.width(); x++) {
+				for (int z = 0; z < g.depth(); z++) {
+					BuildingRole r = (BuildingRole) g.role(x, y, z);
+					// 扉の所は柱にしない（入り口）
+					boolean post = r != DOOR_LOWER && r != DOOR_UPPER && (r == FRAME || (x - bb[0]) % 3 == 0 && (z - bb[2]) % 3 == 0);
+					switch (r) {
+						case WALL, WALL_MIX, WALL_AGED, WALL_MIX_AGED, WINDOW, DOOR_LOWER, DOOR_UPPER, ARCH -> {
+							g.set(x, y, z, post ? FRAME : AIR);
+							// 取った壁に付いていた飾り（窓台・よろい戸・窓の花・明かり・旗・看板）も取る
+							for (int dy = -1; dy <= 1; dy++) {
+								for (Dir dir : Dir.values()) {
+									int nx = x + dir.dx(), ny = y + dy, nz = z + dir.dz();
+									if (g.inBounds(nx, ny, nz) && WALL_DECOR.contains((BuildingRole) g.role(nx, ny, nz))) g.set(nx, ny, nz, AIR);
+								}
+							}
+						}
+						default -> {
+						}
+					}
+				}
+			}
+		}
+		DecorSupport.prune(g);
+		// 階段の口から上の階の中の空気も外につながるので、中の空気の確かめはしない（屋根は元の小屋で確かめてある）
+		return new Layout(g, l.start(), l.rooms(), List.of(), l.materials(), l.fixes());
+	}
+
+	// ---- 洋風（R60） ----
+
+	/** 教会：細長い本体に、塔をくっつける。アーチの窓。 */
+	public static final PresetLayout CHURCH = cottage("church")
+			.range("width", 7, 11, 9).range("depth", 11, 21, 15).fix("floors", 1).range("floor_height", 4, 5, 5)
+			.fix("plan", 0).fix("jetty", 0).fix("engawa", 0)
+			.choose("roof_shape", 0, 0, 9).fix("ridge_dir", 0).fix("dormers", 0)
+			.fix("window_shape", 1).range("window_size", 1, 2, 2)
+			.fix("porch", 0).fix("chimney", 0).fix("window_boxes", 0).fix("shutters", 0).fix("banner", 0)
+			.fix("attach_kind", 1).keep("attach_place", "attach_size", "attach_height", "attach_style", "attach_roof")
+			.build();
+
+	/** 時計塔：高い塔の上の方の四方に、時計の文字盤。 */
+	public static final PresetLayout CLOCK_TOWER = PresetLayout.of("clock_tower", Layouts.TOWER)
+			.fix("plan", 0).range("girth", 5, 9, 7).range("height", 16, 44, 24).fix("taper", 0)
+			.choose("roof_shape", 0, 0, 3, 2).fix("banner", 0).fix("planters", 0)
+			.finish(Presets::clockFaces)
+			.minSite(new Site(7, 7, 18))
+			.build();
+
+	/** 洋風の城：中庭を囲む平らな屋根の城（ロの字）に、角の塔。 */
+	public static final PresetLayout CASTLE = cottage("castle")
+			.range("width", 15, 29, 21).range("depth", 15, 29, 21).range("floors", 1, 3, 2)
+			.fix("plan", 1).fix("jetty", 0).fix("engawa", 0)
+			.fix("roof_shape", 3).fix("dormers", 0).fix("eaves", 0)
+			.range("foundation", 1, 2, 1).fix("window_size", 0).fix("window_shape", 1)
+			.fix("porch", 0).fix("chimney", 0).fix("window_boxes", 0).fix("planters", 0).fix("shutters", 0)
+			.fix("attach_kind", 1).keep("attach_place", "attach_size", "attach_height", "attach_style", "attach_roof")
+			.build();
+
+	/** 酒場：2階建て、2階の張り出し、煙突、看板。 */
+	public static final PresetLayout TAVERN = cottage("tavern")
+			.range("width", 9, 15, 11).range("depth", 9, 13, 9).range("floors", 2, 3, 2)
+			.fix("plan", 0).range("jetty", 0, 1, 1).fix("engawa", 0)
+			.choose("roof_shape", 0, 0, 5, 4).range("chimney", 1, 3, 1)
+			.finish(Presets::signByDoor)
+			.build();
+
+	/** 鍛冶屋：平屋、大きな煙突、作業場（ポーチ）、中にかまど、看板。 */
+	public static final PresetLayout SMITHY = cottage("smithy")
+			.range("width", 7, 13, 9).range("depth", 7, 11, 9).fix("floors", 1)
+			.fix("plan", 0).fix("jetty", 0).fix("engawa", 0)
+			.choose("roof_shape", 0, 0, 2, 1).range("chimney", 1, 3, 3).range("porch", 1, 2, 2)
+			.fix("window_boxes", 0).fix("banner", 0)
+			.finish(Presets::furnaceInside).finish(Presets::signByDoor)
+			.build();
+
+	/** パン屋：窯（かまど）と煙突、店先の窓、看板。 */
+	public static final PresetLayout BAKERY = cottage("bakery")
+			.range("width", 7, 13, 9).range("depth", 7, 11, 9).range("floors", 1, 2, 1)
+			.fix("plan", 0).fix("engawa", 0)
+			.choose("roof_shape", 0, 0, 1, 5).range("chimney", 1, 3, 2).range("window_size", 1, 2, 2)
+			.range("window_boxes", 0, 1, 1)
+			.finish(Presets::furnaceInside).finish(Presets::signByDoor)
+			.build();
+
+	/** 市場の建物：1階は柱だけの広い場所、2階は部屋。 */
+	public static final PresetLayout MARKET_HALL = cottage("market_hall")
+			.range("width", 11, 19, 13).range("depth", 9, 15, 11).fix("floors", 2).range("floor_height", 3, 4, 4)
+			.fix("plan", 0).fix("jetty", 0).fix("engawa", 0)
+			.choose("roof_shape", 0, 0, 1, 5).fix("porch", 0).fix("chimney", 0).fix("planters", 0).fix("window_boxes", 0)
+			.fix("lower_wall", 0).fix("wall_depth", 0)
+			.finish(Presets::openGroundFloor)
+			.build();
+
+	public static final List<LayoutBuilder> WESTERN = List.of(CHURCH, CLOCK_TOWER, CASTLE, TAVERN, SMITHY, BAKERY, MARKET_HALL);
 }

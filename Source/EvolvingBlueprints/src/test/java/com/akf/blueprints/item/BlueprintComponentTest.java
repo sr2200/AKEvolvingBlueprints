@@ -86,7 +86,7 @@ class BlueprintComponentTest {
 	void unknownKindOrPalette() {
 		Definitions defs = TestDefinitions.bundled().definitions();
 		BlueprintComponent noKind = decode("""
-				{"kind": "ak_blueprints:castle", "palette": "ak_blueprints:plains", "site": {"width": 9, "depth": 9, "height": 12}}""");
+				{"kind": "ak_blueprints:spaceship", "palette": "ak_blueprints:plains", "site": {"width": 9, "depth": 9, "height": 12}}""");
 		assertTrue(BuiltBlueprint.build(noKind, defs).isEmpty());
 		BlueprintComponent noPalette = decode("""
 				{"kind": "ak_blueprints:tower", "palette": "other:gone", "site": {"width": 9, "depth": 9, "height": 20}}""");

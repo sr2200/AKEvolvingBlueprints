@@ -27,9 +27,12 @@ class JapaneseKindsTest {
 			Map.entry(Layouts.STONE_LANTERN, new Site(5, 5, 9)),
 			Map.entry(Presets.BELL_TOWER_JP, new Site(13, 13, 12)));
 
+	/** ほかのタブのテストが足す、種類ごとの敷地の最大。 */
+	static final Map<LayoutBuilder, Site> MAX_EXTRA = new java.util.concurrent.ConcurrentHashMap<>();
+
 	static void checkMany(LayoutBuilder b, long seed) {
 		SplittableRandom r = new SplittableRandom(seed);
-		Site min = b.minSite(), max = MAX.get(b);
+		Site min = b.minSite(), max = MAX.containsKey(b) ? MAX.get(b) : MAX_EXTRA.get(b);
 		int count = b instanceof PresetLayout p && p.base() == Layouts.COTTAGE ? LayoutChecksTest.COUNT / 4 : LayoutChecksTest.COUNT;
 		for (int i = 0; i < count; i++) {
 			Genome genome = LayoutChecksTest.randomGenome(b.defaultSpec(), r);

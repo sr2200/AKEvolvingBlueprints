@@ -27,6 +27,21 @@ KINDS = {
                           default_site=(3, 3, 6), max_site=(5, 5, 9), min_site=(3, 3, 5)),
     'bell_tower_jp': dict(name=('鐘つき堂', 'Bell Pavilion'), base='gazebo', order=410, category='small', tab='japanese',
                           default_palette='japanese', default_site=(9, 9, 9), max_site=(13, 13, 12), min_site=(5, 5, 5)),
+    # ---- 洋風（R60） ----
+    'tavern': dict(name=('酒場', 'Tavern'), base='cottage', order=500, category='main', tab='western', default_palette='english',
+                   default_site=(15, 13, 18), max_site=(19, 17, 24)),
+    'smithy': dict(name=('鍛冶屋', 'Smithy'), base='cottage', order=510, category='main', tab='western', default_palette='medieval',
+                   default_site=(13, 13, 12), max_site=(17, 15, 16)),
+    'bakery': dict(name=('パン屋', 'Bakery'), base='cottage', order=520, category='main', tab='western', default_palette='french',
+                   default_site=(13, 13, 14), max_site=(17, 15, 18)),
+    'church': dict(name=('教会', 'Church'), base='cottage', order=530, category='large', tab='western', default_palette='medieval',
+                   default_site=(17, 21, 24), max_site=(23, 29, 40)),
+    'clock_tower': dict(name=('時計塔', 'Clock Tower'), base='tower', order=540, category='large', tab='western', default_palette='english',
+                        default_site=(11, 11, 32), max_site=(15, 15, 64), min_site=(7, 7, 18)),
+    'market_hall': dict(name=('市場の建物', 'Market Hall'), base='cottage', order=550, category='large', tab='western', default_palette='english',
+                        default_site=(17, 15, 16), max_site=(23, 19, 20)),
+    'castle': dict(name=('洋風の城', 'Castle'), base='cottage', order=560, category='large', tab='western', default_palette='medieval',
+                   default_site=(27, 27, 24), max_site=(31, 31, 40)),
 }
 
 # (元の種類, 遺伝子, 値) → (ja, en)。元の種類に名前が無い値

@@ -35,6 +35,8 @@ class BundledDataTest {
 	/** 和風の種類（段階12g、R59）。 */
 	static final List<String> JAPANESE = List.of("storehouse", "machiya", "farmhouse_thatched", "inn", "temple", "shrine", "pagoda", "japanese_castle",
 			"tea_house", "torii", "stone_lantern", "bell_tower_jp");
+	/** 洋風の種類（段階12g、R60）。 */
+	static final List<String> WESTERN = List.of("tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle");
 
 	@Test
 	void bundledDataHasNoWarnings() {
@@ -44,6 +46,7 @@ class BundledDataTest {
 		Set<String> kinds = new java.util.HashSet<>(Set.of("cottage", "tower", "well", "gazebo", "streetlamp", "watchtower", "stall", "fountain",
 				"barn", "lighthouse", "windmill", "watermill", "bridge", "gate"));
 		kinds.addAll(JAPANESE); // 段階12g
+		kinds.addAll(WESTERN);
 		assertEquals(kinds, defs.kinds().stream().map(k -> k.id().getPath()).collect(Collectors.toSet()));
 		assertEquals(PALETTES, defs.palettes().stream().map(p -> p.id().getPath()).collect(Collectors.toSet()));
 		// 使われていない材料・飾りが無い（書き間違いの見落としを防ぐ）

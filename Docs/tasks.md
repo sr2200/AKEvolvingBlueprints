@@ -415,7 +415,7 @@
 - [x] `release.bat minor` で 0.2.0 にし、zip とスクリーンショットを作る（2026-12-06。スクリーンショットは撮り直した物を使う）
 - [ ] サムネイルを作り直すか決める（見本の家や机の画面が変わった時だけ。`tools/thumbnail/thumbnail.ps1`。0.2.0 では 0.1.0 の物のまま）
 - [x] 版・変更履歴・スクリーンショットをコミットして `main` に push し、タグ `v0.2.0` を push する（2026-12-06）
-- [ ] `gh release view v0.2.0` で GitHub Releases と付いたファイルを確かめる。クラフターズコロニーに出す（`post-draft.md`・`CHANGES-short.md`）
+- [x] `gh release view v0.2.0` で GitHub Releases と付いたファイルを確かめる。クラフターズコロニーに出す（`post-draft.md`・`CHANGES-short.md`）（2026-12-06）
 
 ## 最初の公開（0.1.0）
 

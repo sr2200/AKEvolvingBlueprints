@@ -121,4 +121,4 @@ AK Evolving Blueprints:
     ☐ 段階12i：スクリーンショット village.png は、見張り塔が手前に来て奥が見えにくい。並べる設計図か見る向きを選び直す
     ✔ 段階12i：投稿の下書き（post-draft.md）に段階11〜13 の分と操作方法を書く（Modrinth・CurseForge はまだ出さないので書かない） @done(26-12-06 17:00)
     ✔ 0.2.0 を GitHub に公開する（PR #9 → release.bat minor → タグ v0.2.0） @done(26-12-06 17:10)
-    ☐ 0.2.0 をクラフターズコロニーに出す（post-draft.md・CHANGES-short.md）
+    ✔ 0.2.0 をクラフターズコロニーに出す（post-draft.md・CHANGES-short.md） @done(26-12-06 17:30)

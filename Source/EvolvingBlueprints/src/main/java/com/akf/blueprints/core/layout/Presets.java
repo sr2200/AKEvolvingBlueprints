@@ -22,6 +22,7 @@ public final class Presets {
 	/** 小屋の張り出し・付ける物を省いたもの（和風・洋風・現代の家の元）。 */
 	static PresetLayout.Builder cottage(String id) {
 		return PresetLayout.of(id, Layouts.COTTAGE)
+				.weights("roof_shape").weights("chimney") // 小屋のらしさ（R75）の出やすさは受け継がない
 				.fix("wing_count", 0).drop("wing1_side", "wing2_side", "wing1_size", "wing2_size")
 				.fix("attach_kind", 0)
 				.fix("bay_window", 0);
@@ -480,11 +481,15 @@ public final class Presets {
 				.fix("window_shape", 0).fix("lower_wall", 0);
 	}
 
-	/** 現代の家：箱、2階の張り出し（上の箱のずれ）、裏は全面ガラス。屋根は平ら（既定）・片流れ・切妻・寄棟（2026-12-06 に選べるようにした）。 */
+	/**
+	 * 現代の家：箱、2階の張り出し（上の箱のずれ）、裏は全面ガラス、正面も2階より上は全面ガラス。屋根は平ら（既定）・片流れ・切妻・寄棟（2026-12-06 に選べるようにした）。
+	 * らしさ（R75、2026-12-07）：平らな屋根・張り出し・大きな窓・詰まった窓の並びが出やすい（小屋と見分けられるように）。
+	 */
 	public static final PresetLayout MODERN_HOUSE = modern("modern_house")
-			.range("width", 7, 13, 9).range("depth", 7, 11, 9).range("floors", 1, 2, 2).range("jetty", 0, 1, 1)
-			.choose("roof_shape", 0, 3, 2, 0, 1).range("window_size", 1, 2, 2).fix("banner", 0)
-			.finish(glassWalls(java.util.EnumSet.of(Face.BACK), true, true))
+			.range("width", 7, 13, 9).range("depth", 7, 11, 9).range("floors", 1, 2, 2).range("jetty", 0, 1, 1, 1, 3)
+			.choose("roof_shape", 0, 3, 2, 0, 1).weights("roof_shape", 6, 2, 1, 1).range("window_size", 1, 2, 2, 1, 3).weights("window_gap", 3, 2, 1)
+			.fix("banner", 0)
+			.finish(glassWalls(java.util.EnumSet.of(Face.BACK), true, true)).finish(glassWalls(java.util.EnumSet.of(Face.FRONT), false, true))
 			.build();
 
 	/** アパート：横に長い 2〜3階。窓が並ぶ。 */

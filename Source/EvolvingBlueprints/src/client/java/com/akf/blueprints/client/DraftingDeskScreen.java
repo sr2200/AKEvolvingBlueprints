@@ -120,6 +120,13 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private final List<Button> lockButtons = new ArrayList<>();
 	private final List<String> lockGroups = new ArrayList<>();
 	private final List<Button> selectButtons = new ArrayList<>();
+	/** 評価の「−」「＋」（R78、design.md 2.20）。 */
+	private final List<Button> minusButtons = new ArrayList<>();
+	private final List<Button> plusButtons = new ArrayList<>();
+	/** 評価の「−」「＋」の幅。 */
+	private static final int RATE_W = 14;
+	/** −の評価の色。 */
+	private static final int MINUS = 0xFFFF6060;
 	private Button nextButton;
 	private Button rejectButton;
 	private Button backButton;
@@ -213,6 +220,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		lockButtons.clear();
 		lockGroups.clear();
 		selectButtons.clear();
+		minusButtons.clear();
+		plusButtons.clear();
 		int avail = width - 2 * M;
 
 		// 1段目：種類・材料の組・敷地
@@ -264,11 +273,18 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			x += bw + 2;
 		}
 
-		// 案の「選ぶ」（場所と幅は refresh で、案の数に合わせて決める）
+		// 案の「−」「評価」「＋」（R78。場所と幅は refresh で、案の数に合わせて決める）。真ん中は 0 と +1 を切りかえる
 		for (int i = 0; i < DeskRules.MAX_COUNT; i++) {
 			int slot = i;
+			minusButtons.add(addRenderableWidget(Button.builder(Component.literal("−"), b -> rate(slot, -1))
+					.bounds(cardX(i), cardY(i) + cardHeight() - SELECT_H, RATE_W, SELECT_H)
+					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.rate.minus.tooltip"))).build()));
 			selectButtons.add(addRenderableWidget(Button.builder(Component.empty(), b -> send("select", "", slot, 0, 0))
-					.bounds(cardX(i), cardY(i) + cardHeight() - SELECT_H, cardWidth(), SELECT_H).build()));
+					.bounds(cardX(i) + RATE_W, cardY(i) + cardHeight() - SELECT_H, cardWidth() - 2 * RATE_W, SELECT_H)
+					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.rate.tooltip"))).build()));
+			plusButtons.add(addRenderableWidget(Button.builder(Component.literal("＋"), b -> rate(slot, 1))
+					.bounds(cardX(i) + cardWidth() - RATE_W, cardY(i) + cardHeight() - SELECT_H, RATE_W, SELECT_H)
+					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.rate.plus.tooltip"))).build()));
 		}
 
 		// 下の1段目：次の世代へ・どれもいや・戻る・枠
@@ -911,23 +927,32 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 		for (int i = 0; i < selectButtons.size(); i++) {
 			Button b = selectButtons.get(i);
-			b.visible = !kindListOpen && i < v.candidates().size() && (zoomed < 0 || zoomed == i);
-			int order = v.selected().indexOf(i);
-			b.setMessage(order < 0 ? Component.translatable("screen.ak_blueprints.desk.select")
-					: Component.translatable("screen.ak_blueprints.desk.selected", order + 1).withStyle(order == 0 ? ChatFormatting.YELLOW : ChatFormatting.AQUA));
-			if (zoomed >= 0 && zoomed == i) {
-				b.setX(M);
-				b.setY(cardsBottom() - SELECT_H);
-			} else {
-				b.setX(cardX(i));
-				b.setY(cardY(i) + cardHeight() - SELECT_H);
-			}
-			b.setWidth(zoomed == i ? width - 2 * M : cardWidth());
+			Button minus = minusButtons.get(i);
+			Button plus = plusButtons.get(i);
+			boolean shown = !kindListOpen && i < v.candidates().size() && (zoomed < 0 || zoomed == i);
+			b.visible = shown;
+			minus.visible = shown;
+			plus.visible = shown;
+			int rating = v.rating(i);
+			b.setMessage(ratingText(v, i));
+			minus.active = rating > -2;
+			plus.active = rating < 2;
+			int x = zoomed == i ? M : cardX(i);
+			int y = zoomed == i ? cardsBottom() - SELECT_H : cardY(i) + cardHeight() - SELECT_H;
+			int w = zoomed == i ? width - 2 * M : cardWidth();
+			minus.setX(x);
+			minus.setY(y);
+			b.setX(x + RATE_W);
+			b.setY(y);
+			b.setWidth(Math.max(1, w - 2 * RATE_W));
+			plus.setX(x + w - RATE_W);
+			plus.setY(y);
 		}
 
 		int count = v.selected().size();
-		nextButton.active = count > 0;
-		nextButton.setTooltip(Tooltip.create(Component.translatable(count == 0 ? "screen.ak_blueprints.desk.next.none"
+		boolean anyRating = count > 0 || java.util.stream.IntStream.range(0, v.candidates().size()).anyMatch(k -> v.rating(k) != 0);
+		nextButton.active = anyRating;
+		nextButton.setTooltip(Tooltip.create(Component.translatable(count == 0 ? (anyRating ? "screen.ak_blueprints.desk.next.dislike" : "screen.ak_blueprints.desk.next.none")
 				: count == 1 ? "screen.ak_blueprints.desk.next.one" : "screen.ak_blueprints.desk.next.two")));
 		backButton.active = v.canBack();
 		firstButton.active = v.canBack();
@@ -996,6 +1021,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		out.addAll(changeButtons);
 		out.addAll(lockButtons);
 		out.addAll(selectButtons);
+		out.addAll(minusButtons);
+		out.addAll(plusButtons);
 		out.add(nextButton);
 		out.add(rejectButton);
 		out.add(backButton);
@@ -1041,7 +1068,9 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			int y1 = pictureBottom(i);
 			g.fill(x0, y0, x1, y1, CARD_BG);
 			int order = v.selected().indexOf(i);
+			int rating = v.rating(i);
 			if (order >= 0) g.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, order == 0 ? FIRST : SECOND);
+			else if (rating < 0) g.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, MINUS);
 			Genome genome = v.candidates().get(i);
 			Optional<DeskMeshes.Built> built = DeskMeshes.get(v, genome);
 			if (built.isPresent()) {
@@ -1052,6 +1081,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				g.centeredText(font, Component.translatable("screen.ak_blueprints.desk.unknown_kind"), (x0 + x1) / 2, (y0 + y1) / 2, MUTED);
 			}
 			g.text(font, Component.literal(String.valueOf(i + 1)), x0 + 3, y0 + 3, order == 0 ? FIRST : order == 1 ? SECOND : MUTED);
+			// 評価（R78）：番号の右に
+			if (rating != 0) g.text(font, Component.literal(signed(rating)), x0 + 5 + font.width(String.valueOf(i + 1)), y0 + 3, rating > 0 ? (order == 0 ? FIRST : SECOND) : MINUS);
 			// 案の説明（R35）：いちばん目立つ1つを、絵の下のはしに1行
 			List<Component> lines = descriptions(v, i);
 			if (!lines.isEmpty() && x1 - x0 > 20) {
@@ -1060,7 +1091,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				String line = font.plainSubstrByWidth(first.getString(), x1 - x0 - 6);
 				g.text(font, line, x0 + 3, y1 - font.lineHeight - 1, DESCRIBE);
 			}
-			if (v.wildSlot() == i) {
+			if (v.wildSlot() == i || v.origin(i) == com.akf.blueprints.core.evolve.Origin.WILD) {
 				Component wild = Component.translatable("screen.ak_blueprints.desk.wild");
 				g.text(font, wild, x1 - 3 - font.width(wild), y0 + 3, 0xFF90E090);
 			}
@@ -1172,6 +1203,43 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			descriptions = DeskDescriptions.of(v);
 		}
 		return slot < descriptions.size() ? descriptions.get(slot) : List.of();
+	}
+
+	// ---- 評価（R78） ----
+
+	/** 枠 {@code slot} の評価を {@code delta} だけ変えて送る（−2〜+2）。 */
+	private void rate(int slot, int delta) {
+		DeskView v = menu.view();
+		if (v == null || slot >= v.candidates().size()) return;
+		int next = Math.max(-2, Math.min(2, v.rating(slot) + delta));
+		if (next != v.rating(slot)) send("rate", "", slot, next, 0);
+	}
+
+	/** 評価の数（+2・−1。0 は「0」）。 */
+	private static String signed(int rating) {
+		return rating > 0 ? "+" + rating : rating < 0 ? "−" + (-rating) : "0";
+	}
+
+	/** 欄の下の真ん中のボタンの文字：0 は「選ぶ」、ほかは「評価 +2」（一番前の＋は黄色、ほかの＋は水色、−は赤）。 */
+	private static Component ratingText(DeskView v, int slot) {
+		int rating = v.rating(slot);
+		if (rating == 0) return Component.translatable("screen.ak_blueprints.desk.select");
+		int order = v.selected().indexOf(slot);
+		ChatFormatting color = rating < 0 ? ChatFormatting.RED : order == 0 ? ChatFormatting.YELLOW : ChatFormatting.AQUA;
+		return Component.translatable("screen.ak_blueprints.desk.rating", signed(rating)).withStyle(color);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		// 案の上でホイールを回すと、評価を ±1（R78、Q56）
+		if (!asking() && compareSlot < 0 && scrollY != 0) {
+			int i = cardAt(mouseX, mouseY);
+			if (i >= 0) {
+				rate(i, scrollY > 0 ? 1 : -1);
+				return true;
+			}
+		}
+		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 
 	// ---- マウス・キー ----

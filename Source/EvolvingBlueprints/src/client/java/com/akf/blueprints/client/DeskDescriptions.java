@@ -86,8 +86,11 @@ final class DeskDescriptions {
 		Language language = Language.getInstance();
 		for (int i = 0; i < v.candidates().size(); i++) {
 			boolean fromSecond = second != null && v.origin(i) == com.akf.blueprints.core.evolve.Origin.MUTATED_SECOND;
-			out.add(Describe.lines(ctx.kindPath(), ctx.spec(), v.origin(i), fromSecond ? second : parent, v.candidates().get(i),
+			List<Component> lines = new ArrayList<>(Describe.lines(ctx.kindPath(), ctx.spec(), v.origin(i), fromSecond ? second : parent, v.candidates().get(i),
 					fromSecond ? visibleSecond : visible, language::has, ctx.materialName()));
+			// テーマの枠（R76）：1行目に「屋根を変えた」
+			if (!v.theme(i).isEmpty() && !lines.isEmpty()) lines.addFirst(Describe.theme(v.theme(i)));
+			out.add(lines);
 		}
 		return out;
 	}

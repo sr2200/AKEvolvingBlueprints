@@ -148,6 +148,9 @@ public class BuildClientGameTest implements FabricClientGameTest {
 				com.akf.blueprints.world.BlueprintBookData data = com.akf.blueprints.world.BlueprintBookData.get(server);
 				Definitions defs = Definitions.current();
 				com.akf.blueprints.data.SampleData.current().forEach(s -> s.toBlueprint(defs).ifPresent(bp -> data.addFavorite(player.getUUID(), bp, 30)));
+				// 建てた設計図は自分で載せる（R74）。完成では載らないので、ここで1つ載せる
+				com.akf.blueprints.data.SampleData.current().stream().findFirst().flatMap(s -> s.toBlueprint(defs))
+						.ifPresent(bp -> data.recordBuilt(player.getUUID(), bp, System.currentTimeMillis()));
 			});
 			context.runOnClient(c -> c.player.connection.sendCommand("ak_blueprints book"));
 			context.waitFor(c -> c.gui.screen() instanceof BookScreen, 100);

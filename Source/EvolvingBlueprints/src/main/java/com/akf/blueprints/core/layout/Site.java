@@ -12,8 +12,8 @@ public record Site(int width, int depth, int height) {
 	 * Mod 全体の敷地の最大（設定 {@code max_*} の上・種類の {@code max_site} の上・遺伝子を収める上）。
 	 * もっと大きな建物にする時は、ここと種類の {@code max_site}・遺伝子の範囲を上げる（design.md 2.6）。
 	 */
-	public static final int MAX_SIDE = 48;
-	public static final int MAX_HEIGHT = 96;
+	public static final int MAX_SIDE = 96;
+	public static final int MAX_HEIGHT = 192;
 
 	/** {@code min_site} を省いた種類の最小（段階11 より前の、Mod 全体の最小）。 */
 	public static final Site DEFAULT_MIN = new Site(5, 5, 8);

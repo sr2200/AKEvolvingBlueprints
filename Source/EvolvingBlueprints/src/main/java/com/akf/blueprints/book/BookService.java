@@ -53,6 +53,17 @@ public final class BookService {
 			case "favorite_remove" -> {
 				if (data.removeFavorite(id, index)) notice = "screen.ak_blueprints.book.notice.removed";
 			}
+			case "built_add" -> {
+				BlueprintComponent bp = held(player);
+				if (bp == null) notice = "screen.ak_blueprints.book.notice.no_blueprint";
+				else {
+					data.recordBuilt(id, bp, System.currentTimeMillis());
+					notice = "screen.ak_blueprints.book.notice.built_added";
+				}
+			}
+			case "built_remove" -> {
+				if (data.removeBuilt(id, index)) notice = "screen.ak_blueprints.book.notice.built_removed";
+			}
 			case "favorite_make" -> {
 				List<BlueprintComponent> fav = data.book(id).favorites();
 				if (index < 0 || index >= fav.size()) return;
@@ -72,7 +83,7 @@ public final class BookService {
 	}
 
 	/**
-	 * お気に入りに入れる設計図（R69、design.md 2.18）。利き手 → もう片方の手 → マウスで持っている物 → 開いている机の枠、の順で
+	 * お気に入りに入れる・建てた設計図に載せる設計図（R69・R74、design.md 2.18・2.19）。利き手 → もう片方の手 → マウスで持っている物 → 開いている机の枠、の順で
 	 * 最初に見つかったもの。
 	 */
 	static @Nullable BlueprintComponent held(ServerPlayer player) {

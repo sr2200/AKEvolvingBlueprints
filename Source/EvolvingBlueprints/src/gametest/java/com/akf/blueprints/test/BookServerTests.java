@@ -115,6 +115,14 @@ public class BookServerTests {
 		BookService.act(player, "favorite_add", 0);
 		helper.assertValueEqual(data.book(player.getUUID()).favorites().size(), 1, "favorites after adding twice");
 
+		// 建てた設計図（R74）：持っている設計図を載せる。同じ物は数が増える。外せる
+		BookService.act(player, "built_add", 0);
+		BookService.act(player, "built_add", 0);
+		helper.assertValueEqual(data.book(player.getUUID()).built().size(), 1, "built rows after adding twice");
+		helper.assertValueEqual(data.book(player.getUUID()).built().getFirst().count(), 2, "built count after adding twice");
+		BookService.act(player, "built_remove", 0);
+		helper.assertTrue(data.book(player.getUUID()).built().isEmpty(), "built row was not removed");
+
 		// 机のそばなら設計図にできる。机が無ければできない
 		player.getInventory().clearContent();
 		helper.assertTrue(BookService.nearDesk(player), "desk is not near");

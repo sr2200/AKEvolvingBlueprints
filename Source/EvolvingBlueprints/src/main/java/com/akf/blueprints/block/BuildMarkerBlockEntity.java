@@ -12,7 +12,6 @@ import com.akf.blueprints.marker.MarkerView;
 import com.akf.blueprints.menu.MarkerMenu;
 import com.akf.blueprints.net.MarkerStateS2C;
 import com.akf.blueprints.registry.ModBlockEntities;
-import com.akf.blueprints.world.BlueprintBookData;
 import com.akf.blueprints.world.BlueprintPlacement;
 import com.akf.blueprints.world.ModAdvancements;
 import com.akf.blueprints.world.BlueprintPlacer;
@@ -181,9 +180,11 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		return owner == null ? Optional.empty() : Optional.ofNullable(server.getServer().getPlayerList().getPlayer(owner));
 	}
 
-	/** 完成（R21）：近くの人に知らせ、印を置いた人の設計図帳に記録し、印を消す（{@code keep_marker_after_complete} なら残す）。 */
+	/**
+	 * 完成（R21）：近くの人に知らせ、印を消す（{@code keep_marker_after_complete} なら残す）。
+	 * 設計図帳の「建てた設計図」には載せない（遊ぶ人が自分で載せる。R74）。
+	 */
 	private void complete(ServerLevel server) {
-		if (owner != null && blueprint != null) BlueprintBookData.get(server.getServer()).recordBuilt(owner, blueprint, System.currentTimeMillis());
 		ownerOnline(server).ifPresent(p -> ModAdvancements.award(p, ModAdvancements.MY_HOUSE));
 		Component name = blueprint == null ? Component.empty() : BlueprintItem.displayName(blueprint);
 		Component message = Component.translatable("message.ak_blueprints.marker.complete", name);

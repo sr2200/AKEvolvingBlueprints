@@ -94,8 +94,10 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			// 案の比較（R56、段階12e）：掛け合わせの案を親と並べる。親を切りかえ、Esc で閉じる
 			context.runOnClient(c -> {
 				if (c.player.containerMenu instanceof DeskMenu m && m.view().secondParent() == null) throw new AssertionError("no second parent after crossing");
-				call(c.gui.screen(), "openCompare", 0);
-				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != 0) throw new AssertionError("compare view did not open");
+				// 段階15 から、1枠目は一番高い評価の案を残す。掛け合わせの案は 2枠目から（R78）
+				if (m(c).view().origin(1) != com.akf.blueprints.core.evolve.Origin.CROSSED) throw new AssertionError("slot 2 is not crossed");
+				call(c.gui.screen(), "openCompare", 1);
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != 1) throw new AssertionError("compare view did not open");
 			});
 			context.waitTicks(3);
 			context.takeScreenshot("desk_compare");
@@ -125,6 +127,31 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("desk_screen_first_ask");
 			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.first.confirm").getString()));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().generation() == 0 && !m.view().canBack(), 100);
+
+			// 評価（R78、T74）：「＋」「−」とホイールで評価を付け、一番高い案が1枠目に残る。テーマの枠ができる
+			context.runOnClient(c -> {
+				call(c.gui.screen(), "rate", 2, 1);
+				call(c.gui.screen(), "rate", 3, -1);
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view().rating(2) == 1 && m.view().rating(3) == -1, 100);
+			context.runOnClient(c -> {
+				int x = (int) call(c.gui.screen(), "cardX", 2) + 10;
+				int y = (int) call(c.gui.screen(), "cardY", 2) + 10;
+				c.gui.screen().mouseScrolled(x, y, 0, 1);
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view().rating(2) == 2, 100);
+			context.waitTicks(3);
+			context.takeScreenshot("desk_rated");
+			var top = context.computeOnClient(c -> ((DeskMenu) c.player.containerMenu).view().candidates().get(2));
+			context.runOnClient(c -> ClientPlayNetworking.send(DeskActionC2S.of(id, "next")));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().generation() == 1, 100);
+			context.runOnClient(c -> {
+				var v = ((DeskMenu) c.player.containerMenu).view();
+				if (!v.candidates().get(0).equals(top)) throw new AssertionError("the top-rated design did not stay first");
+				if (v.themes().stream().allMatch(String::isEmpty)) throw new AssertionError("no theme slots");
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("desk_themes");
 
 			// 案の数を 9 にして「どれもいや」：9案が3列に並ぶ（R38）
 			context.runOnClient(c -> ModConfig.get().candidateCount = 9);
@@ -291,6 +318,10 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			"wizard_tower", "treehouse", "harbor", "village");
 
 	/** 画面の private なメソッドを呼ぶ（案の欄の場所を知るため）。 */
+	private static DeskMenu m(net.minecraft.client.Minecraft c) {
+		return (DeskMenu) c.player.containerMenu;
+	}
+
 	private static Object call(Screen screen, String name, int... args) {
 		try {
 			Class<?>[] types = new Class<?>[args.length];

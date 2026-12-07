@@ -88,7 +88,9 @@ class BundledDataTest {
 				assertEquals(c.group(), d.group(), c.name());
 				assertEquals(c.swap(), d.swap(), c.name());
 				if (c.group().equals(MaterialGenes.GROUP)) continue; // 範囲は材料の組で決まる
-				assertEquals(c, d, kind.id() + " " + c.name());
+				// 効き目（R77）はデータの読み込みで名前ごとの既定にする（コードの一覧は「中」のまま）
+				assertEquals(c.withImpact(d.impact()), d, kind.id() + " " + c.name());
+				assertEquals(d.impact(), com.akf.blueprints.core.layout.GeneImpacts.of(c.name()), kind.id() + " " + c.name() + " impact");
 			}
 			assertTrue(kind.defaultSite().width() <= kind.maxSite().width());
 		}

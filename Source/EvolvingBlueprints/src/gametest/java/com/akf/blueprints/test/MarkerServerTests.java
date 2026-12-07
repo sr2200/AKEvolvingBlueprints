@@ -124,9 +124,9 @@ public class MarkerServerTests {
 		BuiltBlueprint built = BuiltBlueprint.cached(bp, Definitions.current()).orElseThrow();
 		Progress.Result r = BlueprintPlacer.progress(helper.getLevel(), helper.absolutePos(ORIGIN), built, BlueprintPlacer.rotationFor(Direction.SOUTH));
 		helper.assertValueEqual(r.matched(), r.total(), "matched blocks after instant build");
-		// 印を置いた人の設計図帳に、建てた設計図が残る（T28）
+		// 完成しても、印を置いた人の設計図帳には自動で載らない（T28、R74）
 		var builtList = com.akf.blueprints.world.BlueprintBookData.get(helper.getLevel().getServer()).book(survival.getUUID()).built();
-		helper.assertTrue(!builtList.isEmpty() && builtList.getFirst().name().equals("Marker test"), "built record");
+		helper.assertTrue(builtList.isEmpty(), "built record was added automatically");
 		helper.succeed();
 	}
 }

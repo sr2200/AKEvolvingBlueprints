@@ -13,6 +13,7 @@ import com.akf.blueprints.core.layout.DistinctRoles;
 import com.akf.blueprints.core.layout.MaterialGenes;
 import com.akf.blueprints.core.layout.MaterialLookup;
 import com.akf.blueprints.core.layout.Site;
+import com.akf.blueprints.core.shared.evolve.Preference;
 import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.gene.KindSpec;
 import com.akf.blueprints.data.Definitions;
@@ -22,6 +23,7 @@ import com.akf.blueprints.data.PaletteDef;
 import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintComponent.Parent;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
@@ -71,9 +73,12 @@ public final class DeskState {
 	 * @param wildSlot   野生の案の枠（無ければ -1）
 	 * @param selected   選んだ枠（選んだ順。{@link DeskRules#INPUT_SLOT} は枠の設計図）
 	 * @param origins    枠ごとの生まれ（R35。{@link Origin#id()}）。前の版の机は空（「分からない」）
+	 * @param ratings    枠ごとの評価（−2〜+2。R78）。前の版の机は空（選んだ枠を +1 として読む）
+	 * @param themes     枠ごとのテーマ（変えたまとまり。R76）。テーマの枠でなければ空の文字
+	 * @param preference この世代を作った時の好みの記録（R79。「戻る」で戻る）
 	 */
 	public record Snapshot(Identifier kind, Identifier palette, int generation, List<Genome> candidates, Optional<Genome> parent, int wildSlot,
-			List<Integer> selected, List<String> origins) {
+			List<Integer> selected, List<String> origins, List<Integer> ratings, List<String> themes, Preference preference) {
 		public static final Codec<Snapshot> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Identifier.CODEC.fieldOf("kind").forGetter(Snapshot::kind),
 				Identifier.CODEC.fieldOf("palette").forGetter(Snapshot::palette),
@@ -82,7 +87,10 @@ public final class DeskState {
 				BlueprintComponent.GENOME_CODEC.optionalFieldOf("parent").forGetter(Snapshot::parent),
 				Codec.INT.optionalFieldOf("wild_slot", -1).forGetter(Snapshot::wildSlot),
 				Codec.INT.listOf().optionalFieldOf("selected", List.of()).forGetter(Snapshot::selected),
-				Codec.STRING.listOf().optionalFieldOf("origins", List.of()).forGetter(Snapshot::origins)
+				Codec.STRING.listOf().optionalFieldOf("origins", List.of()).forGetter(Snapshot::origins),
+				Codec.INT.listOf().optionalFieldOf("ratings", List.of()).forGetter(Snapshot::ratings),
+				Codec.STRING.listOf().optionalFieldOf("themes", List.of()).forGetter(Snapshot::themes),
+				PREFERENCE_CODEC.optionalFieldOf("preference", Preference.EMPTY).forGetter(Snapshot::preference)
 		).apply(i, Snapshot::new));
 
 		public Snapshot {
@@ -90,10 +98,49 @@ public final class DeskState {
 			parent = parent == null ? Optional.empty() : parent;
 			selected = List.copyOf(selected);
 			origins = origins == null ? List.of() : List.copyOf(origins);
+			ratings = ratings == null ? List.of() : List.copyOf(ratings);
+			themes = themes == null ? List.of() : List.copyOf(themes);
+			preference = preference == null ? Preference.EMPTY : preference;
+		}
+
+		/** 評価・テーマ・好みの記録の無い形（段階14 まで）。 */
+		public Snapshot(Identifier kind, Identifier palette, int generation, List<Genome> candidates, Optional<Genome> parent, int wildSlot,
+				List<Integer> selected, List<String> origins) {
+			this(kind, palette, generation, candidates, parent, wildSlot, selected, origins, List.of(), List.of(), Preference.EMPTY);
 		}
 
 		Snapshot withSelected(List<Integer> newSelected) {
-			return new Snapshot(kind, palette, generation, candidates, parent, wildSlot, newSelected, origins);
+			return new Snapshot(kind, palette, generation, candidates, parent, wildSlot, newSelected, origins, ratings, themes, preference);
+		}
+
+		/** 評価を変えたもの。選んだ枠（＋の枠）も評価に合わせる。 */
+		Snapshot withRatings(List<Integer> newRatings) {
+			return new Snapshot(kind, palette, generation, candidates, parent, wildSlot, orderSelected(newRatings, selected, candidates.size()), origins,
+					newRatings, themes, preference);
+		}
+
+		/** 案と親の遺伝子・材料の組を変えたもの（ほかはそのまま）。 */
+		Snapshot withGenes(Identifier newPalette, List<Genome> newCandidates, Optional<Genome> newParent) {
+			return new Snapshot(kind, newPalette, generation, newCandidates, newParent, wildSlot, selected, origins, ratings, themes, preference);
+		}
+
+		/** 枠の評価（−2〜+2）。前の版の机は、選んだ枠を +1 とする。 */
+		public int rating(int slot) {
+			if (slot < 0 || slot >= candidates.size()) return 0;
+			if (ratings.isEmpty()) return selected.contains(slot) ? 1 : 0;
+			return slot < ratings.size() ? Math.max(-2, Math.min(2, ratings.get(slot))) : 0;
+		}
+
+		/** 枠ごとの評価（枠の数にそろえる）。 */
+		public List<Integer> ratingList() {
+			List<Integer> out = new ArrayList<>();
+			for (int i = 0; i < candidates.size(); i++) out.add(rating(i));
+			return out;
+		}
+
+		/** 枠のテーマ（テーマの枠でなければ空の文字）。 */
+		public String theme(int slot) {
+			return slot >= 0 && slot < themes.size() ? themes.get(slot) : "";
 		}
 
 		/** 枠の生まれ（前の版の机・範囲の外は「分からない」）。 */
@@ -111,6 +158,40 @@ public final class DeskState {
 		static List<String> ids(List<Origin> origins) {
 			return origins.stream().map(Origin::id).toList();
 		}
+	}
+
+	/** 数を名前にした地図の鍵（JSON の鍵は文字なので）。 */
+	private static final Codec<Integer> INT_KEY = Codec.STRING.comapFlatMap(str -> {
+		try {
+			return DataResult.success(Integer.parseInt(str));
+		} catch (NumberFormatException e) {
+			return DataResult.error(() -> "not a number: " + str);
+		}
+	}, String::valueOf);
+
+	/** 好みの記録の保存の形（R79、design.md 6.2）。 */
+	public static final Codec<Preference> PREFERENCE_CODEC = RecordCodecBuilder.create(i -> i.group(
+			Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("groups", Map.of()).forGetter(Preference::groups),
+			Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("directions", Map.of()).forGetter(Preference::directions),
+			Codec.unboundedMap(Codec.STRING, Codec.unboundedMap(INT_KEY, Codec.DOUBLE)).optionalFieldOf("values", Map.of()).forGetter(Preference::values),
+			Codec.unboundedMap(Codec.STRING, Codec.unboundedMap(INT_KEY, Codec.INT)).optionalFieldOf("bans", Map.of()).forGetter(Preference::bans),
+			Codec.INT.optionalFieldOf("dry", 0).forGetter(Preference::dry)
+	).apply(i, Preference::new));
+
+	/**
+	 * 選んだ枠（＋の枠）の並び：評価の高い順。同じ点なら前の並び（選んだ順）、それから枠の番号の順。枠の設計図（前の並びにあれば）は +1 として並べる。
+	 */
+	static List<Integer> orderSelected(List<Integer> ratings, List<Integer> previous, int size) {
+		List<Integer> slots = new ArrayList<>();
+		for (int i = 0; i < size; i++) if (i < ratings.size() && ratings.get(i) > 0) slots.add(i);
+		if (previous.contains(DeskRules.INPUT_SLOT)) slots.add(DeskRules.INPUT_SLOT);
+		java.util.function.ToIntFunction<Integer> score = s -> s == DeskRules.INPUT_SLOT ? 1 : ratings.get(s);
+		java.util.function.ToIntFunction<Integer> prevOrder = s -> {
+			int k = previous.indexOf(s);
+			return k < 0 ? Integer.MAX_VALUE : k;
+		};
+		slots.sort(java.util.Comparator.<Integer>comparingInt(s -> -score.applyAsInt(s)).thenComparingInt(prevOrder).thenComparingInt(s -> s));
+		return List.copyOf(slots);
 	}
 
 	/**
@@ -273,24 +354,38 @@ public final class DeskState {
 				.filter(s -> s >= 0)
 				.toList();
 		Generation g = resized.generation();
+		List<Integer> ratings = new ArrayList<>();
+		List<String> themes = new ArrayList<>();
+		for (int s : from) {
+			ratings.add(s < 0 ? 0 : current.rating(s));
+			themes.add(s < 0 ? "" : current.theme(s));
+		}
 		current = new Snapshot(current.kind(), current.palette(), current.generation(), g.candidates().stream().map(Candidate::genome).toList(),
-				g.parentIfAny().map(Candidate::genome), g.wildSlot(), sel, Snapshot.ids(g.origins()));
+				g.parentIfAny().map(Candidate::genome), g.wildSlot(), sel, Snapshot.ids(g.origins()), ratings, themes, current.preference());
 		return true;
 	}
 
-	/** 枠を選ぶ・外す（design.md 4.1）。2つを超えると、いちばん前に選んだものが外れる。 */
+	/**
+	 * 枠を選ぶ・外す（design.md 4.1・2.20）。案の枠は、評価が＋なら 0 に、そうでなければ +1 にする（R78）。
+	 * 枠の設計図は +1 として選ぶ・外す。
+	 */
 	public Optional<Notice> select(int slot, boolean hasInput) {
 		if (current == null) return Optional.of(Notice.NO_KIND);
-		boolean valid = slot >= 0 && slot < current.candidates().size() || slot == DeskRules.INPUT_SLOT && hasInput;
-		if (!valid) return Optional.empty();
+		if (slot >= 0 && slot < current.candidates().size()) return rate(slot, current.rating(slot) > 0 ? 0 : 1);
+		if (slot != DeskRules.INPUT_SLOT || !hasInput) return Optional.empty();
 		List<Integer> sel = new ArrayList<>(current.selected());
-		if (sel.contains(slot)) {
-			sel.remove(Integer.valueOf(slot));
-		} else {
-			sel.add(slot);
-			while (sel.size() > 2) sel.removeFirst();
-		}
-		current = current.withSelected(sel);
+		if (!sel.remove(Integer.valueOf(slot))) sel.add(slot);
+		current = current.withSelected(orderSelected(current.ratingList(), sel, current.candidates().size()));
+		return Optional.empty();
+	}
+
+	/** 案の枠に評価（−2〜+2）を付ける（R78）。 */
+	public Optional<Notice> rate(int slot, int rating) {
+		if (current == null) return Optional.of(Notice.NO_KIND);
+		if (slot < 0 || slot >= current.candidates().size()) return Optional.empty();
+		List<Integer> ratings = new ArrayList<>(current.ratingList());
+		ratings.set(slot, Math.max(-2, Math.min(2, rating)));
+		current = current.withRatings(ratings);
 		return Optional.empty();
 	}
 
@@ -308,7 +403,12 @@ public final class DeskState {
 		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
 		Resolved r = desk.get();
 		List<Integer> sel = current.selected().stream().filter(s -> s != DeskRules.INPUT_SLOT || input != null).toList();
-		if (sel.isEmpty()) return Optional.of(Notice.NO_SELECTION);
+		List<Integer> ratings = current.ratingList();
+		if (sel.isEmpty()) {
+			// ＋の案が無い：−の評価があれば「どれも嫌」と同じ（0 の案には −1 を付けない。R78）
+			if (ratings.stream().allMatch(x -> x == 0)) return Optional.of(Notice.NO_SELECTION);
+			return dislike(r, ratings, random);
+		}
 
 		// 1つ目の親が枠の設計図なら、種類・材料の組をその設計図のものにする
 		Resolved target = r;
@@ -345,7 +445,13 @@ public final class DeskState {
 				parents.add(new Candidate(r.kind().fitToSite(spec, nextSite), spec.normalize(g, false)));
 			}
 		}
-		NextGeneration.Result result = next(target, nextSite).select(parents, change, locks, random);
+		// 評価を付けた案（＋の案は並べた順。R78）と、好みの記録（R79）
+		List<NextGeneration.Rated> rated = new ArrayList<>();
+		for (int k = 0; k < sel.size(); k++) rated.add(new NextGeneration.Rated(parents.get(k), sel.get(k) == DeskRules.INPUT_SLOT ? 1 : ratings.get(sel.get(k))));
+		Preference pref = learned(r, ratings);
+		if (sel.getFirst() != DeskRules.INPUT_SLOT && current.origin(sel.getFirst()) == Origin.WILD) pref = pref.halved();
+		if (!target.kind().id().equals(r.kind().id())) pref = Preference.EMPTY;
+		NextGeneration.Result result = next(target, nextSite).evolve(rated, generation(r, site), change, locks, pref, random);
 		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
 		Generation g = ((NextGeneration.Result.Made) result).generation();
 
@@ -353,7 +459,7 @@ public final class DeskState {
 		int number = current.generation() + 1;
 		if (usedInput) number = Math.max(current.generation(), input.generation()) + 1;
 		history.push(current.withSelected(sel));
-		current = snapshot(target, number, g);
+		current = snapshot(target, number, g, pref);
 		site = nextSite;
 		if (usedInput) {
 			List<Parent> l = new ArrayList<>();
@@ -364,16 +470,45 @@ public final class DeskState {
 		return Optional.empty();
 	}
 
-	/** どれもいや（R8）。作り直す前の世代も「戻る」で戻れる。 */
+	/** どれも嫌（R8・R80）：全部の案に −1 を付けて進めるのと同じ。作り直す前の世代も「戻る」で戻れる。 */
 	public Optional<Notice> reject(Definitions defs, RandomGenerator random) {
 		Optional<Resolved> desk = resolve(defs);
 		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
-		Resolved r = desk.get();
-		NextGeneration.Result result = next(r, site).reject(generation(r, site), locks, random);
+		List<Integer> ratings = new ArrayList<>();
+		for (int i = 0; i < current.candidates().size(); i++) ratings.add(-1);
+		return dislike(desk.get(), ratings, random);
+	}
+
+	/** ＋の案が無い時：評価を覚え、今の世代の親から作り直す（世代の数は進めない。R80）。 */
+	private Optional<Notice> dislike(Resolved r, List<Integer> ratings, RandomGenerator random) {
+		Generation now = generation(r, site);
+		Preference pref = learned(r, ratings);
+		List<NextGeneration.Rated> rated = new ArrayList<>();
+		for (int i = 0; i < now.size(); i++) rated.add(new NextGeneration.Rated(now.get(i), ratings.get(i)));
+		NextGeneration.Result result = next(r, site).evolve(rated, now, change, locks, pref, random);
 		if (result instanceof NextGeneration.Result.Refused(NextGeneration.Refusal reason)) return Optional.of(Notice.of(reason));
-		history.push(current);
-		current = snapshot(r, current.generation(), ((NextGeneration.Result.Made) result).generation());
+		history.push(current.withRatings(ratings));
+		current = snapshot(r, current.generation(), ((NextGeneration.Result.Made) result).generation(), pref);
 		return Optional.empty();
+	}
+
+	/**
+	 * 今の世代の評価を覚えた好みの記録（R79）。テーマの枠はそのまとまりに、親を変えた案は遺伝子の向きと値に数える。
+	 * 掛け合わせた案・野生の案は、まとまりにも遺伝子にも数えない。
+	 */
+	private Preference learned(Resolved r, List<Integer> ratings) {
+		Genome parent = current.parent().orElse(null);
+		Genome second = secondParent().orElse(null);
+		List<Preference.Rated> list = new ArrayList<>();
+		for (int i = 0; i < current.candidates().size(); i++) {
+			Genome p = switch (current.origin(i)) {
+				case MUTATED, KEPT -> parent;
+				case MUTATED_SECOND -> second;
+				default -> null;
+			};
+			list.add(new Preference.Rated(p, current.candidates().get(i), i < ratings.size() ? ratings.get(i) : 0, current.theme(i)));
+		}
+		return current.preference().learn(r.spec(), list);
 	}
 
 	/** 戻る（R7）：1つ前の世代と、その時の選び方・種類・材料の組に戻す。 */
@@ -440,7 +575,7 @@ public final class DeskState {
 		MaterialLookup lookup = palette.get().lookup();
 		List<Genome> candidates = current.candidates().stream().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks, fixedColors.keySet())).toList();
 		Optional<Genome> parent = current.parent().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks, fixedColors.keySet()));
-		current = new Snapshot(current.kind(), paletteId, current.generation(), candidates, parent, current.wildSlot(), current.selected(), current.origins());
+		current = current.withGenes(paletteId, candidates, parent);
 		return Optional.empty();
 	}
 
@@ -461,8 +596,7 @@ public final class DeskState {
 		MaterialLookup lookup = desk.get().palette().lookup();
 		Set<String> fixed = fixedColors.keySet();
 		java.util.function.UnaryOperator<Genome> set = g -> DistinctRoles.apply(spec, spec.normalize(g, false).with(gene, v), lookup, locks, fixed);
-		current = new Snapshot(current.kind(), current.palette(), current.generation(), current.candidates().stream().map(set).toList(),
-				current.parent().map(set), current.wildSlot(), current.selected(), current.origins());
+		current = current.withGenes(current.palette(), current.candidates().stream().map(set).toList(), current.parent().map(set));
 		return Optional.empty();
 	}
 
@@ -483,8 +617,7 @@ public final class DeskState {
 		int v = gene.get().clamp(value);
 		fixedColors.put(ROOF_SHAPE, v);
 		java.util.function.UnaryOperator<Genome> set = g -> spec.normalize(g, false).with(ROOF_SHAPE, v);
-		current = new Snapshot(current.kind(), current.palette(), current.generation(), current.candidates().stream().map(set).toList(),
-				current.parent().map(set), current.wildSlot(), current.selected(), current.origins());
+		current = current.withGenes(current.palette(), current.candidates().stream().map(set).toList(), current.parent().map(set));
 		return Optional.empty();
 	}
 
@@ -549,12 +682,16 @@ public final class DeskState {
 		List<Candidate> cs = current.candidates().stream().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).toList();
 		Candidate parent = current.parent().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).orElse(null);
 		int wild = current.wildSlot() < cs.size() ? current.wildSlot() : -1;
-		return new Generation(cs, parent, wild, current.originList());
+		return new Generation(cs, parent, wild, current.originList(), current.themes());
 	}
 
 	private static Snapshot snapshot(Resolved r, int number, Generation g) {
+		return snapshot(r, number, g, Preference.EMPTY);
+	}
+
+	private static Snapshot snapshot(Resolved r, int number, Generation g, Preference preference) {
 		return new Snapshot(r.kind().id(), r.palette().id(), number, g.candidates().stream().map(Candidate::genome).toList(),
-				g.parentIfAny().map(Candidate::genome), g.wildSlot(), List.of(), Snapshot.ids(g.origins()));
+				g.parentIfAny().map(Candidate::genome), g.wildSlot(), List.of(), Snapshot.ids(g.origins()), List.of(), g.themes(), preference);
 	}
 
 	/**

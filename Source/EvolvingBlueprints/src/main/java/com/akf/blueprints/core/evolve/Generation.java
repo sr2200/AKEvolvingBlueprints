@@ -8,15 +8,33 @@ import java.util.Optional;
  *
  * @param candidates 案（ふつうは4つ）
  * @param parent     この世代の親（「どれもいや」で変える元）。最初の世代と、そこからの「どれもいや」では無い（null）
- * @param wildSlot   野生の案に置きかえた枠の番号。無ければ -1
+ * @param wildSlot   野生の案に置きかえた枠の番号。無ければ -1（野生の案が2つの時は前の方。どれも {@link Origin#WILD}）
  * @param origins    枠ごとの生まれ（R35）。空なら全部「分からない」
+ * @param themes     枠ごとのテーマ（変えたまとまり。R76）。テーマの枠でなければ空の文字
  */
-public record Generation(List<Candidate> candidates, Candidate parent, int wildSlot, List<Origin> origins) {
+public record Generation(List<Candidate> candidates, Candidate parent, int wildSlot, List<Origin> origins, List<String> themes) {
 	public Generation {
 		candidates = List.copyOf(candidates);
 		if (candidates.isEmpty()) throw new IllegalArgumentException("no candidates");
 		if (wildSlot < -1 || wildSlot >= candidates.size()) throw new IllegalArgumentException("bad wildSlot: " + wildSlot);
 		origins = fit(origins, candidates.size());
+		themes = fitThemes(themes, candidates.size());
+	}
+
+	public Generation(List<Candidate> candidates, Candidate parent, int wildSlot, List<Origin> origins) {
+		this(candidates, parent, wildSlot, origins, List.of());
+	}
+
+	/** テーマの並びを枠の数にそろえる（足りない所は空の文字）。 */
+	public static List<String> fitThemes(List<String> themes, int size) {
+		java.util.ArrayList<String> out = new java.util.ArrayList<>(size);
+		for (int i = 0; i < size; i++) out.add(themes != null && i < themes.size() && themes.get(i) != null ? themes.get(i) : "");
+		return List.copyOf(out);
+	}
+
+	/** 枠のテーマ（テーマの枠でなければ空の文字）。 */
+	public String theme(int slot) {
+		return themes.get(slot);
 	}
 
 	public Generation(List<Candidate> candidates, Candidate parent, int wildSlot) {

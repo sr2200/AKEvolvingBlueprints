@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * 設計図帳の画面（design.md 4.3、R24）：お気に入り・作った設計図・建てた設計図の3つのページ。
  * 自分の設計図帳なら、手に持った設計図をお気に入りに入れる・外す・（机のそばなら）設計図にすることができる。
+ * 建てた設計図も、持っている設計図を載せる・外すことができる（R74。完成しても自動では載らない）。
  * ほかの人の設計図帳（{@code /ak_blueprints book <名前>}）は見るだけ。中身はサーバーが送る（{@code BookS2C}）。
  */
 public class BookScreen extends Screen {
@@ -103,13 +104,12 @@ public class BookScreen extends Screen {
 					.bounds(left() + W - 8 - 30 - 2 - 64 - 2 - 40, ry, 40, ROW_H)
 					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.book.export.tooltip"))).build()));
 			removeButtons.add(addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.book.remove"),
-					b -> ClientPlayNetworking.send(new BookActionC2S("favorite_remove", scroll + row)))
+					b -> ClientPlayNetworking.send(new BookActionC2S(page == Page.BUILT ? "built_remove" : "favorite_remove", scroll + row)))
 					.bounds(left() + W - 8 - 30, ry, 30, ROW_H).build()));
 		}
 		addButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.book.add"),
-				b -> ClientPlayNetworking.send(new BookActionC2S("favorite_add", 0)))
-				.bounds(left() + 8, top() + H - 8 - ROW_H, 150, ROW_H)
-				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.book.add.tooltip"))).build());
+				b -> ClientPlayNetworking.send(new BookActionC2S(page == Page.BUILT ? "built_add" : "favorite_add", 0)))
+				.bounds(left() + 8, top() + H - 8 - ROW_H, 150, ROW_H).build());
 		refresh();
 	}
 
@@ -131,18 +131,23 @@ public class BookScreen extends Screen {
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, size() - ROWS)));
 		for (Page p : Page.values()) tabs.get(p.ordinal()).active = p != page;
 		boolean fav = page == Page.FAVORITES;
+		boolean built = page == Page.BUILT;
 		for (int i = 0; i < ROWS; i++) {
-			boolean has = fav && scroll + i < size();
+			boolean row = scroll + i < size();
+			boolean has = fav && row;
 			Button make = makeButtons.get(i);
 			make.visible = has && view.editable();
 			make.active = view.nearDesk();
 			make.setTooltip(Tooltip.create(Component.translatable(view.nearDesk() ? "screen.ak_blueprints.book.make.tooltip"
 					: "screen.ak_blueprints.book.notice.no_desk")));
-			removeButtons.get(i).visible = has && view.editable();
+			removeButtons.get(i).visible = (fav || built) && row && view.editable();
 			exportButtons.get(i).visible = has;
 		}
-		addButton.visible = fav && view.editable();
-		addButton.active = view.favorites().size() < view.favoriteLimit();
+		// 下の段のボタン：お気に入りに入れる・建てた設計図に載せる（R74）
+		addButton.visible = (fav || built) && view.editable();
+		addButton.active = built || view.favorites().size() < view.favoriteLimit();
+		addButton.setMessage(Component.translatable(built ? "screen.ak_blueprints.book.add_built" : "screen.ak_blueprints.book.add"));
+		addButton.setTooltip(Tooltip.create(Component.translatable(built ? "screen.ak_blueprints.book.add_built.tooltip" : "screen.ak_blueprints.book.add.tooltip")));
 	}
 
 	private static Component name(String name, boolean sample) {
@@ -171,7 +176,7 @@ public class BookScreen extends Screen {
 			g.centeredText(font, Component.translatable("screen.ak_blueprints.book.empty." + page.name().toLowerCase()), x0 + W / 2,
 					y0 + LIST_TOP + 20, MUTED);
 		}
-		int textW = page == Page.FAVORITES ? W - 16 - 142 : W - 16;
+		int textW = page == Page.FAVORITES ? W - 16 - 142 : page == Page.BUILT && view.editable() ? W - 16 - 34 : W - 16;
 		for (int i = 0; i < ROWS && scroll + i < n; i++) {
 			int index = scroll + i;
 			int ry = y0 + LIST_TOP + i * LIST_ROW;

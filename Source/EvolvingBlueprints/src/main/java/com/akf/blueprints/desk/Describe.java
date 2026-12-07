@@ -103,6 +103,11 @@ public final class Describe {
 		return PREFIX + "group";
 	}
 
+	/** テーマの枠の文（R76）：「屋根を変えた」。 */
+	public static Component theme(String group) {
+		return Component.translatable(PREFIX + "theme", Component.translatable("group.ak_blueprints." + group));
+	}
+
 	public static String valueKey(String kindPath, String gene, int value) {
 		return "gene.ak_blueprints." + kindPath + "." + gene + "." + value;
 	}

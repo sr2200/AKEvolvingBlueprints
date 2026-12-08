@@ -106,7 +106,10 @@ public enum BuildingRole implements Role {
 	/** 道（材料 {@code road_mat}）。 */
 	PATH(true, false, true, false),
 	/** 石垣の上り下りの階段（材料 {@code base_mat} の階段）。向きは高い方。 */
-	BASE_STAIR(true, false, true, false);
+	BASE_STAIR(true, false, true, false),
+	// ---- 2026-12-08 に足した役割（後ろに足すだけにする） ----
+	/** 窓の額縁（R57 の「窓を下げる」。窓のまわりの壁の外。材料 {@code trim_mat} の全部のブロック）。 */
+	WINDOW_FRAME(true, false, true, false);
 
 	/** 古びる前の役割（古びた役割でなければ、この役割）。 */
 	public BuildingRole fresh() {
@@ -176,7 +179,7 @@ public enum BuildingRole implements Role {
 			case FRAME, DOOR_LOWER, DOOR_UPPER, DECOR_SHUTTER, FENCE, FENCE_GATE, TRUNK -> "frame";
 			case PATH -> "road_mat";
 			case ROOF, ROOF_EDGE, ROOF_TOP -> "roof_mat";
-			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL, WHEEL -> "trim_mat";
+			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL, WHEEL, WINDOW_FRAME -> "trim_mat";
 			case WINDOW -> "glass";
 			case ACCENT, ACCENT_AGED -> "accent";
 			default -> null;

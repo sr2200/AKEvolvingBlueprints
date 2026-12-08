@@ -53,8 +53,6 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 	public static final Fixer<HousePlan> DETAIL_RULES = new Fixer<>(List.of(
 			new DoorFront(), new FloorAccess(), new ChimneyClear(), new AttachClear(), new WindowsAvoid(), new WindowSpacing(), new WallDepthFit(),
 			new DistinctMaterials()));
-	/** 窓を下げる壁の、向かいの壁までの部屋の幅の下（R57）。 */
-	static final int RECESS_MIN_ROOM = 4;
 	private static final GeneSpec.ActiveIf ATTACHED = new GeneSpec.ActiveIf("attach_kind", 1);
 
 	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(List.of(
@@ -255,10 +253,9 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		// アーチの窓（R62）：窓のいちばん上の段の両はしを、窓の方を向いた逆さの階段（壁の材料）にする
 		if (p.archWindows()) for (Window w : p.windows) arch(g, p, w);
 
-		// 壁の奥行き（R57）：出窓、窓を下げる
+		// 壁の奥行き（R57）：出窓（窓を下げる＝額縁は、飾りの後）
 		Window bay = p.bay();
 		if (bay != null) bayWindow(g, p, bay);
-		if (p.recessWindows()) for (Window w : p.windows) if (w != bay) recess(g, p, w);
 
 		// 正面の飾り
 		for (int a : p.planters) g.set(x0 + a, 1, z1 + 1, Cell.of(DECOR_PLANTER));
@@ -376,6 +373,9 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			eaveBrackets(g, p);
 			postBases(g, p);
 		}
+
+		// 窓を下げる（R57。2026-12-08 に、ガラスを部屋の側へ動かす形から、外に額縁を付ける形にした）
+		if (p.recessWindows()) for (Window w : p.windows) if (w != bay) frameWindow(g, p, w);
 
 		// はり付ける壁の無い明かり・旗を取る（窓の前の松明など）
 		DecorSupport.prune(g);
@@ -565,81 +565,31 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 	}
 
 	/**
-	 * 窓を下げる：窓を1マス奥（部屋の側）へ動かし、壁の面のマスを空ける。
-	 * 奥のマスが空いていない・はしごや階段の隣、1階の階段の上の頭の所、下げると部屋の角が囲まれる所、扉・出入口の内側の隣、部屋の奥行きが {@link #RECESS_MIN_ROOM} より狭い向きなら下げない
-	 * （向かいの壁の窓も下がると、細い部屋の頭の所がふさがるため）。
+	 * 窓を下げる（R57）：ガラスは壁の面のまま、窓のまわり（左右・上・下）の壁の1マス外に額縁を付け、外から窓が奥に見えるようにする。
+	 * 空いているマスにだけ置く（窓台・植木箱・よろい戸・明かり・柱などがあれば、それを残す）。扉の前の頭の高さまでには置かない。
+	 * 正面の1階の窓がポーチ・縁側にかかる時は、歩く所をふさがないよう上だけにする。
 	 */
-	private static void recess(RoleGrid g, HousePlan p, Window w) {
-		int bottom = windowBottom(p, w);
+	private static void frameWindow(RoleGrid g, HousePlan p, Window w) {
+		int bottom = windowBottom(p, w), top = bottom + w.height;
 		int[] in = inward(w.wall);
-		if (p.stairs && w.floor == 0 && w.wall == Wall.BACK && w.end() >= p.width - 2 - p.floorHeight - 1) return;
-		int across = p.court() ? p.ring() : w.wall == Wall.FRONT || w.wall == Wall.BACK ? p.depth : p.width;
-		if (across - 2 < RECESS_MIN_ROOM) return;
-		for (int a = w.along; a <= w.end(); a++) {
+		int ox = -in[0], oz = -in[1];
+		int f = p.foundation, doorX = p.x0() + p.doorAlong, doorZ = p.z1() + 1;
+		boolean onPorch = false;
+		if (w.wall == Wall.FRONT && w.floor == 0 && (p.porch > 0 || p.hasEngawa())) {
+			int px0 = p.hasEngawa() ? 0 : p.porchStart(), px1 = p.hasEngawa() ? p.width - 1 : px0 + p.porchWidth() - 1;
+			onPorch = w.end() + 1 >= px0 && w.along - 1 <= px1;
+		}
+		for (int a = w.along - 1; a <= w.end() + 1; a++) {
 			int[] c = wallCell(p, w, a);
-			for (int y = bottom; y < bottom + w.height; y++) if (g.role(c[0] + in[0], y, c[1] + in[1]) != AIR || nearClimb(g, c[0] + in[0], y, c[1] + in[1])) return;
-			if (bottom <= p.floorY(w.floor) + BuildingChecks.CLEARANCE
-					&& (traps(g, c[0] + in[0], bottom, c[1] + in[1]) || byOpening(g, p, c[0] + in[0], p.floorY(w.floor) + 1, c[1] + in[1]))) return;
-		}
-		for (int a = w.along; a <= w.end(); a++) {
-			int[] c = wallCell(p, w, a);
-			for (int y = bottom; y < bottom + w.height; y++) {
-				g.set(c[0] + in[0], y, c[1] + in[1], g.get(c[0], y, c[1]));
-				g.set(c[0], y, c[1], AIR);
+			int x = c[0] + ox, z = c[1] + oz;
+			boolean side = a < w.along || a > w.end();
+			for (int y = bottom - 1; y <= top; y++) {
+				boolean ring = side || y == bottom - 1 || y == top;
+				if (!ring || onPorch && y < top) continue;
+				if (x == doorX && z == doorZ && y <= f + 2) continue;
+				if (g.inBounds(x, y, z)) setIfOpen(g, x, y, z, Cell.of(WINDOW_FRAME));
 			}
 		}
-	}
-
-	/** 同じ列か横の隣の、同じ段から3段下までに、はしご・階段があるか（上り下りする所と、上りきった所の頭をふさがない）。 */
-	private static boolean nearClimb(RoleGrid g, int x, int y, int z) {
-		for (int[] d : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-			for (int dy = -3; dy <= 0; dy++) {
-				int nx = x + d[0], ny = y + dy, nz = z + d[1];
-				if (!g.inBounds(nx, ny, nz)) continue;
-				Object r = g.role(nx, ny, nz);
-				if (r == LADDER || r == STAIR) return true;
-			}
-		}
-		return false;
-	}
-
-	/**
-	 * 頭の高さ {@code y} のマスをふさぐと、横の隣の歩ける所が、ほかのどの隣へも頭をぶつけずに出られなくなるか（部屋の角が囲まれる）。
-	 */
-	private static boolean traps(RoleGrid g, int x, int y, int z) {
-		for (Dir d : Dir.values()) {
-			int nx = x + d.dx(), nz = z + d.dz();
-			if (!walkable(g, nx, y, nz)) continue;
-			boolean way = false;
-			for (Dir e : Dir.values()) {
-				int mx = nx + e.dx(), mz = nz + e.dz();
-				if ((mx != x || mz != z) && walkable(g, mx, y, mz)) {
-					way = true;
-					break;
-				}
-			}
-			if (!way) return true;
-		}
-		return false;
-	}
-
-	/** 足の高さ {@code y} で、横の隣が本体の外の壁の出入口（扉か、空いた壁のマス。くっつける塔の出入口も）か。 */
-	private static boolean byOpening(RoleGrid g, HousePlan p, int x, int y, int z) {
-		int[] tb = p.tower() ? p.towerBox() : null;
-		for (Dir d : Dir.values()) {
-			int nx = x + d.dx(), nz = z + d.dz();
-			if (tb != null && nx == (p.attachLeft() ? tb[2] : tb[0]) && nz == (tb[1] + tb[3]) / 2) return true; // 塔の出入口（後で空ける）
-			if (!g.inBounds(nx, y, nz)) continue;
-			boolean face = nx == p.x0() || nx == p.x1() || nz == p.z0() || nz == p.z1() || nz == p.zTop();
-			var r = g.role(nx, y, nz);
-			if (r == DOOR_LOWER || face && r == AIR) return true;
-		}
-		return false;
-	}
-
-	/** 頭の高さ {@code y} とその下が空気で、足の下にブロックがあるか（立てる所）。 */
-	private static boolean walkable(RoleGrid g, int x, int y, int z) {
-		return g.inBounds(x, y, z) && g.inBounds(x, y - 2, z) && g.role(x, y, z) == AIR && g.role(x, y - 1, z) == AIR && g.role(x, y - 2, z).solid();
 	}
 
 	/** アーチ：窓のいちばん上の段の両はしのマスを、窓の真ん中の方を向いた逆さの階段にする。 */

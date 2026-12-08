@@ -177,6 +177,7 @@ public class PaletteResolver {
 			case FURNACE -> decoration(Slot.FURNACE, facing);
 			case PATH -> block("road_mat", Shape.BLOCK);
 			case BASE_STAIR -> stairs("base_mat", facing, Corner.STRAIGHT);
+			case WINDOW_FRAME -> block("trim_mat", Shape.BLOCK);
 		};
 	}
 

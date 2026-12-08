@@ -119,6 +119,13 @@ public final class DeskState {
 					newRatings, themes, preference);
 		}
 
+		/** 評価と選びを全部外したもの（枠の設計図の選びも外す）。 */
+		Snapshot cleared() {
+			List<Integer> zeros = new ArrayList<>();
+			for (int i = 0; i < candidates.size(); i++) zeros.add(0);
+			return new Snapshot(kind, palette, generation, candidates, parent, wildSlot, List.of(), origins, zeros, themes, preference);
+		}
+
 		/** 案と親の遺伝子・材料の組を変えたもの（ほかはそのまま）。 */
 		Snapshot withGenes(Identifier newPalette, List<Genome> newCandidates, Optional<Genome> newParent) {
 			return new Snapshot(kind, newPalette, generation, newCandidates, newParent, wildSlot, selected, origins, ratings, themes, preference);
@@ -389,6 +396,13 @@ public final class DeskState {
 		return Optional.empty();
 	}
 
+	/** 評価を全部外す（クリア）：案の評価を 0 にし、枠の設計図の選びも外す。 */
+	public Optional<Notice> clearRatings() {
+		if (current == null) return Optional.of(Notice.NO_KIND);
+		current = current.cleared();
+		return Optional.empty();
+	}
+
 	/** 枠の設計図が無くなった時、その選びを外す。 */
 	public void inputRemoved() {
 		if (current == null || !current.selected().contains(DeskRules.INPUT_SLOT)) return;
@@ -520,11 +534,11 @@ public final class DeskState {
 		return Optional.empty();
 	}
 
-	/** 最初へ（R7）：覚えている中でいちばん前の世代に一度に戻す。それより後の記録は消える（「戻る」を続けて押したのと同じ）。 */
+	/** 最初へ（R7）：覚えている中でいちばん前の世代に一度に戻す。それより後の記録は消える。その世代で付けた評価も外す（一からやり直すため）。 */
 	public Optional<Notice> first(Definitions defs) {
 		Optional<Snapshot> oldest = history.first();
 		if (oldest.isEmpty()) return Optional.of(Notice.NO_HISTORY);
-		current = oldest.get();
+		current = oldest.get().cleared();
 		resolve(defs).ifPresent(r -> site = DeskRules.clampSite(r.kind(), site.width(), site.depth(), site.height()));
 		return Optional.empty();
 	}

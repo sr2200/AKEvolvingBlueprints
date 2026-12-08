@@ -116,6 +116,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 			case "rate" -> state.rate(a, b); // 評価（R78）：a は枠、b は評価（−2〜+2）
 			case "next" -> village(defs) && members.isEmpty() ? Optional.of(Notice.NO_MEMBERS) : state.next(defs, BlueprintItem.blueprint(input), random());
 			case "reject" -> state.reject(defs, random());
+			case "clear" -> state.clearRatings(); // 評価を全部外す
 			case "back" -> state.back(defs);
 			case "first" -> state.first(defs);
 			case "lock" -> {

@@ -106,8 +106,19 @@ class DeskStateTest {
 		assertEquals(Optional.empty(), desk.first(defs));
 		assertEquals(0, desk.current().generation());
 		assertEquals(start.candidates(), desk.current().candidates());
-		assertEquals(List.of(2), desk.current().selected(), "first restores how the designs were picked");
+		assertEquals(List.of(), desk.current().selected(), "first starts over: the picks are cleared");
+		assertTrue(desk.current().ratingList().stream().allMatch(x -> x == 0), "first starts over: the ratings are cleared");
 		assertFalse(desk.canGoBack(), "the later history is gone");
+	}
+
+	@Test
+	void clearRemovesEveryRating() {
+		desk.rate(1, 2);
+		desk.rate(3, -1);
+		desk.select(DeskRules.INPUT_SLOT, true);
+		assertEquals(Optional.empty(), desk.clearRatings());
+		assertTrue(desk.current().ratingList().stream().allMatch(x -> x == 0));
+		assertEquals(List.of(), desk.current().selected());
 	}
 
 	@Test

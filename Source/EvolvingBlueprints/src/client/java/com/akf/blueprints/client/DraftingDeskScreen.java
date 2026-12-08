@@ -129,6 +129,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private static final int MINUS = 0xFFFF6060;
 	private Button nextButton;
 	private Button rejectButton;
+	private Button clearButton;
 	private Button backButton;
 	private Button firstButton;
 	private Button bookButton;
@@ -297,6 +298,10 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		rejectButton = addRenderableWidget(Button.builder(rejectText, b -> send("reject", "", 0, 0, 0))
 				.bounds(x, y1, fit(rejectText, 50), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.reject.tooltip"))).build());
 		x += rejectButton.getWidth() + 2;
+		Component clearText = Component.translatable("screen.ak_blueprints.desk.clear");
+		clearButton = addRenderableWidget(Button.builder(clearText, b -> send("clear", "", 0, 0, 0))
+				.bounds(x, y1, fit(clearText, 36), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.clear.tooltip"))).build());
+		x += clearButton.getWidth() + 2;
 		Component backText = Component.translatable("screen.ak_blueprints.desk.back");
 		backButton = addRenderableWidget(Button.builder(backText, b -> send("back", "", 0, 0, 0))
 				.bounds(x, y1, fit(backText, 36), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.back.tooltip"))).build());
@@ -952,6 +957,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		int count = v.selected().size();
 		boolean anyRating = count > 0 || java.util.stream.IntStream.range(0, v.candidates().size()).anyMatch(k -> v.rating(k) != 0);
 		nextButton.active = anyRating;
+		clearButton.active = anyRating;
 		nextButton.setTooltip(Tooltip.create(Component.translatable(count == 0 ? (anyRating ? "screen.ak_blueprints.desk.next.dislike" : "screen.ak_blueprints.desk.next.none")
 				: count == 1 ? "screen.ak_blueprints.desk.next.one" : "screen.ak_blueprints.desk.next.two")));
 		backButton.active = v.canBack();
@@ -961,6 +967,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		if (kindListOpen) {
 			nextButton.active = false;
 			rejectButton.active = false;
+			clearButton.active = false;
 			backButton.active = false;
 			firstButton.active = false;
 		}
@@ -1025,6 +1032,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		out.addAll(plusButtons);
 		out.add(nextButton);
 		out.add(rejectButton);
+		out.add(clearButton);
 		out.add(backButton);
 		out.add(firstButton);
 		out.add(colorButton);

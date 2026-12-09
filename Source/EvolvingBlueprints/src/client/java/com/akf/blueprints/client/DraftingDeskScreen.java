@@ -875,8 +875,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			refresh();
 		}
 		// 確かめの小窓（12c-2）。種類のボタンの文字は、「変える」を押すまで今の種類のまま（refresh で付ける）
-		askConfirm.visible = asking();
-		askCancel.visible = asking();
+		askConfirm.setVisible(asking());
+		askCancel.setVisible(asking());
 		askConfirm.setMessage(Component.translatable(pendingKind != null ? "screen.ak_blueprints.desk.kind.confirm" : "screen.ak_blueprints.desk.first.confirm"));
 	}
 
@@ -891,8 +891,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			paletteButton.setMessage(Component.empty());
 			makeButton.setMessage(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()));
 			exportButton.active = false;
-			inputSelectButton.visible = false;
-			inputTakeButton.visible = false;
+			inputSelectButton.setVisible(false);
+			inputTakeButton.setVisible(false);
 			return;
 		}
 		Definitions defs = ClientDefinitions.current();
@@ -921,8 +921,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		kind.ifPresent(k -> lockGroups.addAll(k.spec().groups()));
 		for (int i = 0; i < lockButtons.size(); i++) {
 			Button b = lockButtons.get(i);
-			b.visible = i < lockGroups.size();
-			if (!b.visible) continue;
+			b.setVisible(i < lockGroups.size());
+			if (!b.isVisible()) continue;
 			String g = lockGroups.get(i);
 			boolean locked = v.locks().contains(g);
 			Component name = Component.translatable("group.ak_blueprints." + g);
@@ -935,9 +935,9 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			Button minus = minusButtons.get(i);
 			Button plus = plusButtons.get(i);
 			boolean shown = !kindListOpen && i < v.candidates().size() && (zoomed < 0 || zoomed == i);
-			b.visible = shown;
-			minus.visible = shown;
-			plus.visible = shown;
+			b.setVisible(shown);
+			minus.setVisible(shown);
+			plus.setVisible(shown);
 			int rating = v.rating(i);
 			b.setMessage(ratingText(v, i));
 			minus.active = rating > -2;
@@ -973,8 +973,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		}
 
 		boolean hasInput = !v.input().isEmpty();
-		inputSelectButton.visible = hasInput;
-		inputTakeButton.visible = hasInput;
+		inputSelectButton.setVisible(hasInput);
+		inputTakeButton.setVisible(hasInput);
 		int order = v.selected().indexOf(DeskRules.INPUT_SLOT);
 		inputSelectButton.setMessage(order < 0 ? Component.translatable("screen.ak_blueprints.desk.select")
 				: Component.translatable("screen.ak_blueprints.desk.selected", order + 1).withStyle(order == 0 ? ChatFormatting.YELLOW : ChatFormatting.AQUA));
@@ -1045,8 +1045,9 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	// ---- 描く ----
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractBackground(g, mouseX, mouseY, partialTick);
+	public void extractBackground(GuiGraphicsExtractor g) {
+		super.extractBackground(g);
+		int mouseX = g.mouseX(), mouseY = g.mouseY();
 		DeskView v = menu.view();
 		if (v == null) {
 			g.centeredText(font, Component.translatable("screen.ak_blueprints.desk.loading"), width / 2, height / 2, TEXT);
@@ -1154,19 +1155,20 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	}
 
 	@Override
-	protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+	protected void extractLabels(GuiGraphicsExtractor g) {
 		// 題と「持ち物」は出さない
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
 		if (asking()) {
 			// うしろはマウスが無いものとして描く（光る・説明が出るを止める）。その上を暗くして、小窓を重ねる
-			super.extractRenderState(g, -1, -1, partialTick);
-			extractAsk(g, mouseX, mouseY, partialTick);
+			g.extractWithoutMouse(() -> super.extractRenderState(g));
+			extractAsk(g);
 			return;
 		}
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
+		super.extractRenderState(g);
+		int mouseX = g.mouseX(), mouseY = g.mouseY();
 		// 色の一覧の色見本（R63）：ボタンの左に
 		for (int[] sw : colorSwatches) {
 			g.fill(sw[0], sw[1], sw[0] + 10, sw[1] + 12, 0xFF000000);
@@ -1189,7 +1191,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	}
 
 	/** 確かめの小窓を、ほかの物より上に描く（12c-2、design.md 4.4）。 */
-	private void extractAsk(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	private void extractAsk(GuiGraphicsExtractor g) {
 		g.nextStratum();
 		g.fill(0, 0, width, height, 0xB0000000);
 		int[] b = askBox();
@@ -1200,8 +1202,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			g.centeredText(font, line, width / 2, y, TEXT);
 			y += font.lineHeight;
 		}
-		askConfirm.extractRenderState(g, mouseX, mouseY, partialTick);
-		askCancel.extractRenderState(g, mouseX, mouseY, partialTick);
+		askConfirm.extractRenderState(g);
+		askCancel.extractRenderState(g);
 	}
 
 	/** 枠 {@code slot} の案の説明の行（R35、design.md 2.12）。分からなければ空。 */

@@ -442,15 +442,15 @@
 
 ### 16a 始める前に
 
-- [ ] 段階14・15 をコミットし、ブランチ `feature/stage15-preference` を PR にして、CI が ✔ になってから `main` にマージする（26.3 の最後の形を `main` に残す）
-- [ ] 26.4 のテンプレート（`../_ModTemplate`）と、26.4 正式版用の Fabric API・Mod Menu・YACL・Litematica・MaLiLib の版を確かめる。移行ガイド 2章の rc-1 の版から変わっていれば、ガイドも直す
-- [ ] ブランチ `feature/mc26.4` を作る
+- [ ] 段階14・15 をコミットし、ブランチ `feature/stage15-preference` を PR にして、CI が ✔ になってから `main` にマージする（26.3 の最後の形を `main` に残す）。2026-12-09：まだ。`feature/mc26.4` は `feature/stage15-preference` から作った
+- [x] 26.4 のテンプレート（`../_ModTemplate`）と、26.4 正式版用の Fabric API・Mod Menu・YACL・Litematica・MaLiLib の版を確かめる（2026-12-09：Fabric API `0.169.2+26.4`・YACL `3.9.11+26.4-fabric`・Mod Menu `22.0.0-beta.2`。Litematica・MaLiLib の 26.4 版は Modrinth にまだ無い）
+- [x] ブランチ `feature/mc26.4` を作る（2026-12-09）
 
 ### 16b ビルド設定
 
-- [ ] `gradle.properties`：`minecraft_version`・`fabric_api_version`・`modmenu_version`・`yacl_version`・`litematica_version`・`malilib_version`
-- [ ] `fabric.mod.json`：`"minecraft": "~26.3"` → `~26.4`
-- [ ] `gradlew compileJava compileClientJava compileGametestJava` で、直す所を洗い出す
+- [x] `gradle.properties`：`minecraft_version`・`fabric_api_version`・`modmenu_version`・`yacl_version`（2026-12-09）。`litematica_version`・`malilib_version` は 26.4 版が出てから
+- [x] `fabric.mod.json`：`"minecraft": "~26.3"` → `~26.4`（2026-12-09）
+- [x] `gradlew compileJava compileClientJava compileGametestJava` で、直す所を洗い出す（2026-12-09）
 
 ### 16c コードを直す（移行ガイド 12.2）
 
@@ -467,22 +467,33 @@
 | `DraftingDeskScreen`・`MarkerScreen`・`BookScreen`・`PreviewProbeScreen` | `extract〜` の引数、`.visible` → `setVisible` / `isVisible()`（机 11・印 3・帳 4 か所。段階15 の評価のボタンも入る）。机の `mouseScrolled`（段階15 で足した評価のホイール）が今までどおり動くか |
 | `DeskClientGameTest` ほか | `new KeyEvent` の引数、`b.visible` |
 
-- [ ] 上の表を直し、`build.bat` が通る
-- [ ] 段階15 で足したコード（評価のボタン・ホイール）も、同じ直し方で直っているか見る
+移行ガイドに無かった所（2026-12-09 に正式版で直した）：
+
+| ファイル | 直したこと |
+| --- | --- |
+| `BlueprintsCommand` | AKGardenBreeding で 26.4 の起動時に落ちると分かった書き方を直した：`requires` に `Commands.hasPermission(...)` をそのまま渡す、引数を `StringArgument`・`LongArgument`（`net.minecraft.commands.arguments`）、補完を `SuggestionProviders.serverOnly` で包む。`getBiome(pos)` はそのまま通る |
+| `SampleBlueprintFunction` | `Validatable.validate(ValidationContext)` に既定の中身が無くなったので、空の `validate` を足した |
+| `AkBlueprintsClient` | `MenuScreens.register` → `BuiltInClientRegistries.MENU_SCREEN` への登録 |
+| `BlockMesh` | `QuadInstance.getColor(int)` → `getColor()`（面ごとに色が1つになった） |
+| `DraftingDeskScreen` | 確かめの小窓の後ろを `extractRenderState(g, -1, -1, …)` で描いていた所 → `g.extractWithoutMouse(() -> super.extractRenderState(g))` |
+| `BlueprintComponent` | 上限は 26.3 の `fromCodec` と同じ `NbtAccounter::defaultQuota`（2MB）にした |
+
+- [x] 上の表を直し、`build.bat` が通る（2026-12-09）
+- [x] 段階15 で足したコード（評価のボタン・ホイール）も、同じ直し方で直っているか見る（2026-12-09）
 
 ### 16d 確かめる
 
-- [ ] `build.bat gametest`（単体テスト・サーバーのゲーム内テスト）
-- [ ] `gradlew runClientGameTest runClientGameTestMinimal`（画面を全部直すので、両方動かす）
-- [ ] `gradlew runClientGameTest -Plitematica`（26.4 用の Litematica で書き出しを読めるか。T19）
+- [x] `build.bat gametest`（単体テスト・サーバーのゲーム内テスト）（2026-12-09。17 件通った）
+- [x] `gradlew runClientGameTest runClientGameTestMinimal`（画面を全部直すので、両方動かす）（2026-12-09。両方通った。机・小窓・評価の絵とゴーストの描画も見た）
+- [ ] `gradlew runClientGameTest -Plitematica`（26.4 用の Litematica で書き出しを読めるか。T19）。26.4 用の Litematica・MaLiLib が出てから
 - [ ] ゲームの中で：半透明の建物（ゴースト）が出る・しゃがんでホイールで回る（Mixin）・机と印の木の音・机の材料の組がバイオームで選ばれる・大きな設計図をクリエイティブの持ち物で動かしても切られない・`/ak_blueprints` の補完・机の評価（「−」「＋」・ホイール）
 
 ### 16e 文書の「26.3」を直す
 
-- [ ] `CLAUDE.md`（プロジェクト概要・コマンド・版の付け方の例）
-- [ ] `README.md`・`src/dist/README.txt`・`Docs/release/post-*.md`（動く環境・ファイル名）
-- [ ] `.github/ISSUE_TEMPLATE/bug_report.yml`・`.github/workflows/build.yml`・`build.bat`・`tools/version/bump.ps1`（例の版）
-- [ ] `CHANGES.md`・`CHANGES-short.md` の「未リリース」に「Minecraft 26.4 に対応した（26.3 では動かない）」と書く
+- [x] `CLAUDE.md`（プロジェクト概要・コマンド・版の付け方の例）（2026-12-09）
+- [x] `README.md`・`src/dist/README.txt`・`Docs/release/post-*.md`（動く環境・ファイル名）（2026-12-09）
+- [x] `.github/ISSUE_TEMPLATE/bug_report.yml`・`.github/workflows/build.yml`・`build.bat`・`tools/version/bump.ps1`（例の版）（2026-12-09）
+- [x] `CHANGES.md`・`CHANGES-short.md` の「未リリース」に「Minecraft 26.4 に対応した（26.3 では動かない）」と書く（2026-12-09）
 - [ ] 移行ガイドに、この Mod で新しく分かったことがあれば足す
 
 ## 0.3.0 の公開

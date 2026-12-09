@@ -8,10 +8,10 @@
 | --- | --- |
 | 名前 | AK Evolving Blueprints |
 | 版 | 0.2.0 |
-| 対応 | Minecraft 26.3 / Fabric |
+| 対応 | Minecraft 26.4 / Fabric |
 | 必要な Mod | Fabric API |
 | 任意 | Mod Menu・YACL（設定画面）・Litematica（書き出した `.litematic` を読み込める） |
-| ファイル | `AKEvolvingBlueprints-<版>+26.3.zip`（中に `ak_blueprints-<版>+26.3.jar`・説明書・LICENSE） |
+| ファイル | `AKEvolvingBlueprints-<版>+26.4.zip`（中に `ak_blueprints-<版>+26.4.jar`・説明書・LICENSE） |
 
 ## AK Evolving Blueprints とは
 
@@ -169,7 +169,7 @@
 
 ## 動く環境
 
-- Minecraft Java Edition 26.3
+- Minecraft Java Edition 26.4
 - Fabric Loader 0.20.1 以上
 - Fabric API（必須）
 - Java 25 以上

@@ -1,6 +1,6 @@
 ==============================================================
  AK Evolving Blueprints  バージョン @VERSION@
- Minecraft Java Edition 26.3 / Fabric
+ Minecraft Java Edition 26.4 / Fabric
 ==============================================================
 
 選んで育てる、建物の設計図の Mod
@@ -43,7 +43,7 @@
 
 
 ■ 動作環境
- - Minecraft Java Edition 26.3
+ - Minecraft Java Edition 26.4
  - Fabric Loader 0.20.1 以上
  - Fabric API（必須）
  - Java 25 以上（Minecraft のランチャーに含まれています）
@@ -53,7 +53,7 @@
 
 
 ■ 導入方法
- 1. Fabric Loader をインストールし、Minecraft 26.3 の Fabric の起動構成を作る
+ 1. Fabric Loader をインストールし、Minecraft 26.4 の Fabric の起動構成を作る
  2. Fabric API を mods フォルダに入れる
  3. この zip の中の ak_blueprints-@VERSION@.jar を mods フォルダに入れる
     （古いバージョンの jar（ak_blueprints-*.jar）が mods フォルダにあれば、先に消してください）

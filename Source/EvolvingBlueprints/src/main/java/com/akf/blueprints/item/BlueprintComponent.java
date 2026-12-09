@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -87,7 +88,7 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 			self.listOf().optionalFieldOf("members", List.of()).forGetter(BlueprintComponent::members)
 	).apply(i, BlueprintComponent::new)));
 
-	public static final StreamCodec<ByteBuf, BlueprintComponent> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
+	public static final StreamCodec<ByteBuf, BlueprintComponent> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC, NbtAccounter::defaultQuota);
 
 	public BlueprintComponent {
 		if (kind == null || palette == null || genes == null || site == null) throw new IllegalArgumentException("blueprint needs kind, palette, genes and site");

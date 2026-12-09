@@ -13,8 +13,8 @@ import com.akf.blueprints.item.BlueprintItem;
 import com.akf.blueprints.world.BlueprintPlacer;
 import com.akf.blueprints.world.BuiltBlueprint;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.LongArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.LongArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.List;
@@ -24,7 +24,9 @@ import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -56,29 +58,25 @@ public final class BlueprintsCommand {
 				.then(Commands.literal("book")
 						.executes(c -> book(c, c.getSource().getPlayerOrException()))
 						.then(Commands.argument("player", EntityArgument.player())
-								.requires(BlueprintsCommand::gamemaster)
+								.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 								.executes(c -> book(c, EntityArgument.getPlayer(c, "player")))))
 				.then(Commands.literal("give")
-						.requires(BlueprintsCommand::gamemaster)
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.then(Commands.argument("kind", IdentifierArgument.id())
-								.suggests((c, b) -> SharedSuggestionProvider.suggestResource(Definitions.current().kinds().stream().map(KindDef::id), b))
+								.suggests(SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggestResource(Definitions.current().kinds().stream().map(KindDef::id), b)))
 								.executes(c -> give(c, Optional.empty()))
-								.then(Commands.argument("seed", LongArgumentType.longArg())
-										.executes(c -> give(c, Optional.of(LongArgumentType.getLong(c, "seed")))))))
+								.then(Commands.argument("seed", LongArgument.longArg())
+										.executes(c -> give(c, Optional.of(LongArgument.getLong(c, "seed")))))))
 				.then(Commands.literal("build")
-						.requires(BlueprintsCommand::gamemaster)
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.then(Commands.argument("pos", BlockPosArgument.blockPos())
 								.executes(c -> build(c, "south"))
-								.then(Commands.argument("facing", StringArgumentType.word())
-										.suggests((c, b) -> SharedSuggestionProvider.suggest(FACINGS, b))
-										.executes(c -> build(c, StringArgumentType.getString(c, "facing"))))))
+								.then(Commands.argument("facing", StringArgument.word())
+										.suggests(SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(FACINGS, b)))
+										.executes(c -> build(c, StringArgument.getString(c, "facing"))))))
 				.then(Commands.literal("check")
-						.requires(BlueprintsCommand::gamemaster)
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.executes(BlueprintsCommand::check)));
-	}
-
-	private static boolean gamemaster(CommandSourceStack source) {
-		return Commands.<CommandSourceStack>hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
 	}
 
 	/** 設計図帳を開く（ほかの人の設計図帳は見るだけ）。 */

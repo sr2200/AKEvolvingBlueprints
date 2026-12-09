@@ -12,15 +12,15 @@
 ## 版
 
 - 最新は 0.2.0（2026-12-06。種類 45・様式 17・色 13 など）。最初の公開は 0.1.0（2026-12-05）。公開した版は [Releases](https://github.com/sr2200/AKEvolvingBlueprints/releases)、変わったことは [更新内容](Docs/release/CHANGES.md)
-- 版は `1.2.0+26.3` の形（大.中.小 + Minecraft の版）。小は直しだけ、中は機能を足した・変えた、大はワールドや設定の形が変わる
+- 版は `1.2.0+26.4` の形（大.中.小 + Minecraft の版）。小は直しだけ、中は機能を足した・変えた、大はワールドや設定の形が変わる
 
 ## 動く環境
 
 | 種別 | 版 |
 | --- | --- |
-| Minecraft Java Edition | 26.3 |
+| Minecraft Java Edition | 26.4 |
 | Fabric Loader | 0.20.1 以上 |
-| Fabric API | 0.167.0+26.3 以上 |
+| Fabric API | 0.169.2+26.4 以上 |
 | Java | 25 以上 |
 | Mod Menu・YACL | 任意（設定画面用。両方入っていると Mod Menu の「設定」から開ける） |
 | Litematica | 任意（書き出した `.litematic` を読み込める。書き出すだけなら要らない） |
@@ -86,7 +86,7 @@
 Gradle プロジェクトは `Source/EvolvingBlueprints/` にある。
 
 ```text
-build.bat            # ビルド（版は上げない。開発中の版 0.2.1-dev.3+26.3 の形が自動で付く）
+build.bat            # ビルド（版は上げない。開発中の版 0.2.1-dev.3+26.4 の形が自動で付く）
 release.bat minor    # 公開用のビルド（patch / minor / major で版を上げ、build\distributions に配布用の zip も作る。最後にスクリーンショットも撮る）
 shots.bat            # 投稿ページのスクリーンショット（Docs\release\Screenshot\auto）
 gradlew runClient    # 開発用のクライアント

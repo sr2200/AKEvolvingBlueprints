@@ -136,15 +136,15 @@ public class BookScreen extends Screen {
 			boolean row = scroll + i < size();
 			boolean has = fav && row;
 			Button make = makeButtons.get(i);
-			make.visible = has && view.editable();
+			make.setVisible(has && view.editable());
 			make.active = view.nearDesk();
 			make.setTooltip(Tooltip.create(Component.translatable(view.nearDesk() ? "screen.ak_blueprints.book.make.tooltip"
 					: "screen.ak_blueprints.book.notice.no_desk")));
-			removeButtons.get(i).visible = (fav || built) && row && view.editable();
-			exportButtons.get(i).visible = has;
+			removeButtons.get(i).setVisible((fav || built) && row && view.editable());
+			exportButtons.get(i).setVisible(has);
 		}
 		// 下の段のボタン：お気に入りに入れる・建てた設計図に載せる（R74）
-		addButton.visible = (fav || built) && view.editable();
+		addButton.setVisible((fav || built) && view.editable());
 		addButton.active = built || view.favorites().size() < view.favoriteLimit();
 		addButton.setMessage(Component.translatable(built ? "screen.ak_blueprints.book.add_built" : "screen.ak_blueprints.book.add"));
 		addButton.setTooltip(Tooltip.create(Component.translatable(built ? "screen.ak_blueprints.book.add_built.tooltip" : "screen.ak_blueprints.book.add.tooltip")));
@@ -160,8 +160,8 @@ public class BookScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractBackground(g, mouseX, mouseY, partialTick);
+	public void extractBackground(GuiGraphicsExtractor g) {
+		super.extractBackground(g);
 		int x0 = left(), y0 = top();
 		g.fill(x0, y0, x0 + W, y0 + H, PANEL);
 		g.outline(x0, y0, W, H, 0xFF4080C0);

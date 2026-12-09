@@ -119,7 +119,7 @@ public final class BlockMesh {
 			for (int v = 0; v < 4; v++) {
 				Vector3fc p = quad.position(v);
 				long uv = quad.packedUV(v);
-				list.add((p.x() - 0.5F) * scale + 0.5F + x, (p.y() - 0.5F) * scale + 0.5F + y, (p.z() - 0.5F) * scale + 0.5F + z, instance.getColor(v),
+				list.add((p.x() - 0.5F) * scale + 0.5F + x, (p.y() - 0.5F) * scale + 0.5F + y, (p.z() - 0.5F) * scale + 0.5F + z, instance.getColor(),
 						UVPair.unpackU(uv),
 						UVPair.unpackV(uv),
 						normal.x(), normal.y(), normal.z());

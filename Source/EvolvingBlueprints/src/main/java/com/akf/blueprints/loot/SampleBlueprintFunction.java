@@ -18,6 +18,7 @@ import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.ValidationContext;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -54,6 +55,11 @@ public final class SampleBlueprintFunction implements LootItemFunction {
 	@Override
 	public MapCodec<? extends LootItemFunction> codec() {
 		return CODEC;
+	}
+
+	/** 確かめる設定は無い（26.4 で Validatable.validate に既定の中身が無くなった）。 */
+	@Override
+	public void validate(ValidationContext context) {
 	}
 
 	@Override

@@ -28,7 +28,7 @@ public record BookView(String owner, boolean editable, BlueprintBookData.Book bo
 			Codec.BOOL.fieldOf("near_desk").forGetter(BookView::nearDesk),
 			Codec.STRING.fieldOf("notice").forGetter(BookView::notice)
 	).apply(i, BookView::new));
-	public static final StreamCodec<ByteBuf, BookView> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
+	public static final StreamCodec<ByteBuf, BookView> STREAM_CODEC = ByteBufCodecs.fromCodecTrusted(CODEC);
 
 	public List<BlueprintComponent> favorites() {
 		return book.favorites();

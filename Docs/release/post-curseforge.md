@@ -21,10 +21,10 @@ CurseForge（https://www.curseforge.com/minecraft）に出す時の下書き。�
 
 | 項目 | 内容 |
 | --- | --- |
-| File | `build/libs/ak_blueprints-<版>+26.3.jar`（zip ではなく jar。`-sources.jar` ではない方） |
-| Display name | `AK Evolving Blueprints <版>+26.3` |
+| File | `build/libs/ak_blueprints-<版>+26.4.jar`（zip ではなく jar。`-sources.jar` ではない方） |
+| Display name | `AK Evolving Blueprints <版>+26.4` |
 | Release type | 0.x は Beta、1.0.0 から Release |
-| Game version | 26.3 |
+| Game version | 26.4 |
 | Modloader | Fabric |
 | Java version | Java 25 |
 | Environment | Client・Server（両方） |
@@ -55,7 +55,7 @@ Settings are saved in `config/ak_blueprints.json`. With Mod Menu and YACL instal
 
 ## Requirements
 
-- Minecraft Java Edition 26.3
+- Minecraft Java Edition 26.4
 - Fabric Loader 0.20.1 or later
 - Fabric API (required)
 - Java 25 or later
@@ -94,7 +94,7 @@ LGPL-2.1-only
 
 ### 動く環境
 
-- Minecraft Java Edition 26.3
+- Minecraft Java Edition 26.4
 - Fabric Loader 0.20.1 以上
 - Fabric API（必須）
 - Java 25 以上

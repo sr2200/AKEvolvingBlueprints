@@ -21,12 +21,12 @@ Modrinth（https://modrinth.com）に出す時の下書き。英語と日本語�
 
 | 項目 | 内容 |
 | --- | --- |
-| File | `build/libs/ak_blueprints-<版>+26.3.jar`（zip ではなく jar。`-sources.jar` ではない方） |
-| Version number | `<版>+26.3`（例 `0.1.0+26.3`） |
+| File | `build/libs/ak_blueprints-<版>+26.4.jar`（zip ではなく jar。`-sources.jar` ではない方） |
+| Version number | `<版>+26.4`（例 `0.1.0+26.4`） |
 | Version name | `AK Evolving Blueprints <版>` |
 | Release channel | 0.x は Beta、1.0.0 から Release |
 | Loaders | Fabric |
-| Game versions | 26.3 |
+| Game versions | 26.4 |
 | Dependencies | Fabric API（Required）・Mod Menu（Optional）・YACL（Optional）・Litematica（Optional） |
 | Changelog | `CHANGES-short.md` のその版の所。英語の訳を上に、日本語を下に置く |
 
@@ -52,7 +52,7 @@ Settings are saved in `config/ak_blueprints.json`. With Mod Menu and YACL instal
 
 ## Requirements
 
-- Minecraft Java Edition 26.3
+- Minecraft Java Edition 26.4
 - Fabric Loader 0.20.1 or later
 - Fabric API (required)
 - Java 25 or later
@@ -86,7 +86,7 @@ LGPL-2.1-only
 
 ### 動く環境
 
-- Minecraft Java Edition 26.3
+- Minecraft Java Edition 26.4
 - Fabric Loader 0.20.1 以上
 - Fabric API（必須）
 - Java 25 以上

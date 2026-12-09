@@ -107,7 +107,7 @@ public class DeskClientGameTest implements FabricClientGameTest {
 				if (!field(c.gui.screen(), "compareSecond", Boolean.class)) throw new AssertionError("parent was not switched");
 			});
 			context.takeScreenshot("desk_compare_second");
-			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false)));
 			context.waitTicks(2);
 			context.runOnClient(c -> {
 				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
@@ -180,7 +180,7 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			// Esc でも小窓だけ閉じる（机の画面は開いたまま）
 			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
 			context.waitTicks(2);
-			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false)));
 			context.waitTicks(2);
 			context.runOnClient(c -> {
 				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
@@ -189,7 +189,7 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			// 塔に変える：もう一度選んで Enter
 			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
 			context.waitTicks(2);
-			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0)));
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false)));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("tower"), 100);
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_tower");
@@ -381,8 +381,8 @@ public class DeskClientGameTest implements FabricClientGameTest {
 	/** 画面の中の、文字が {@code text} の見えていて押せるボタンを押す。 */
 	private static void press(Screen screen, String text) {
 		Button button = screen.children().stream()
-				.filter(w -> w instanceof Button b && b.visible && b.active && b.getMessage().getString().equals(text)).map(w -> (Button) w)
+				.filter(w -> w instanceof Button b && b.isVisible() && b.active && b.getMessage().getString().equals(text)).map(w -> (Button) w)
 				.findFirst().orElseThrow(() -> new AssertionError("no button: " + text));
-		button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+		button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
 	}
 }

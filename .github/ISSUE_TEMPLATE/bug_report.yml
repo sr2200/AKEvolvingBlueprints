@@ -19,14 +19,14 @@ body:
     id: minecraft_version
     attributes:
       label: Minecraft の版 / Minecraft version
-      placeholder: 26.3
+      placeholder: 26.4
     validations:
       required: true
   - type: input
     id: loader_version
     attributes:
       label: Fabric Loader・Fabric API の版 / Fabric Loader and Fabric API versions
-      placeholder: Loader 0.20.1 / API 0.167.0+26.3
+      placeholder: Loader 0.20.1 / API 0.169.2+26.4
   - type: dropdown
     id: environment
     attributes:

@@ -20,7 +20,10 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
@@ -30,8 +33,11 @@ public class AkBlueprintsClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		PictureInPictureRendererRegistry.register(context -> new PreviewRenderer());
 		GhostRenderer.register();
-		MenuScreens.register(ModMenus.DRAFTING_DESK, DraftingDeskScreen::new);
-		MenuScreens.register(ModMenus.BUILD_MARKER, MarkerScreen::new);
+		// 26.4：入れ物の画面はクライアントのレジストリに入れる（Fabric API が初期化まで閉じずにおく）
+		Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.DRAFTING_DESK),
+				(MenuScreens.ScreenConstructor<DeskMenu, DraftingDeskScreen>) DraftingDeskScreen::new);
+		Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.BUILD_MARKER),
+				(MenuScreens.ScreenConstructor<MarkerMenu, MarkerScreen>) MarkerScreen::new);
 		ClientPlayNetworking.registerGlobalReceiver(DefinitionsS2C.TYPE, (payload, context) -> ClientDefinitions.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(DeskStateS2C.TYPE, (payload, context) -> {
 			if (context.player().containerMenu instanceof DeskMenu menu && menu.containerId == payload.containerId()) menu.setView(payload.view());

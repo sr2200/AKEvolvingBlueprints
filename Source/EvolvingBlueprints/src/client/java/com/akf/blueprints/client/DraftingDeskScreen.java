@@ -119,7 +119,6 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private final List<Button> changeButtons = new ArrayList<>();
 	private final List<Button> lockButtons = new ArrayList<>();
 	private final List<String> lockGroups = new ArrayList<>();
-	private final List<Button> selectButtons = new ArrayList<>();
 	/** 評価の「−」「＋」（R78、design.md 2.20）。 */
 	private final List<Button> minusButtons = new ArrayList<>();
 	private final List<Button> plusButtons = new ArrayList<>();
@@ -220,7 +219,6 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		changeButtons.clear();
 		lockButtons.clear();
 		lockGroups.clear();
-		selectButtons.clear();
 		minusButtons.clear();
 		plusButtons.clear();
 		int avail = width - 2 * M;
@@ -274,15 +272,12 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			x += bw + 2;
 		}
 
-		// 案の「−」「評価」「＋」（R78。場所と幅は refresh で、案の数に合わせて決める）。真ん中は 0 と +1 を切りかえる
+		// 案の「−」「＋」（R78。場所は refresh で、案の数に合わせて決める）。間に評価の数を描く（押せない。extractBackground）
 		for (int i = 0; i < DeskRules.MAX_COUNT; i++) {
 			int slot = i;
 			minusButtons.add(addRenderableWidget(Button.builder(Component.literal("−"), b -> rate(slot, -1))
 					.bounds(cardX(i), cardY(i) + cardHeight() - SELECT_H, RATE_W, SELECT_H)
 					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.rate.minus.tooltip"))).build()));
-			selectButtons.add(addRenderableWidget(Button.builder(Component.empty(), b -> send("select", "", slot, 0, 0))
-					.bounds(cardX(i) + RATE_W, cardY(i) + cardHeight() - SELECT_H, cardWidth() - 2 * RATE_W, SELECT_H)
-					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.rate.tooltip"))).build()));
 			plusButtons.add(addRenderableWidget(Button.builder(Component.literal("＋"), b -> rate(slot, 1))
 					.bounds(cardX(i) + cardWidth() - RATE_W, cardY(i) + cardHeight() - SELECT_H, RATE_W, SELECT_H)
 					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.rate.plus.tooltip"))).build()));
@@ -930,28 +925,20 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		}
 		layoutRow2();
 
-		for (int i = 0; i < selectButtons.size(); i++) {
-			Button b = selectButtons.get(i);
+		for (int i = 0; i < minusButtons.size(); i++) {
 			Button minus = minusButtons.get(i);
 			Button plus = plusButtons.get(i);
 			boolean shown = !kindListOpen && i < v.candidates().size() && (zoomed < 0 || zoomed == i);
-			b.setVisible(shown);
 			minus.setVisible(shown);
 			plus.setVisible(shown);
 			int rating = v.rating(i);
-			b.setMessage(ratingText(v, i));
 			minus.active = rating > -2;
 			plus.active = rating < 2;
-			int x = zoomed == i ? M : cardX(i);
-			int y = zoomed == i ? cardsBottom() - SELECT_H : cardY(i) + cardHeight() - SELECT_H;
-			int w = zoomed == i ? width - 2 * M : cardWidth();
-			minus.setX(x);
-			minus.setY(y);
-			b.setX(x + RATE_W);
-			b.setY(y);
-			b.setWidth(Math.max(1, w - 2 * RATE_W));
-			plus.setX(x + w - RATE_W);
-			plus.setY(y);
+			int[] row = rateRow(i);
+			minus.setX(row[0]);
+			minus.setY(row[1]);
+			plus.setX(row[0] + row[2] - RATE_W);
+			plus.setY(row[1]);
 		}
 
 		int count = v.selected().size();
@@ -1027,7 +1014,6 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		out.addAll(sitePlus);
 		out.addAll(changeButtons);
 		out.addAll(lockButtons);
-		out.addAll(selectButtons);
 		out.addAll(minusButtons);
 		out.addAll(plusButtons);
 		out.add(nextButton);
@@ -1092,6 +1078,18 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			g.text(font, Component.literal(String.valueOf(i + 1)), x0 + 3, y0 + 3, order == 0 ? FIRST : order == 1 ? SECOND : MUTED);
 			// 評価（R78）：番号の右に
 			if (rating != 0) g.text(font, Component.literal(signed(rating)), x0 + 5 + font.width(String.valueOf(i + 1)), y0 + 3, rating > 0 ? (order == 0 ? FIRST : SECOND) : MINUS);
+			// 「−」と「＋」の間：評価の数（押せない。0 の時は案内）。マウスを乗せると付け方の説明
+			int[] row = rateRow(i);
+			int lx0 = row[0] + RATE_W, lx1 = row[0] + row[2] - RATE_W;
+			if (lx1 - lx0 > 4) {
+				g.fill(lx0, row[1], lx1, row[1] + SELECT_H, CARD_BG);
+				Component label = ratingText(v, i);
+				String shown = font.plainSubstrByWidth(label.getString(), lx1 - lx0 - 4);
+				g.centeredText(font, Component.literal(shown).withStyle(label.getStyle()), (lx0 + lx1) / 2, row[1] + (SELECT_H - font.lineHeight) / 2 + 1, TEXT);
+				if (mouseX >= lx0 && mouseX < lx1 && mouseY >= row[1] && mouseY < row[1] + SELECT_H) {
+					g.setTooltipForNextFrame(font, Tooltip.splitTooltip(minecraft, Component.translatable("screen.ak_blueprints.desk.rate.tooltip")), mouseX, mouseY);
+				}
+			}
 			// 案の説明（R35）：いちばん目立つ1つを、絵の下のはしに1行
 			List<Component> lines = descriptions(v, i);
 			if (!lines.isEmpty() && x1 - x0 > 20) {
@@ -1230,10 +1228,18 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		return rating > 0 ? "+" + rating : rating < 0 ? "−" + (-rating) : "0";
 	}
 
-	/** 欄の下の真ん中のボタンの文字：0 は「選ぶ」、ほかは「評価 +2」（一番前の＋は黄色、ほかの＋は水色、−は赤）。 */
+	/** 案 {@code i} の欄の下の段（「−」・評価の数・「＋」）の左の端・上の端・幅。 */
+	private int[] rateRow(int i) {
+		int x = zoomed == i ? M : cardX(i);
+		int y = zoomed == i ? cardsBottom() - SELECT_H : cardY(i) + cardHeight() - SELECT_H;
+		int w = zoomed == i ? width - 2 * M : cardWidth();
+		return new int[] {x, y, w};
+	}
+
+	/** 「−」と「＋」の間に出す文字：0 は「＋好き／−いや」の案内（うすい色）、ほかは「評価 +2」（一番前の＋は黄色、ほかの＋は水色、−は赤）。 */
 	private static Component ratingText(DeskView v, int slot) {
 		int rating = v.rating(slot);
-		if (rating == 0) return Component.translatable("screen.ak_blueprints.desk.select");
+		if (rating == 0) return Component.translatable("screen.ak_blueprints.desk.rate.hint").withColor(MUTED);
 		int order = v.selected().indexOf(slot);
 		ChatFormatting color = rating < 0 ? ChatFormatting.RED : order == 0 ? ChatFormatting.YELLOW : ChatFormatting.AQUA;
 		return Component.translatable("screen.ak_blueprints.desk.rating", signed(rating)).withStyle(color);

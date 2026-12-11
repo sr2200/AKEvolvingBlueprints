@@ -11,7 +11,7 @@
 
 ## 版
 
-- 最新は 0.2.0（2026-12-06。種類 45・様式 17・色 13 など）。最初の公開は 0.1.0（2026-12-05）。公開した版は [Releases](https://github.com/sr2200/AKEvolvingBlueprints/releases)、変わったことは [更新内容](Docs/release/CHANGES.md)
+- 最新は 0.3.0（2026-12-12。Minecraft 26.4 対応・評価で育てる机・ガゼボとドーマーなど）。最初の公開は 0.1.0（2026-12-05）。公開した版は [Releases](https://github.com/sr2200/AKEvolvingBlueprints/releases)、変わったことは [更新内容](Docs/release/CHANGES.md)
 - 版は `1.2.0+26.4` の形（大.中.小 + Minecraft の版）。小は直しだけ、中は機能を足した・変えた、大はワールドや設定の形が変わる
 
 ## 動く環境

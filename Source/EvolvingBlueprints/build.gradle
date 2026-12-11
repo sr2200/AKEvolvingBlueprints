@@ -92,6 +92,9 @@ loom {
 			getRunDirectory().set(file("build/run/clientGameTestShots"))
 			vmArg "-Dak.autotest.shots=true"
 			vmArg "-Dak.shots.dir=${file("../../Docs/release/Screenshot/auto").absolutePath}"
+			// OpenGL: with Vulkan (NVIDIA) Minecraft 26.4 crashes with VK_ERROR_DEVICE_LOST when the test resizes the
+			// window to 1920x1080 (2026-12-12). The test client rewrites options.txt, so it is given on the command line.
+			programArgs "--graphicsBackend", "opengl"
 		}
 	}
 }

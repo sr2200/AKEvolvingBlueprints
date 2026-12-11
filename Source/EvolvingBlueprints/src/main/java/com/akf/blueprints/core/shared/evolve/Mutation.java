@@ -11,8 +11,33 @@ import java.util.random.RandomGenerator;
 /**
  * 突然変異：遺伝子をいくつか選んで値を変える。止めたまとまりの遺伝子は選ばない。
  * 変えた結果が範囲の外になる時は、はね返して範囲に収める。
+ * 変える遺伝子は、効き目（{@link GeneSpec#impact()}）の重みで選ぶ（R77）。
  */
 public final class Mutation {
+	/**
+	 * 変え方の寄せ（好みの記録 {@link Preference} など。R79）。
+	 */
+	public interface Bias {
+		/** 寄せない。 */
+		Bias NONE = new Bias() {
+			@Override
+			public double upChance(String gene) {
+				return 0.5;
+			}
+
+			@Override
+			public double valueWeight(String gene, int value) {
+				return 1;
+			}
+		};
+
+		/** 数の遺伝子を上げる確率（0〜1。寄せなければ 0.5）。 */
+		double upChance(String gene);
+
+		/** 入れ替えの遺伝子の値の重み（寄せなければ 1。0 なら選ばない）。 */
+		double valueWeight(String gene, int value);
+	}
+
 	/**
 	 * 変化の大きさ。
 	 *
@@ -82,35 +107,54 @@ public final class Mutation {
 
 	/** 変えた遺伝子。変えられる遺伝子が無ければ、元のまま返す。 */
 	public Genome mutate(KindSpec kind, Genome genome, Strength strength, Set<String> locked, RandomGenerator random) {
+		return mutate(kind, genome, null, strength, locked, Bias.NONE, random);
+	}
+
+	/**
+	 * まとまり {@code group} の遺伝子だけを変えた遺伝子（テーマの枠。R76）。{@code group} が null なら全部のまとまりから選ぶ。
+	 * 変える遺伝子の数は、そのまとまりの変えられる遺伝子の数から決める。変えられる遺伝子が無ければ、元のまま返す。
+	 *
+	 * @param bias 変え方の寄せ（R79）
+	 */
+	public Genome mutate(KindSpec kind, Genome genome, String group, Strength strength, Set<String> locked, Bias bias, RandomGenerator random) {
 		List<GeneSpec> pool = new ArrayList<>(selectable(kind, locked, genome));
+		if (group != null) pool.removeIf(g -> !g.group().equals(group));
 		int n = count(strength, pool.size(), random);
 		Genome out = genome;
 		for (int i = 0; i < n; i++) {
 			GeneSpec g = pickWeighted(pool, strength.swapWeight(), random);
 			pool.remove(g);
 			int cur = genome.get(g.name(), g.defaultValue());
-			out = out.with(g.name(), change(g, cur, strength, random));
+			out = out.with(g.name(), change(g, cur, strength, bias, random));
 		}
 		return out;
 	}
 
+	/** 選ぶ重み：入れ替えの重み × 効き目（R77）。 */
+	static int pickWeight(GeneSpec g, int swapWeight) {
+		return (g.swap() ? swapWeight : 1) * g.impact();
+	}
+
 	private static GeneSpec pickWeighted(List<GeneSpec> pool, int swapWeight, RandomGenerator random) {
 		int total = 0;
-		for (GeneSpec g : pool) total += g.swap() ? swapWeight : 1;
+		for (GeneSpec g : pool) total += pickWeight(g, swapWeight);
 		int t = random.nextInt(total);
 		for (GeneSpec g : pool) {
-			t -= g.swap() ? swapWeight : 1;
+			t -= pickWeight(g, swapWeight);
 			if (t < 0) return g;
 		}
 		throw new IllegalStateException();
 	}
 
-	private int change(GeneSpec g, int cur, Strength s, RandomGenerator random) {
+	private int change(GeneSpec g, int cur, Strength s, Bias bias, RandomGenerator random) {
 		// 自由に選ぶ時と、入れ替えの遺伝子（数の近さに意味が無い）は、範囲の中のほかの値にする
-		if (s.free() || g.swap()) return otherValue(g, cur, random);
+		if (s.free() || g.swap()) {
+			if (bias == Bias.NONE || !g.swap()) return otherValue(g, cur, random);
+			return g.pickOther(cur, random, v -> bias.valueWeight(g.name(), v));
+		}
 		boolean near = nearGroups.contains(g.group());
 		int step = near ? random.nextInt(nearMinStep, nearMaxStep + 1) : random.nextInt(s.minStep(), s.maxStep() + 1);
-		int sign = random.nextBoolean() ? 1 : -1;
+		int sign = bias == Bias.NONE ? (random.nextBoolean() ? 1 : -1) : (random.nextDouble() < bias.upChance(g.name()) ? 1 : -1);
 		// 範囲の外の値（見本の設計図・狭めた範囲）は、まず範囲に収めてから動かす
 		int base = g.clamp(cur);
 		int v = reflect(g, base + sign * step);

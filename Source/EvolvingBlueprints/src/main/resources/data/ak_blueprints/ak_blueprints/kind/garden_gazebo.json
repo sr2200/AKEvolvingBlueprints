@@ -1,0 +1,111 @@
+{
+	"layout": "garden_gazebo",
+	"order": 570,
+	"category": "small",
+	"tab": "western",
+	"default_palette": "ak_blueprints:mediterranean",
+	"default_site": {
+		"width": 11,
+		"depth": 11,
+		"height": 13
+	},
+	"max_site": {
+		"width": 15,
+		"depth": 15,
+		"height": 17
+	},
+	"min_site": {
+		"width": 7,
+		"depth": 7,
+		"height": 7
+	},
+	"genes": {
+		"plan": {
+			"group": "shape",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true
+		},
+		"size": {
+			"group": "shape",
+			"min": 7,
+			"max": 11,
+			"default": 9,
+			"fit_site": {
+				"axis": "side",
+				"at_least": 9
+			}
+		},
+		"post_height": {
+			"group": "shape",
+			"min": 3,
+			"max": 4,
+			"default": 3
+		},
+		"roof_shape": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"swap": true
+		},
+		"roof_pitch": {
+			"group": "roof",
+			"min": 1,
+			"max": 3,
+			"default": 1
+		},
+		"roof_trim": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"eaves": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 1
+		},
+		"frame": {
+			"group": "materials"
+		},
+		"roof_mat": {
+			"group": "materials"
+		},
+		"floor": {
+			"group": "materials"
+		},
+		"base_mat": {
+			"group": "materials"
+		},
+		"trim_mat": {
+			"group": "materials"
+		},
+		"benches": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"lights": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 1
+		},
+		"planters": {
+			"group": "decoration",
+			"min": 0,
+			"max": 1,
+			"default": 0
+		},
+		"weathering": {
+			"group": "decoration",
+			"min": 0,
+			"max": 2,
+			"default": 0
+		}
+	}
+}

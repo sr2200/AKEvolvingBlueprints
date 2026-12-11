@@ -2,11 +2,13 @@ package com.akf.blueprints.core.evolve;
 
 import com.akf.blueprints.core.shared.evolve.Crossover;
 import com.akf.blueprints.core.shared.evolve.Mutation;
+import com.akf.blueprints.core.shared.evolve.Preference;
 import com.akf.blueprints.core.shared.evolve.Similarity;
 import com.akf.blueprints.core.shared.gene.GeneSpec;
 import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.gene.KindSpec;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.function.IntFunction;
@@ -160,6 +162,178 @@ public final class NextGeneration {
 		return new Result.Made(new Generation(wrap(kind, genomes), a, wild, origins(genomes.size(), wild, origin)));
 	}
 
+	/** 評価を付けた案（R78）。評価は −2〜+2 に収める。 */
+	public record Rated(Candidate candidate, int rating) {
+		public Rated {
+			java.util.Objects.requireNonNull(candidate, "candidate");
+			rating = Math.max(-2, Math.min(2, rating));
+		}
+	}
+
+	/**
+	 * 評価から次の世代を作る（R76・R78・Q54、design.md 2.20）。
+	 * <ul>
+	 * <li>1枠目：一番高い評価の案をそのまま残す（同じ点なら前のもの）</li>
+	 * <li>＋が2つ以上：上から2つを掛け合わせた案（{@link #crossCount} − 1 枠、1つ以上）</li>
+	 * <li>野生の案：ふだん1つ、＋の付かない世代が2回続いたら2つ（4案の時は確率で1つまで）</li>
+	 * <li>残り：テーマの枠。好みの記録の重みでまとまりを選び、そのまとまりだけを変える。親は上から2つの案を評価の重みで選ぶ</li>
+	 * </ul>
+	 * ＋の案が無ければ、今の世代の親から「大きく」でテーマの枠を作る（「どれも嫌」。親を残さない）。
+	 *
+	 * @param rated      評価を付けた案（並びは同じ点の時の順。0 の案も入れてよい）
+	 * @param current    今の世代（＋の案が無い時に使う）
+	 * @param preference 好みの記録（この世代の評価を覚えた後のもの）
+	 */
+	public Result evolve(List<Rated> rated, Generation current, Change change, Set<String> locked, Preference preference, RandomGenerator random) {
+		List<Rated> plus = rated.stream().filter(r -> r.rating() > 0).sorted(Comparator.comparingInt(Rated::rating).reversed()).toList();
+		if (plus.isEmpty()) {
+			if (rated.stream().noneMatch(r -> r.rating() != 0)) return new Result.Refused(Refusal.NO_SELECTION);
+			return disliked(current, locked, preference, random);
+		}
+		Candidate a = plus.get(0).candidate();
+		KindSpec kind = a.kind();
+		for (Rated r : plus) {
+			if (Crossover.canCross(kind, r.candidate().kind())) continue;
+			// 小屋と付けられる種類（R51）・種類の違う設計図：2つの時だけ、今までの「2つ選ぶ」と同じ
+			if (plus.size() == 2) return select(List.of(a, plus.get(1).candidate()), change, locked, random);
+			return new Result.Refused(Refusal.KIND_MISMATCH);
+		}
+		if (Mutation.selectable(kind, locked).isEmpty()) return new Result.Refused(Refusal.ALL_LOCKED);
+		int count = settings.count();
+		Candidate b = plus.size() >= 2 ? plus.get(1).candidate() : null;
+		int crosses = b == null ? 0 : Math.max(1, crossCount(count) - 1);
+		int wilds = Math.min(wildCount(preference, random), Math.max(0, count - 2 - crosses));
+		int themedCount = count - 1 - crosses - wilds;
+		// 枠ごとの作り方：0 残す、1〜 掛け合わせ、残りはテーマの枠（そのうち野生の枠を散らす）
+		Origin[] origin = new Origin[count];
+		origin[0] = Origin.KEPT;
+		for (int i = 1; i <= crosses; i++) origin[i] = Origin.CROSSED;
+		List<Integer> rest = new ArrayList<>();
+		for (int i = 1 + crosses; i < count; i++) rest.add(i);
+		for (int w = 0; w < wilds; w++) origin[rest.remove(random.nextInt(rest.size()))] = Origin.WILD;
+		double wa = Preference.parentWeight(plus.get(0).rating());
+		double wb = b == null ? 0 : Preference.parentWeight(plus.get(1).rating());
+		for (int i : rest) origin[i] = b != null && random.nextDouble() * (wa + wb) >= wa ? Origin.MUTATED_SECOND : Origin.MUTATED;
+		String[] themes = new String[count];
+		List<String> picked = pickThemes(kind, a.genome(), locked, preference, themedCount, random);
+		for (int k = 0; k < rest.size(); k++) themes[rest.get(k)] = picked.isEmpty() ? null : picked.get(k % picked.size());
+		Genome second = b == null ? null : keepLocked(kind, b.genome(), a.genome(), locked);
+		IntFunction<Genome> base = i -> origin[i] == Origin.MUTATED_SECOND ? second : a.genome();
+		IntFunction<String> theme = switcher(kind, base, locked, preference, themes, random);
+		IntFunction<Genome> maker = i -> switch (origin[i]) {
+			case CROSSED -> Crossover.cross(kind, a.genome(), b.genome(), locked, random);
+			case WILD -> wild(kind, a.genome(), locked, random);
+			default -> MUTATION.mutate(kind, base.apply(i), theme.apply(i), change.themeStrength(), locked, preference, random);
+		};
+		List<Genome> genomes = fill(kind, List.of(a.genome()), maker, -1, null, locked, random, null);
+		actualThemes(kind, genomes, base, origin, themes);
+		return new Result.Made(made(kind, genomes, a, origin, themes));
+	}
+
+	/** ＋の案が無い時（「どれも嫌」など。R80）：今の世代の親から「大きく」でテーマの枠を作る。親が無ければ全部を野生の案にする。 */
+	private Result disliked(Generation current, Set<String> locked, Preference preference, RandomGenerator random) {
+		Candidate parent = current.parent();
+		if (parent == null) return reject(current, locked, random);
+		KindSpec kind = parent.kind();
+		if (Mutation.selectable(kind, locked).isEmpty()) return new Result.Refused(Refusal.ALL_LOCKED);
+		int count = settings.count();
+		int wilds = Math.min(wildCount(preference, random), count - 1);
+		Origin[] origin = new Origin[count];
+		List<Integer> rest = new ArrayList<>();
+		for (int i = 0; i < count; i++) rest.add(i);
+		for (int w = 0; w < wilds; w++) origin[rest.remove(random.nextInt(rest.size()))] = Origin.WILD;
+		for (int i : rest) origin[i] = Origin.MUTATED;
+		String[] themes = new String[count];
+		List<String> picked = pickThemes(kind, parent.genome(), locked, preference, rest.size(), random);
+		for (int k = 0; k < rest.size(); k++) themes[rest.get(k)] = picked.isEmpty() ? null : picked.get(k % picked.size());
+		IntFunction<Genome> base = i -> parent.genome();
+		IntFunction<String> theme = switcher(kind, base, locked, preference, themes, random);
+		IntFunction<Genome> maker = i -> origin[i] == Origin.WILD ? wild(kind, parent.genome(), locked, random)
+				: MUTATION.mutate(kind, parent.genome(), theme.apply(i), Change.LARGE.themeStrength(), locked, preference, random);
+		// 親は残さないが、親とも見た目の違いを比べる
+		List<Genome> genomes = fill(kind, List.of(), maker, -1, null, locked, random, parent.genome());
+		actualThemes(kind, genomes, base, origin, themes);
+		return new Result.Made(made(kind, genomes, parent, origin, themes));
+	}
+
+	/** 作り直しの何回目から、テーマの枠で別のまとまりを試すか（見た目が変わらないまとまりで枠をむだにしないため）。 */
+	static final int SWITCH_AFTER = 5;
+
+	/**
+	 * テーマの枠のまとまりを返す関数。同じ枠を {@link #SWITCH_AFTER} 回作り直したら、それからは作るたびに好みの記録の重みで選び直す
+	 * （例：付ける物が敷地に入らず、見た目が変わらない時）。
+	 */
+	private static IntFunction<String> switcher(KindSpec kind, IntFunction<Genome> base, Set<String> locked, Preference preference, String[] themes,
+			RandomGenerator random) {
+		int[] tries = new int[themes.length];
+		return i -> {
+			if (themes[i] == null) return null;
+			if (++tries[i] <= SWITCH_AFTER) return themes[i];
+			List<String> other = pickThemes(kind, base.apply(i), locked, preference, 1, random);
+			return other.isEmpty() ? themes[i] : other.getFirst();
+		};
+	}
+
+	/** テーマの枠のテーマを、実際に変わったまとまりにする（変わったまとまりが1つの時。変わっていなければ決めたまま）。 */
+	private static void actualThemes(KindSpec kind, List<Genome> genomes, IntFunction<Genome> base, Origin[] origin, String[] themes) {
+		for (int i = 0; i < themes.length; i++) {
+			if (themes[i] == null || origin[i] == Origin.WILD || origin[i] == Origin.CROSSED || origin[i] == Origin.KEPT) continue;
+			Set<String> changed = new java.util.LinkedHashSet<>();
+			Genome from = base.apply(i);
+			for (GeneSpec g : kind.genes()) {
+				if (from.get(g.name(), g.defaultValue()) != genomes.get(i).get(g.name(), g.defaultValue())) changed.add(g.group());
+			}
+			if (changed.size() == 1) themes[i] = changed.iterator().next();
+		}
+	}
+
+	private static Generation made(KindSpec kind, List<Genome> genomes, Candidate parent, Origin[] origin, String[] themes) {
+		int wildSlot = -1;
+		List<String> ts = new ArrayList<>();
+		for (int i = 0; i < origin.length; i++) {
+			if (origin[i] == Origin.WILD && wildSlot < 0) wildSlot = i;
+			ts.add(themes[i] == null ? "" : themes[i]);
+		}
+		return new Generation(wrap(kind, genomes), parent, wildSlot, List.of(origin), ts);
+	}
+
+	/** 野生の案の数（Q54）：確率が 0 なら 0。4案以下は確率で1つまで。ほかは1つ、＋の付かない世代が2回続いたら2つ。 */
+	private int wildCount(Preference preference, RandomGenerator random) {
+		if (settings.wildChance() <= 0) return 0;
+		if (settings.count() <= 4) return random.nextDouble() < settings.wildChance() ? 1 : 0;
+		return preference.dry() >= 2 ? 2 : 1;
+	}
+
+	/**
+	 * テーマの枠のまとまりを {@code n} 個選ぶ（R76・R79）。止めたまとまりと、変えられる遺伝子の無いまとまりは選ばない。
+	 * 好みの記録の重みで選び、選んだまとまりはその世代の中で重みを半分にする（同じまとまりばかりにならないように）。
+	 */
+	static List<String> pickThemes(KindSpec kind, Genome genome, Set<String> locked, Preference preference, int n, RandomGenerator random) {
+		Set<String> usable = new java.util.LinkedHashSet<>();
+		for (GeneSpec g : Mutation.selectable(kind, locked, genome)) usable.add(g.group());
+		List<String> groups = kind.groups().stream().filter(usable::contains).toList();
+		List<String> out = new ArrayList<>();
+		if (groups.isEmpty()) return out;
+		double[] w = new double[groups.size()];
+		for (int i = 0; i < w.length; i++) w[i] = preference.groupWeight(groups.get(i));
+		for (int k = 0; k < n; k++) {
+			double total = 0;
+			for (double x : w) total += x;
+			double t = random.nextDouble() * total;
+			int pick = w.length - 1;
+			for (int i = 0; i < w.length; i++) {
+				t -= w[i];
+				if (t < 0) {
+					pick = i;
+					break;
+				}
+			}
+			out.add(groups.get(pick));
+			w[pick] /= 2;
+		}
+		return out;
+	}
+
 	/** 2つ選んだ時の、掛け合わせた子の数（R65、Q50）：案の数の半分（切り捨て）。1つ以上、案の数 − 1 まで。 */
 	public static int crossCount(int count) {
 		return Math.max(1, Math.min(count - 1, count / 2));
@@ -280,6 +454,12 @@ public final class NextGeneration {
 	 * @param locked   止めたまとまり（野生の案で {@code wildBase} のままにする。仕上げにも渡す）
 	 */
 	private List<Genome> fill(KindSpec kind, List<Genome> kept, IntFunction<Genome> maker, int wildSlot, IntFunction<Genome> wildBase, Set<String> locked, RandomGenerator random) {
+		return fill(kind, kept, maker, wildSlot, wildBase, locked, random, null);
+	}
+
+	/** @param alsoCompare 見た目の違いを、前の案のほかにも比べる案（残さない親。無ければ null） */
+	private List<Genome> fill(KindSpec kind, List<Genome> kept, IntFunction<Genome> maker, int wildSlot, IntFunction<Genome> wildBase, Set<String> locked, RandomGenerator random,
+			Genome alsoCompare) {
 		List<Genome> out = new ArrayList<>(kept);
 		for (int i = kept.size(); i < settings.count(); i++) {
 			final int slot = i;
@@ -289,7 +469,7 @@ public final class NextGeneration {
 			for (int t = 0; t <= settings.maxRetries(); t++) {
 				Genome g = polish.apply(kind, make.apply(slot), locked);
 				int d = SIMILARITY.minDifference(kind, g, out);
-				int v = minVisible(g, out);
+				int v = alsoCompare == null ? minVisible(g, out) : Math.min(minVisible(g, out), minVisible(g, List.of(alsoCompare)));
 				boolean geneOk = d >= settings.minDifference();
 				boolean visibleOk = v >= settings.minVisible();
 				// 見た目の違いが足りている案を先に、次に遺伝子の違いが足りている案、その中で違いの大きい案

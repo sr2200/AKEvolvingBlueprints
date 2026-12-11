@@ -59,12 +59,17 @@ class DeskStateTest {
 	}
 
 	@Test
-	void selectKeepsTwoAtMost() {
+	void selectTogglesPlusOne() {
+		// 案の枠を押すと +1 と 0 を切りかえる（R78）。いくつでも選べ、選んだ順に並ぶ
 		desk.select(0, false);
 		desk.select(2, false);
 		desk.select(3, false);
-		assertEquals(List.of(2, 3), desk.current().selected());
+		assertEquals(List.of(0, 2, 3), desk.current().selected());
+		assertEquals(1, desk.current().rating(2));
 		desk.select(2, false);
+		assertEquals(List.of(0, 3), desk.current().selected());
+		assertEquals(0, desk.current().rating(2));
+		desk.select(0, false);
 		assertEquals(List.of(3), desk.current().selected());
 		// 枠に設計図が無ければ、枠は選べない
 		desk.select(DeskRules.INPUT_SLOT, false);
@@ -101,8 +106,19 @@ class DeskStateTest {
 		assertEquals(Optional.empty(), desk.first(defs));
 		assertEquals(0, desk.current().generation());
 		assertEquals(start.candidates(), desk.current().candidates());
-		assertEquals(List.of(2), desk.current().selected(), "first restores how the designs were picked");
+		assertEquals(List.of(), desk.current().selected(), "first starts over: the picks are cleared");
+		assertTrue(desk.current().ratingList().stream().allMatch(x -> x == 0), "first starts over: the ratings are cleared");
 		assertFalse(desk.canGoBack(), "the later history is gone");
+	}
+
+	@Test
+	void clearRemovesEveryRating() {
+		desk.rate(1, 2);
+		desk.rate(3, -1);
+		desk.select(DeskRules.INPUT_SLOT, true);
+		assertEquals(Optional.empty(), desk.clearRatings());
+		assertTrue(desk.current().ratingList().stream().allMatch(x -> x == 0));
+		assertEquals(List.of(), desk.current().selected());
 	}
 
 	@Test
@@ -274,6 +290,80 @@ class DeskStateTest {
 		assertEquals(com.akf.blueprints.core.evolve.Origin.UNKNOWN, loaded.current().origin(99));
 	}
 
+	/** T72：評価を付けて次の世代へ。一番高い案が1枠目に残り、＋の案が並ぶ。−と 0 だけなら「どれも嫌」と同じ（世代は進まない）。 */
+	@Test
+	void ratingsDriveTheNextGeneration() {
+		DeskState.Snapshot before = desk.current();
+		desk.rate(1, 1);
+		desk.rate(3, 2);
+		desk.rate(4, -2);
+		assertEquals(List.of(3, 1), desk.current().selected(), "higher rating first");
+		assertEquals(-2, desk.current().rating(4));
+		desk.rate(9, 2); // 枠の外は何もしない
+		assertEquals(Optional.empty(), desk.next(defs, null, random));
+		assertEquals(before.candidates().get(3), desk.current().candidates().get(0));
+		assertEquals(1, desk.current().generation());
+		assertTrue(desk.current().preference().isEmpty(), "the first generation is all wild: nothing to learn");
+		// −だけ：親から作り直す。世代の数は進まない。テーマの枠の評価を覚える
+		int themed = 1;
+		while (desk.current().theme(themed).isEmpty()) themed++; // 野生の枠を飛ばす
+		String theme = desk.current().theme(themed);
+		desk.rate(themed, -1);
+		assertEquals(Optional.empty(), desk.next(defs, null, random));
+		assertEquals(1, desk.current().generation());
+		assertTrue(desk.current().preference().groupWeight(theme) > 1, "minus still means: show me more of this");
+		assertEquals(1, desk.current().preference().dry());
+		assertFalse(desk.current().originList().contains(com.akf.blueprints.core.evolve.Origin.KEPT));
+		// 0 だけでは進めない
+		assertEquals(Optional.of(Notice.NO_SELECTION), desk.next(defs, null, random));
+	}
+
+	/** T73・T74：好みの記録は保存して読み直しても同じ、「戻る」で戻り、種類を変えると消える。どれも嫌は全部 −1。前の版の選んだ枠は +1。 */
+	@Test
+	void preferenceIsSavedRestoredAndCleared() {
+		desk.rate(0, 2);
+		desk.next(defs, null, random);
+		desk.rate(1, -2);
+		desk.rate(2, 1);
+		desk.next(defs, null, random);
+		var pref = desk.current().preference();
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(pref, loaded.current().preference());
+		assertEquals(desk.current().themes(), loaded.current().themes());
+		var older = desk.current();
+		desk.reject(defs, random);
+		assertEquals(List.of(-1, -1, -1, -1, -1, -1), desk.back(defs).isEmpty() ? desk.current().ratingList() : List.of());
+		assertEquals(older.preference(), desk.current().preference(), "back restores the preference");
+		desk.setKind(defs, TOWER, random);
+		assertTrue(desk.current().preference().isEmpty(), "kind change clears");
+		// 前の版の机：評価が無く、選んだ枠がある → +1
+		DeskState.Snapshot old = new DeskState.Snapshot(COTTAGE, PLAINS, 0, older.candidates(), Optional.empty(), -1, List.of(2), List.of());
+		assertEquals(1, old.rating(2));
+		assertEquals(0, old.rating(1));
+	}
+
+	/** T70：机で作ったテーマの枠の案は、ほとんどが親と見た目が違う（変わらないまとまりは別のまとまりに切りかえる）。 */
+	@Test
+	void themedSlotsLookDifferentFromTheParent() {
+		int themed = 0, same = 0;
+		for (int gen = 0; gen < 25; gen++) {
+			desk.rate(0, 1);
+			desk.next(defs, null, random);
+			DeskState.Snapshot s = desk.current();
+			var r = desk.resolve(defs).orElseThrow();
+			var look = new com.akf.blueprints.core.layout.LayoutAppearance(r.kind().builder(), desk.site(), r.palette().lookup());
+			for (int i = 1; i < s.candidates().size(); i++) {
+				if (s.theme(i).isEmpty()) continue;
+				themed++;
+				if (look.difference(s.parent().orElseThrow(), s.candidates().get(i)) == 0) same++;
+			}
+		}
+		assertTrue(themed > 80, "themed " + themed);
+		assertTrue(same * 10 < themed, same + " of " + themed + " themed designs look the same as the parent");
+	}
+
 	/** T56：机で色を選ぶと、全部の案と親がその色になり、突然変異で変わらず、保存して読み直しても残る（R63）。おまかせで外れる。 */
 	@Test
 	void chosenColorsStick() {
@@ -358,11 +448,14 @@ class DeskStateTest {
 	}
 
 	@Test
-	void makeUsesFirstPickedCandidate() {
-		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, "x", null).notice());
-		desk.select(2, false);
+	void makeUsesGivenCandidate() {
+		// T75：送った番号の案を使い、評価は見ない（R81）。案の外の番号は断る
+		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, -1, "x", null).notice());
+		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, desk.current().candidates().size(), "x", null).notice());
+		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, DeskRules.INPUT_SLOT, "x", null).notice());
+		desk.select(0, false);
 		BlueprintComponent.Author author = new BlueprintComponent.Author(UUID.randomUUID(), "Alex");
-		DeskState.Result r = desk.make(defs, "  My house  ", author);
+		DeskState.Result r = desk.make(defs, 2, "  My house  ", author);
 		assertNull(r.notice());
 		BlueprintComponent bp = r.blueprint();
 		assertEquals(COTTAGE, bp.kind());
@@ -371,7 +464,7 @@ class DeskStateTest {
 		assertEquals("My house", bp.name());
 		assertEquals(desk.site().width(), bp.site().width());
 		assertEquals(Optional.of(author), bp.author());
-		assertEquals("a".repeat(DeskRules.NAME_LIMIT), desk.make(defs, "a".repeat(80), null).blueprint().name());
+		assertEquals("a".repeat(DeskRules.NAME_LIMIT), desk.make(defs, 2, "a".repeat(80), null).blueprint().name());
 	}
 
 	@Test

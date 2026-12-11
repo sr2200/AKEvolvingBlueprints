@@ -36,7 +36,7 @@ class BundledDataTest {
 	static final List<String> JAPANESE = List.of("storehouse", "machiya", "farmhouse_thatched", "inn", "temple", "shrine", "pagoda", "japanese_castle",
 			"tea_house", "torii", "stone_lantern", "bell_tower_jp");
 	/** 洋風の種類（段階12g、R60）。 */
-	static final List<String> WESTERN = List.of("tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle");
+	static final List<String> WESTERN = List.of("tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle", "garden_gazebo");
 	/** 現代の種類（段階12g、R58）。 */
 	static final List<String> MODERN = List.of("modern_house", "apartment", "mansion", "office", "shop", "station", "school", "garage",
 			"greenhouse");
@@ -88,7 +88,9 @@ class BundledDataTest {
 				assertEquals(c.group(), d.group(), c.name());
 				assertEquals(c.swap(), d.swap(), c.name());
 				if (c.group().equals(MaterialGenes.GROUP)) continue; // 範囲は材料の組で決まる
-				assertEquals(c, d, kind.id() + " " + c.name());
+				// 効き目（R77）はデータの読み込みで名前ごとの既定にする（コードの一覧は「中」のまま）
+				assertEquals(c.withImpact(d.impact()), d, kind.id() + " " + c.name());
+				assertEquals(d.impact(), com.akf.blueprints.core.layout.GeneImpacts.of(c.name()), kind.id() + " " + c.name() + " impact");
 			}
 			assertTrue(kind.defaultSite().width() <= kind.maxSite().width());
 		}

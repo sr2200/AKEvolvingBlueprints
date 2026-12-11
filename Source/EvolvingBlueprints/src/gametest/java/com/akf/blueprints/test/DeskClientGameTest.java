@@ -94,8 +94,10 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			// 案の比較（R56、段階12e）：掛け合わせの案を親と並べる。親を切りかえ、Esc で閉じる
 			context.runOnClient(c -> {
 				if (c.player.containerMenu instanceof DeskMenu m && m.view().secondParent() == null) throw new AssertionError("no second parent after crossing");
-				call(c.gui.screen(), "openCompare", 0);
-				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != 0) throw new AssertionError("compare view did not open");
+				// 段階15 から、1枠目は一番高い評価の案を残す。掛け合わせの案は 2枠目から（R78）
+				if (m(c).view().origin(1) != com.akf.blueprints.core.evolve.Origin.CROSSED) throw new AssertionError("slot 2 is not crossed");
+				call(c.gui.screen(), "openCompare", 1);
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != 1) throw new AssertionError("compare view did not open");
 			});
 			context.waitTicks(3);
 			context.takeScreenshot("desk_compare");
@@ -105,7 +107,7 @@ public class DeskClientGameTest implements FabricClientGameTest {
 				if (!field(c.gui.screen(), "compareSecond", Boolean.class)) throw new AssertionError("parent was not switched");
 			});
 			context.takeScreenshot("desk_compare_second");
-			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false)));
 			context.waitTicks(2);
 			context.runOnClient(c -> {
 				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
@@ -125,6 +127,31 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("desk_screen_first_ask");
 			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.first.confirm").getString()));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().generation() == 0 && !m.view().canBack(), 100);
+
+			// 評価（R78、T74）：「＋」「−」とホイールで評価を付け、一番高い案が1枠目に残る。テーマの枠ができる
+			context.runOnClient(c -> {
+				call(c.gui.screen(), "rate", 2, 1);
+				call(c.gui.screen(), "rate", 3, -1);
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view().rating(2) == 1 && m.view().rating(3) == -1, 100);
+			context.runOnClient(c -> {
+				int x = (int) call(c.gui.screen(), "cardX", 2) + 10;
+				int y = (int) call(c.gui.screen(), "cardY", 2) + 10;
+				c.gui.screen().mouseScrolled(x, y, 0, 1);
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view().rating(2) == 2, 100);
+			context.waitTicks(3);
+			context.takeScreenshot("desk_rated");
+			var top = context.computeOnClient(c -> ((DeskMenu) c.player.containerMenu).view().candidates().get(2));
+			context.runOnClient(c -> ClientPlayNetworking.send(DeskActionC2S.of(id, "next")));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().generation() == 1, 100);
+			context.runOnClient(c -> {
+				var v = ((DeskMenu) c.player.containerMenu).view();
+				if (!v.candidates().get(0).equals(top)) throw new AssertionError("the top-rated design did not stay first");
+				if (v.themes().stream().allMatch(String::isEmpty)) throw new AssertionError("no theme slots");
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("desk_themes");
 
 			// 案の数を 9 にして「どれもいや」：9案が3列に並ぶ（R38）
 			context.runOnClient(c -> ModConfig.get().candidateCount = 9);
@@ -153,7 +180,7 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			// Esc でも小窓だけ閉じる（机の画面は開いたまま）
 			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
 			context.waitTicks(2);
-			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false)));
 			context.waitTicks(2);
 			context.runOnClient(c -> {
 				if (!(c.gui.screen() instanceof DraftingDeskScreen)) throw new AssertionError("Esc closed the desk screen");
@@ -162,7 +189,7 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			// 塔に変える：もう一度選んで Enter
 			context.runOnClient(c -> choose(c.gui.screen(), "ak_blueprints:tower"));
 			context.waitTicks(2);
-			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0)));
+			context.runOnClient(c -> c.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false)));
 			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().kind().getPath().equals("tower"), 100);
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_tower");
@@ -286,11 +313,15 @@ public class DeskClientGameTest implements FabricClientGameTest {
 	/** 段階12g の種類（机で見て写真を撮る）。 */
 	private static final java.util.List<String> NEW_KINDS = java.util.List.of("storehouse", "machiya", "farmhouse_thatched", "inn", "temple", "shrine",
 			"pagoda", "japanese_castle", "tea_house", "torii", "stone_lantern", "bell_tower_jp",
-			"tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle",
+			"tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle", "garden_gazebo",
 			"modern_house", "apartment", "mansion", "office", "shop", "station", "school", "garage", "greenhouse",
 			"wizard_tower", "treehouse", "harbor", "village");
 
 	/** 画面の private なメソッドを呼ぶ（案の欄の場所を知るため）。 */
+	private static DeskMenu m(net.minecraft.client.Minecraft c) {
+		return (DeskMenu) c.player.containerMenu;
+	}
+
 	private static Object call(Screen screen, String name, int... args) {
 		try {
 			Class<?>[] types = new Class<?>[args.length];
@@ -350,8 +381,8 @@ public class DeskClientGameTest implements FabricClientGameTest {
 	/** 画面の中の、文字が {@code text} の見えていて押せるボタンを押す。 */
 	private static void press(Screen screen, String text) {
 		Button button = screen.children().stream()
-				.filter(w -> w instanceof Button b && b.visible && b.active && b.getMessage().getString().equals(text)).map(w -> (Button) w)
+				.filter(w -> w instanceof Button b && b.isVisible() && b.active && b.getMessage().getString().equals(text)).map(w -> (Button) w)
 				.findFirst().orElseThrow(() -> new AssertionError("no button: " + text));
-		button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+		button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
 	}
 }

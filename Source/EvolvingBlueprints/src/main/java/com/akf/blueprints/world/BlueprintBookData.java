@@ -36,7 +36,7 @@ public final class BlueprintBookData extends SavedData {
 		).apply(i, Made::new));
 	}
 
-	/** 建てた設計図（同じ名前・種類なら数を足す）。{@code time} は最初に建てた時。 */
+	/** 建てた設計図（遊ぶ人が載せる。R74。同じ名前・種類なら数を足す）。{@code time} は最初に載せた時。 */
 	public record Built(String name, Identifier kind, boolean sample, int count, long time) {
 		public static final Codec<Built> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.optionalFieldOf("name", "").forGetter(Built::name),
@@ -101,7 +101,7 @@ public final class BlueprintBookData extends SavedData {
 		put(player, new Book(b.favorites(), made, b.built()));
 	}
 
-	/** 建てた設計図を記録する。同じ名前・種類があれば数を足して前に動かす。 */
+	/** 建てた設計図を記録する（遊ぶ人が設計図帳で載せた時。R74）。同じ名前・種類があれば数を足して前に動かす。 */
 	public void recordBuilt(UUID player, BlueprintComponent bp, long time) {
 		Book b = book(player);
 		List<Built> built = new ArrayList<>(b.built());
@@ -117,6 +117,16 @@ public final class BlueprintBookData extends SavedData {
 		built.addFirst(entry);
 		while (built.size() > BUILT_LIMIT) built.removeLast();
 		put(player, new Book(b.favorites(), b.made(), built));
+	}
+
+	/** 建てた設計図から外す（R74）。番号が外なら何もしない。 */
+	public boolean removeBuilt(UUID player, int index) {
+		Book b = book(player);
+		if (index < 0 || index >= b.built().size()) return false;
+		List<Built> built = new ArrayList<>(b.built());
+		built.remove(index);
+		put(player, new Book(b.favorites(), b.made(), built));
+		return true;
 	}
 
 	/** お気に入りに入れる（後ろに足す）。同じ設計図があれば入れない。{@code limit} 個あれば入れない。 */

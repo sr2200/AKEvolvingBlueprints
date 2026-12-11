@@ -180,7 +180,7 @@ public final class Definitions {
 	}
 
 	private record GeneJson(String group, Optional<Integer> min, Optional<Integer> max, Optional<Integer> defaultValue, boolean swap,
-			Optional<FitJson> fitSite, List<Integer> weights, Optional<ActiveIfJson> activeIf) {
+			Optional<FitJson> fitSite, List<Integer> weights, Optional<ActiveIfJson> activeIf, Optional<Integer> impact) {
 		static final Codec<GeneJson> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("group").forGetter(GeneJson::group),
 				Codec.INT.optionalFieldOf("min").forGetter(GeneJson::min),
@@ -189,17 +189,20 @@ public final class Definitions {
 				Codec.BOOL.optionalFieldOf("swap", false).forGetter(GeneJson::swap),
 				FitJson.CODEC.optionalFieldOf("fit_site").forGetter(GeneJson::fitSite),
 				Codec.INT.listOf().optionalFieldOf("weights", List.of()).forGetter(GeneJson::weights),
-				ActiveIfJson.CODEC.optionalFieldOf("active_if").forGetter(GeneJson::activeIf)
+				ActiveIfJson.CODEC.optionalFieldOf("active_if").forGetter(GeneJson::activeIf),
+				// 効き目（R77）：書かなければ名前ごとの既定
+				Codec.intRange(GeneSpec.IMPACT_SMALL, GeneSpec.IMPACT_LARGE).optionalFieldOf("impact").forGetter(GeneJson::impact)
 		).apply(i, GeneJson::new));
 
 		GeneSpec toSpec(String name) {
 			// 使う条件（段階11）：知らない遺伝子を指したら、KindSpec が断る（その種類は読まない）
 			GeneSpec.ActiveIf cond = activeIf.map(a -> new GeneSpec.ActiveIf(a.gene(), a.min())).orElse(null);
 			// 範囲は材料の組で決まる。色の遺伝子（R63）は書いた範囲のまま
-			if (group.equals(MaterialGenes.GROUP) && !MaterialGenes.COLOR_GENES.contains(name)) return new GeneSpec(name, group, 0, 0, 0, swap, List.of(), cond);
+			int power = impact.orElse(com.akf.blueprints.core.layout.GeneImpacts.of(name));
+			if (group.equals(MaterialGenes.GROUP) && !MaterialGenes.COLOR_GENES.contains(name)) return new GeneSpec(name, group, 0, 0, 0, swap, List.of(), cond, power);
 			if (min.isEmpty() || max.isEmpty()) throw new IllegalArgumentException("gene " + name + " needs min and max");
 			// 出やすさ（R45）：負の数・全部 0 は GeneSpec が断る（その種類は読まない）
-			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap, weights, cond);
+			return new GeneSpec(name, group, min.get(), max.get(), defaultValue.orElse(min.get()), swap, weights, cond, power);
 		}
 	}
 

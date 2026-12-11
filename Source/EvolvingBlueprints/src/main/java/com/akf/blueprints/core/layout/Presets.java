@@ -22,6 +22,7 @@ public final class Presets {
 	/** 小屋の張り出し・付ける物を省いたもの（和風・洋風・現代の家の元）。 */
 	static PresetLayout.Builder cottage(String id) {
 		return PresetLayout.of(id, Layouts.COTTAGE)
+				.weights("roof_shape").weights("chimney") // 小屋のらしさ（R75）の出やすさは受け継がない
 				.fix("wing_count", 0).drop("wing1_side", "wing2_side", "wing1_size", "wing2_size")
 				.fix("attach_kind", 0)
 				.fix("bay_window", 0);
@@ -354,7 +355,53 @@ public final class Presets {
 			.finish(Presets::openGroundFloor)
 			.build();
 
-	public static final List<LayoutBuilder> WESTERN = List.of(CHURCH, CLOCK_TOWER, CASTLE, TAVERN, SMITHY, BAKERY, MARKET_HALL);
+	/** ガゼボ（R83、design.md 2.22）：あずまやの作りで、八角・高い床・とんがりかドームの屋根。梁の下の飾りと、てっぺんの飾り。 */
+	public static final PresetLayout GARDEN_GAZEBO = PresetLayout.of("garden_gazebo", Layouts.GAZEBO)
+			.choose("plan", 0, 2, 1).range("size", 7, 11, 9).range("post_height", 3, 4, 3).fix("floor_raise", 1)
+			.choose("roof_shape", 0, 1, 2).fix("railing", 1).range("lights", 0, 1, 1)
+			.minSite(new Site(7, 7, 7))
+			.finish(Presets::gazeboFringe).finish(Presets::finialOnTop)
+			.build();
+
+	public static final List<LayoutBuilder> WESTERN = List.of(CHURCH, CLOCK_TOWER, CASTLE, TAVERN, SMITHY, BAKERY, MARKET_HALL, GARDEN_GAZEBO);
+
+	/** 梁の下の飾り：ふちの梁の真下が空気なら、フェンスを吊るす。床から 3 段より低くなる時は付けない（R83）。 */
+	static Layout gazeboFringe(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		int[] floorY = {-1}, beamY = {-1};
+		g.forEach((x, y, z, c) -> {
+			if (c.role() == FLOOR) floorY[0] = Math.max(floorY[0], y);
+			// 梁：真下が柱（FRAME）の FRAME のうち、いちばん高い段
+			if (c.role() == FRAME && y > 0 && g.role(x, y - 1, z) == FRAME) beamY[0] = Math.max(beamY[0], y);
+		});
+		int by = beamY[0];
+		if (floorY[0] < 0 || by < 0 || by - 1 < floorY[0] + 3) return l;
+		List<int[]> hang = new ArrayList<>();
+		g.forEach((x, y, z, c) -> {
+			if (y == by && c.role() == FRAME && g.role(x, by - 1, z) == AIR) hang.add(new int[] {x, z});
+		});
+		for (int[] q : hang) g.set(q[0], by - 1, q[1], FENCE);
+		return l;
+	}
+
+	/** てっぺんの飾り：屋根のいちばん高いマス（真ん中に近いもの）の上に、フェンスを1本立てる（空いている時だけ）。 */
+	static Layout finialOnTop(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		int[] best = null;
+		for (int y = g.height() - 1; y >= 0 && best == null; y--) {
+			for (int x = 0; x < g.width(); x++) {
+				for (int z = 0; z < g.depth(); z++) {
+					BuildingRole r = (BuildingRole) g.role(x, y, z);
+					if (r != ROOF && r != ROOF_TOP && r != ROOF_EDGE) continue;
+					int d = Math.abs(2 * x - (g.width() - 1)) + Math.abs(2 * z - (g.depth() - 1));
+					if (best == null || d < best[3]) best = new int[] {x, y, z, d};
+				}
+			}
+		}
+		if (best == null || !g.inBounds(best[0], best[1] + 1, best[2]) || !Roof.open(g, best[0], best[1] + 1, best[2])) return l;
+		g.set(best[0], best[1] + 1, best[2], FENCE);
+		return l;
+	}
 
 	// ---- 手を加える処理（現代から） ----
 
@@ -397,6 +444,45 @@ public final class Presets {
 			DecorSupport.prune(g);
 			return l;
 		};
+	}
+
+	/**
+	 * 平らな屋根の屋上の手すり（R75。現代の家）。屋根の板（{@link BuildingRole#ROOF_TOP}）のふちの柱と梁の上の塀を、まわり全部そろえる：
+	 * 上に1段あけば、塀を壁に戻してその上にガラスの手すり（窓のマス＝板ガラス）を置く。あかなければ、塀をガラスの手すりにする。
+	 * 平らでない屋根には、この形（ふちの柱と梁の横に屋根の板）が無いので何もしない。
+	 */
+	static Layout roofRail(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		List<int[]> rail = new ArrayList<>();
+		g.forEach((x, y, z, c) -> {
+			if (c.role() != FRAME || !g.inBounds(x, y + 1, z)) return;
+			if (!(g.role(x, y + 1, z) instanceof BuildingRole above) || !(wallLike(above) || above == WINDOW)) return;
+			boolean slab = false;
+			for (int dx = -1; dx <= 1 && !slab; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					if (g.inBounds(x + dx, y, z + dz) && g.role(x + dx, y, z + dz) == ROOF_TOP) {
+						slab = true;
+						break;
+					}
+				}
+			}
+			if (slab) rail.add(new int[] {x, y + 1, z});
+		});
+		if (rail.isEmpty()) return l;
+		boolean room = true;
+		for (int[] q : rail) {
+			if (!g.inBounds(q[0], q[1] + 1, q[2]) || !((BuildingRole) g.role(q[0], q[1] + 1, q[2])).open()) room = false;
+		}
+		for (int[] q : rail) {
+			if (room) {
+				if (g.role(q[0], q[1], q[2]) == WINDOW) g.set(q[0], q[1], q[2], WALL);
+				g.set(q[0], q[1] + 1, q[2], WINDOW);
+			} else {
+				g.set(q[0], q[1], q[2], WINDOW);
+			}
+		}
+		DecorSupport.prune(g);
+		return l;
 	}
 
 	/** {@code (x, y, z)} から {@code dir} へまっすぐ、空いたマスだけで敷地の端まで行けるか（その向きが外か）。 */
@@ -480,11 +566,17 @@ public final class Presets {
 				.fix("window_shape", 0).fix("lower_wall", 0);
 	}
 
-	/** 現代の家：箱、2階の張り出し（上の箱のずれ）、裏は全面ガラス。屋根は平ら（既定）・片流れ・切妻・寄棟（2026-12-06 に選べるようにした）。 */
+	/**
+	 * 現代の家：箱、2階の張り出し（上の箱のずれ）、裏は全面ガラス、正面も2階より上は全面ガラス。屋根は平ら（既定）・片流れ・切妻・寄棟（2026-12-06 に選べるようにした）。
+	 * らしさ（R75、2026-12-07）：平らな屋根・張り出し・大きな窓・詰まった窓の並びが出やすい（小屋と見分けられるように）。
+	 * 平らな屋根なら屋上のまわりにガラスの手すり（2026-12-08）。
+	 */
 	public static final PresetLayout MODERN_HOUSE = modern("modern_house")
-			.range("width", 7, 13, 9).range("depth", 7, 11, 9).range("floors", 1, 2, 2).range("jetty", 0, 1, 1)
-			.choose("roof_shape", 0, 3, 2, 0, 1).range("window_size", 1, 2, 2).fix("banner", 0)
-			.finish(glassWalls(java.util.EnumSet.of(Face.BACK), true, true))
+			.range("width", 7, 13, 9).range("depth", 7, 11, 9).range("floors", 1, 2, 2).range("jetty", 0, 1, 1, 1, 3)
+			.choose("roof_shape", 0, 3, 2, 0, 1).weights("roof_shape", 6, 2, 1, 1).range("window_size", 1, 2, 2, 1, 3).weights("window_gap", 3, 2, 1)
+			.fix("banner", 0)
+			.finish(glassWalls(java.util.EnumSet.of(Face.BACK), true, true)).finish(glassWalls(java.util.EnumSet.of(Face.FRONT), false, true))
+			.finish(Presets::roofRail)
 			.build();
 
 	/** アパート：横に長い 2〜3階。窓が並ぶ。 */

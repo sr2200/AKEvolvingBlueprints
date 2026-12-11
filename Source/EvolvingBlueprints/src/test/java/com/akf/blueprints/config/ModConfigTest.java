@@ -47,8 +47,8 @@ class ModConfigTest {
 
 	@Test
 	void valuesOutOfRangeAreClamped() {
-		ModConfig high = ModConfig.parse("{\"wild_candidate_chance\": 5, \"min_difference\": 99, \"history_limit\": 9999, \"max_width\": 100,"
-				+ " \"max_height\": 100, \"paper_cost\": 64, \"completion_ratio\": 2, \"favorite_limit\": 999, \"sample_loot_chance\": 7, \"ghost_opacity\": 3, \"ghost_distance\": 1000}");
+		ModConfig high = ModConfig.parse("{\"wild_candidate_chance\": 5, \"min_difference\": 99, \"history_limit\": 9999, \"max_width\": 1000,"
+				+ " \"max_height\": 1000, \"paper_cost\": 64, \"completion_ratio\": 2, \"favorite_limit\": 999, \"sample_loot_chance\": 7, \"ghost_opacity\": 3, \"ghost_distance\": 1000}");
 		assertEquals(1.0, high.wildCandidateChance);
 		assertEquals(ModConfig.MAX_MIN_DIFFERENCE, high.minDifference);
 		assertEquals(ModConfig.MAX_HISTORY_LIMIT, high.historyLimit);

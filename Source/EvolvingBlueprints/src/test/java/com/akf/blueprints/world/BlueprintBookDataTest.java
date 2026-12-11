@@ -57,6 +57,11 @@ class BlueprintBookDataTest {
 		assertEquals("house", built.getFirst().name());
 		assertEquals(2, built.getFirst().count());
 		assertEquals(10, built.getFirst().time());
+
+		// 外す（R74）。番号が外なら何もしない
+		assertFalse(data.removeBuilt(A, 5));
+		assertTrue(data.removeBuilt(A, 0));
+		assertEquals(List.of("barn"), data.book(A).built().stream().map(BlueprintBookData.Built::name).toList());
 	}
 
 	@Test

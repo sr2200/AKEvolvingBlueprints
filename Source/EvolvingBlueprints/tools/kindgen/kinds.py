@@ -42,6 +42,8 @@ KINDS = {
                         default_site=(17, 15, 16), max_site=(23, 19, 20)),
     'castle': dict(name=('洋風の城', 'Castle'), base='cottage', order=560, category='large', tab='western', default_palette='medieval',
                    default_site=(27, 27, 24), max_site=(31, 31, 40)),
+    'garden_gazebo': dict(name=('ガゼボ', 'Garden Gazebo'), base='gazebo', order=570, category='small', tab='western',
+                          default_palette='mediterranean', default_site=(11, 11, 13), max_site=(15, 15, 17), min_site=(7, 7, 7)),
     # ---- 現代（R58） ----
     'modern_house': dict(name=('現代の家', 'Modern House'), base='cottage', order=700, category='main', tab='modern', default_palette='modern',
                          default_site=(15, 13, 14), max_site=(19, 17, 18)),

@@ -33,10 +33,12 @@ import org.jspecify.annotations.Nullable;
  * @param parent     この世代の親の遺伝子（案の説明の比べる相手、R35。無ければ null）
  * @param origins    枠ごとの生まれ（R35。{@link com.akf.blueprints.core.evolve.Origin#id()}。前の版の机は空）
  * @param members    区画図（R55）の建物の枠の設計図（入れた順。4つまで）
+ * @param ratings    枠ごとの評価（−2〜+2。R78）
+ * @param themes     枠ごとのテーマ（変えたまとまり。テーマの枠でなければ空の文字。R76）
  */
 public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation, List<Genome> candidates, int wildSlot,
 		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice, @Nullable Genome parent,
-		List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members) {
+		List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members, List<Integer> ratings, List<String> themes) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, DeskView> STREAM_CODEC = StreamCodec.of(DeskView::write, DeskView::read);
 
 	public DeskView {
@@ -46,6 +48,27 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		origins = origins == null ? List.of() : List.copyOf(origins);
 		fixedColors = fixedColors == null ? Map.of() : Map.copyOf(fixedColors);
 		members = members == null ? List.of() : List.copyOf(members);
+		ratings = ratings == null ? List.of() : List.copyOf(ratings);
+		themes = themes == null ? List.of() : List.copyOf(themes);
+	}
+
+	/** 評価とテーマが無い形（段階14 まで）。 */
+	public DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation,
+			List<Genome> candidates, int wildSlot, List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost,
+			String notice, @Nullable Genome parent, List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members) {
+		this(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input,
+				paperCost, notice, parent, origins, fixedColors, secondParent, members, List.of(), List.of());
+	}
+
+	/** 枠の評価（−2〜+2。無ければ、選んだ枠は +1）。 */
+	public int rating(int slot) {
+		if (slot >= 0 && slot < ratings.size()) return ratings.get(slot);
+		return selected.contains(slot) ? 1 : 0;
+	}
+
+	/** 枠のテーマ（テーマの枠でなければ空の文字）。 */
+	public String theme(int slot) {
+		return slot >= 0 && slot < themes.size() ? themes.get(slot) : "";
 	}
 
 	/** 区画図の建物の枠が無い形（段階12g まで）。 */
@@ -133,6 +156,10 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		if (v.secondParent != null) writeGenome(buf, v.secondParent);
 		buf.writeVarInt(v.members.size());
 		for (ItemStack m : v.members) ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, m);
+		buf.writeVarInt(v.ratings.size());
+		v.ratings.forEach(x -> buf.writeVarInt(x + 2));
+		buf.writeVarInt(v.themes.size());
+		v.themes.forEach(t -> buf.writeUtf(t, 64));
 	}
 
 	private static void writeGenome(RegistryFriendlyByteBuf buf, Genome g) {
@@ -187,7 +214,13 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		int mc = Math.min(com.akf.blueprints.core.layout.VillageLayout.MEMBER_SLOTS, buf.readVarInt());
 		List<ItemStack> members = new ArrayList<>(mc);
 		for (int i = 0; i < mc; i++) members.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
+		int rc = Math.min(64, buf.readVarInt());
+		List<Integer> ratings = new ArrayList<>(rc);
+		for (int i = 0; i < rc; i++) ratings.add(buf.readVarInt() - 2);
+		int tc = Math.min(64, buf.readVarInt());
+		List<String> themes = new ArrayList<>(tc);
+		for (int i = 0; i < tc; i++) themes.add(buf.readUtf(64));
 		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice,
-				parent, origins, fixed, second, members);
+				parent, origins, fixed, second, members, ratings, themes);
 	}
 }

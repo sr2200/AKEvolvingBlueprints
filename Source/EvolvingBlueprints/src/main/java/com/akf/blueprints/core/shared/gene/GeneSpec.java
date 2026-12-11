@@ -16,8 +16,17 @@ import java.util.random.RandomGenerator;
  *                     範囲の中から自由に選ぶ時（{@link #pick}・{@link #pickOther}）だけ使う
  * @param activeIf     使う条件（null ならいつも使う）。条件に合わない時は、突然変異で選ばない・似すぎの判定で数えない・説明に出さない
  *                     （{@link KindSpec#active}。段階11、design.md 2.16・7.1）
+ * @param impact       効き目（{@link #IMPACT_SMALL}〜{@link #IMPACT_LARGE}）。変えた時に見た目がどれだけ変わるか。突然変異で変える遺伝子を選ぶ重みに使う
+ *                     （R77、design.md 2.20）
  */
-public record GeneSpec(String name, String group, int min, int max, int defaultValue, boolean swap, List<Integer> weights, ActiveIf activeIf) {
+public record GeneSpec(String name, String group, int min, int max, int defaultValue, boolean swap, List<Integer> weights, ActiveIf activeIf, int impact) {
+	/** 効き目：小（ほぼ見えない）。 */
+	public static final int IMPACT_SMALL = 1;
+	/** 効き目：中（書かない時）。 */
+	public static final int IMPACT_NORMAL = 2;
+	/** 効き目：大（形が変わる）。 */
+	public static final int IMPACT_LARGE = 3;
+
 	/**
 	 * 使う条件：遺伝子 {@code gene} の値が {@code min} 以上の時だけ使う。
 	 *
@@ -42,6 +51,11 @@ public record GeneSpec(String name, String group, int min, int max, int defaultV
 			sum += w;
 		}
 		if (!weights.isEmpty() && sum == 0) throw new IllegalArgumentException("all weights are 0: " + name);
+		if (impact < IMPACT_SMALL || impact > IMPACT_LARGE) throw new IllegalArgumentException("impact out of range: " + name);
+	}
+
+	public GeneSpec(String name, String group, int min, int max, int defaultValue, boolean swap, List<Integer> weights, ActiveIf activeIf) {
+		this(name, group, min, max, defaultValue, swap, weights, activeIf, IMPACT_NORMAL);
 	}
 
 	public GeneSpec(String name, String group, int min, int max, int defaultValue, boolean swap, List<Integer> weights) {
@@ -54,12 +68,17 @@ public record GeneSpec(String name, String group, int min, int max, int defaultV
 
 	/** 同じ決まりで、出やすさだけ変えたもの。 */
 	public GeneSpec withWeights(List<Integer> newWeights) {
-		return new GeneSpec(name, group, min, max, defaultValue, swap, newWeights, activeIf);
+		return new GeneSpec(name, group, min, max, defaultValue, swap, newWeights, activeIf, impact);
 	}
 
 	/** 同じ決まりで、使う条件だけ変えたもの。 */
 	public GeneSpec withActiveIf(ActiveIf condition) {
-		return new GeneSpec(name, group, min, max, defaultValue, swap, weights, condition);
+		return new GeneSpec(name, group, min, max, defaultValue, swap, weights, condition, impact);
+	}
+
+	/** 同じ決まりで、効き目だけ変えたもの（R77）。 */
+	public GeneSpec withImpact(int newImpact) {
+		return new GeneSpec(name, group, min, max, defaultValue, swap, weights, activeIf, newImpact);
 	}
 
 	public static GeneSpec of(String name, String group, int min, int max, int defaultValue) {
@@ -68,7 +87,7 @@ public record GeneSpec(String name, String group, int min, int max, int defaultV
 
 	/** 同じ決まりで、範囲と既定の値だけ変えたもの（出やすさは {@code min} からの番号のまま）。 */
 	public GeneSpec withRange(int newMin, int newMax, int newDefault) {
-		return new GeneSpec(name, group, newMin, newMax, newDefault, swap, newMin == min ? weights : List.of(), activeIf);
+		return new GeneSpec(name, group, newMin, newMax, newDefault, swap, newMin == min ? weights : List.of(), activeIf, impact);
 	}
 
 	/** 値を範囲に収める。 */
@@ -101,6 +120,28 @@ public record GeneSpec(String name, String group, int min, int max, int defaultV
 		if (!contains(cur)) return pick(random);
 		if (min == max) return min;
 		return pickExcept(cur, random);
+	}
+
+	/**
+	 * {@link #pickOther(int, RandomGenerator)} に、値ごとの重み {@code extra}（好みの記録など。0 なら選ばない）を掛けて選ぶ。
+	 * {@code extra} が null か、掛けた重みがみな 0 なら、{@link #pickOther(int, RandomGenerator)} と同じ。
+	 */
+	public int pickOther(int cur, RandomGenerator random, java.util.function.IntToDoubleFunction extra) {
+		if (extra == null || !contains(cur) || min == max) return pickOther(cur, random);
+		double total = 0;
+		for (int v = min; v <= max; v++) if (v != cur) total += weight(v) * Math.max(0, extra.applyAsDouble(v));
+		if (!(total > 0)) return pickOther(cur, random);
+		double t = random.nextDouble() * total;
+		int last = cur;
+		for (int v = min; v <= max; v++) {
+			if (v == cur) continue;
+			double w = weight(v) * Math.max(0, extra.applyAsDouble(v));
+			if (w <= 0) continue;
+			last = v;
+			t -= w;
+			if (t < 0) return v;
+		}
+		return last;
 	}
 
 	private int pickExcept(int skip, RandomGenerator random) {

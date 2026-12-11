@@ -25,8 +25,8 @@ public final class PreviewProbeScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 		yaw += degreesPerFrame;
 		int rows = (meshes.size() + columns - 1) / columns;
 		int margin = 8;

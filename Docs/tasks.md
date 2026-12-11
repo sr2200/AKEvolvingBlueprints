@@ -398,6 +398,135 @@
 - [ ] ゲームの中で遊んで確かめる（9案で掛け合わせの数・小窓の見え方・設計図帳に入れる・印の画面の濃さ）
 - [ ] R73（0.3.0）：寺・神社・和風の城・洋風の城の「それらしく見える決め手」を design.md 2.18 に書き、ユーザーと決めてから作る（Q49）
 
+## 段階14：遊んで直す その3（R74、design.md 2.19。0.3.0 で出す）
+
+2026-12-07 にユーザーが決めた。
+
+- [x] R74：印で完成しても設計図帳に自動で載せない。「建てた設計図」のページに「持っている設計図を載せる」と行ごとの「外す」（`built_add`・`built_remove`）。T27・T28・T29 を直した（2026-12-07）
+- [ ] ゲームの中で、建てた設計図を載せる・外すを確かめる
+
+## 段階15：選んで好みに近づける（R75〜R80、design.md 2.20。0.3.0 で出す）
+
+2026-12-07 にユーザーが決めた。初めは 26.4 の後に作る予定だったが、同じ日に **26.3 で先に作る** と決め直して作った。26.4 が出たら移し、0.3.0 として出す。
+
+### 15a らしさ（R75・R73）
+
+- [x] 小屋と現代の家のらしさ（Q61 の 1つ目）：小屋は切妻・煙突が出やすく、現代の家は平らな屋根・大きな窓・正面の壁のガラス（`glassWalls`）。種類のデータの `weights` と `Presets` をそろえた（2026-12-07）
+- [x] 見分けの確かめ（T69、`KindLooksTest`）：ガラスの割合は小屋 0.11・現代の家 0.25、屋根の段は小屋 2.6・現代の家 1.8（前は現代の家 0.20・3.0 で、屋根は小屋より高かった）（2026-12-07）
+- [x] 現代の家の屋上の手すり（`Presets.roofRail`。平らな屋根のふちの塀をそろえ、上にガラスの手すり。高さが足りなければ塀をガラスの手すりにする）（2026-12-08）
+- [x] 小屋の形を使い回す種類と、R73 の寺・神社・城などの決め手の案を design.md 2.20 の表に書く（今の小屋との違いを測った表も）（2026-12-08）
+- [ ] 上の案をユーザーと決めて作る（Q61 の 2つ目・3つ目）。作る順の案：神社 → 蔵 → 鍛冶屋 → パン屋 → 町家 → 茶室 → 寺・和風の城・洋風の城
+- [x] 遊んで気づいた：小屋の「窓を下げる」でガラス板が部屋の側に出て、ずれて見える。ガラスは壁の面のまま、外に額縁（`WINDOW_FRAME`）を付ける形にした。遺伝子の名前も「窓に額縁」に（design.md 2.17 の壁の奥行き、T53 を直した）（2026-12-08）
+- [ ] 見分けられない種類をどうするか決める（Q63）
+
+### 15b テーマの枠と効き目（R76・R77）
+
+- [x] `GeneSpec` に `impact`（1〜3）、`Mutation` で選ぶ重みに使う。種類のデータの `impact` は省けば `GeneImpacts` の既定。小屋の張り出しの遺伝子に `active_if`（Q60）。T71（2026-12-07）
+- [x] テーマの枠の割り振り・テーマの中だけ変える・親との見た目の違い（Q54・Q55）。`Origin` は増やさず、世代にテーマの一覧を持たせた。5回作り直しても違いが出ない時はテーマを変え、出す名前は実際に変わったまとまりにした。T70（2026-12-07）
+- [x] 案の説明の1行目にテーマ（「屋根を変えた」）を出す（2026-12-07）
+
+### 15c 評価と好みの記録（R78〜R80）
+
+- [x] 評価（−2〜+2）を机の記録・保存・パケット（`rate`）に足す。前の版の `selected` を +1 として読む。T72（2026-12-07）
+- [x] 机の画面に評価の操作と印を出す（Q56）：「−」・数字（0 と +1 の切りかえ）・「＋」、案の上でホイール、−の案は赤い枠（2026-12-07）
+- [x] 真ん中の数字を押せない表示にする（「＋」と同じ働きのため）。0 の時は「＋好き／−いや」の案内を出す（2026-12-10）
+- [x] `core/shared/evolve` に `Preference`（好みの記録）。テーマの枠の重み・向き・値の重みに使う（Q57・Q58）。T73（2026-12-07）
+- [x] 「どれもいや」を「どれも嫌」にし、全部に −1 として進める。＋の案が無い時は前の親から作り直し、親とも比べる。T74（2026-12-07）
+- [x] README・`src/dist/README.txt`・`post-draft.md`・`CHANGES*.md` の遊び方を書きかえる（「選ぶ」→「評価」、「どれも嫌」）（2026-12-07）
+- [x] `build.bat`・`runClientGameTest` が通る（2026-12-07）
+- [ ] ゲームの中で遊び、好みに近づくかを確かめる。重み・薄め方・±2 を直す（Q57・Q58）
+- [ ] 26.4 に移してから、0.3.0 で出す（段階16・「0.3.0 の公開」）
+
+## 段階17：遊んで直す その4（R81、design.md 2.21。0.3.0 で出す）
+
+2026-12-10 にユーザーが決めた。
+
+- [x] R81：大きくした案の欄に「設計図にする」「書き出す」を出し、その案を使う。下の2段目の同じボタンを無くす。`MakeBlueprintC2S` に案の番号を足す。T75（2026-12-10）
+- [ ] ゲームの中で、大きくした案から設計図にする・書き出すを確かめる。分かりにくければ形を見直す（Q64）
+
+## 段階18：ドーマーとガゼボ（R82・R83、design.md 2.22。0.3.0 で出す）
+
+2026-12-11 にユーザーが決めた。
+
+- [x] R82：遺伝子 `dormer_style` を足し、1 で出っ張るドーマーを作る（`HouseLayout`）。種類のデータ（小屋・パン屋・酒場・鍛冶屋・市場）と言語ファイル。T76（2026-12-11）
+- [x] R83：洋風のガゼボ `garden_gazebo`（`Presets`。梁の下の飾り・てっぺんの飾り）。種類のデータ・言語ファイル・テストの種類の一覧。T77（2026-12-11）
+- [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md` に書く（2026-12-11）
+- [ ] ゲームの中で、ドーマーとガゼボの見た目を確かめる
+
+## 段階16：Minecraft 26.4 に上げる（0.3.0 の前）
+
+2026-12-07 にユーザーが決めた。段階15 を 26.3 で作った後、26.4 の正式版が出たら（2〜3日後の予定）上げ、0.3.0 として出す。直す所は `../Minecraft26.4移行ガイド.md` の 2章（ビルド設定）と 12章（この Mod で直す所。2026-12-06 に 26.4-rc-1 で調べた）。正式版で版の番号だけ確かめ直す。
+
+### 16a 始める前に
+
+- [ ] 段階14・15 をコミットし、ブランチ `feature/stage15-preference` を PR にして、CI が ✔ になってから `main` にマージする（26.3 の最後の形を `main` に残す）。2026-12-09：まだ。`feature/mc26.4` は `feature/stage15-preference` から作った
+- [x] 26.4 のテンプレート（`../_ModTemplate`）と、26.4 正式版用の Fabric API・Mod Menu・YACL・Litematica・MaLiLib の版を確かめる（2026-12-09：Fabric API `0.169.2+26.4`・YACL `3.9.11+26.4-fabric`・Mod Menu `22.0.0-beta.2`。Litematica・MaLiLib の 26.4 版は Modrinth にまだ無い）
+- [x] ブランチ `feature/mc26.4` を作る（2026-12-09）
+
+### 16b ビルド設定
+
+- [x] `gradle.properties`：`minecraft_version`・`fabric_api_version`・`modmenu_version`・`yacl_version`（2026-12-09）。`litematica_version`・`malilib_version` は 26.4 版が出てから
+- [x] `fabric.mod.json`：`"minecraft": "~26.3"` → `~26.4`（2026-12-09）
+- [x] `gradlew compileJava compileClientJava compileGametestJava` で、直す所を洗い出す（2026-12-09）
+
+### 16c コードを直す（移行ガイド 12.2）
+
+| ファイル | 直すこと |
+| --- | --- |
+| `GhostRenderer` | `LevelRenderContext` → `LevelSubmitContext` |
+| `ModBlocks` | `SoundType.WOOD` → `BlockSoundSets.WOOD`（2か所） |
+| `PlaceMarkerC2S` | `SoundEvents.WOOD_PLACE` → `SoundEvents.WOOD.placeSound()` |
+| `BlueprintsCommand` | `SuggestionContext`・`CommandPermissionLevels`・`getBiome` の引数 |
+| `DraftingDeskBlockEntity` | `getBiome` の引数 |
+| `BuildMarkerBlockEntity` | `getUpdateTag` の引数の型 |
+| `BlueprintComponent` | `ByteBufCodecs.fromCodec` を上限付きにする（`fromCodecTrusted` にしない。大きな設計図が通る上限にする） |
+| `BookView` | `fromCodecTrusted` |
+| `DraftingDeskScreen`・`MarkerScreen`・`BookScreen`・`PreviewProbeScreen` | `extract〜` の引数、`.visible` → `setVisible` / `isVisible()`（机 11・印 3・帳 4 か所。段階15 の評価のボタンも入る）。机の `mouseScrolled`（段階15 で足した評価のホイール）が今までどおり動くか |
+| `DeskClientGameTest` ほか | `new KeyEvent` の引数、`b.visible` |
+
+移行ガイドに無かった所（2026-12-09 に正式版で直した）：
+
+| ファイル | 直したこと |
+| --- | --- |
+| `BlueprintsCommand` | AKGardenBreeding で 26.4 の起動時に落ちると分かった書き方を直した：`requires` に `Commands.hasPermission(...)` をそのまま渡す、引数を `StringArgument`・`LongArgument`（`net.minecraft.commands.arguments`）、補完を `SuggestionProviders.serverOnly` で包む。`getBiome(pos)` はそのまま通る |
+| `SampleBlueprintFunction` | `Validatable.validate(ValidationContext)` に既定の中身が無くなったので、空の `validate` を足した |
+| `AkBlueprintsClient` | `MenuScreens.register` → `BuiltInClientRegistries.MENU_SCREEN` への登録 |
+| `BlockMesh` | `QuadInstance.getColor(int)` → `getColor()`（面ごとに色が1つになった） |
+| `DraftingDeskScreen` | 確かめの小窓の後ろを `extractRenderState(g, -1, -1, …)` で描いていた所 → `g.extractWithoutMouse(() -> super.extractRenderState(g))` |
+| `BlueprintComponent` | 上限は 26.3 の `fromCodec` と同じ `NbtAccounter::defaultQuota`（2MB）にした |
+
+- [x] 上の表を直し、`build.bat` が通る（2026-12-09）
+- [x] 段階15 で足したコード（評価のボタン・ホイール）も、同じ直し方で直っているか見る（2026-12-09）
+
+### 16d 確かめる
+
+- [x] `build.bat gametest`（単体テスト・サーバーのゲーム内テスト）（2026-12-09。17 件通った）
+- [x] `gradlew runClientGameTest runClientGameTestMinimal`（画面を全部直すので、両方動かす）（2026-12-09。両方通った。机・小窓・評価の絵とゴーストの描画も見た）
+- [ ] `gradlew runClientGameTest -Plitematica`（26.4 用の Litematica で書き出しを読めるか。T19）。26.4 用の Litematica・MaLiLib が出てから
+- [ ] ゲームの中で：半透明の建物（ゴースト）が出る・しゃがんでホイールで回る（Mixin）・机と印の木の音・机の材料の組がバイオームで選ばれる・大きな設計図をクリエイティブの持ち物で動かしても切られない・`/ak_blueprints` の補完・机の評価（「−」「＋」・ホイール）
+
+### 16e 文書の「26.3」を直す
+
+- [x] `CLAUDE.md`（プロジェクト概要・コマンド・版の付け方の例）（2026-12-09）
+- [x] `README.md`・`src/dist/README.txt`・`Docs/release/post-*.md`（動く環境・ファイル名）（2026-12-09）
+- [x] `.github/ISSUE_TEMPLATE/bug_report.yml`・`.github/workflows/build.yml`・`build.bat`・`tools/version/bump.ps1`（例の版）（2026-12-09）
+- [x] `CHANGES.md`・`CHANGES-short.md` の「未リリース」に「Minecraft 26.4 に対応した（26.3 では動かない）」と書く（2026-12-09）
+- [ ] 移行ガイドに、この Mod で新しく分かったことがあれば足す
+
+## 0.3.0 の公開
+
+段階16 の後に出す。入るもの：段階14（R74）・段階15（R75〜R80）・段階17（R81）・Minecraft 26.4 への対応。版は中を上げる（`release.bat minor`。ワールド・設定・データパックの形はそのまま使える。机の前の版の「選ぶ」は +1 として読む）。Modrinth・CurseForge には、まだ出さない（0.2.0 の時の決まりのまま。出すならユーザーが決める）。
+
+- [ ] ゲームの中で段階15 を遊び、好みに近づくか確かめる。重み・薄め方・±2 を直すか決める（Q57・Q58）。直すのは出す前でも後でもよい（ユーザーが決める）
+- [ ] 0.2.0 のワールド（机に前の版の記録がある）を開いて、机が壊れずに開くか確かめる
+- [x] `CHANGES.md`・`CHANGES-short.md` の「未リリース」に、段階14・15・26.4 の分がそろっているか確かめる（2026-12-12。段階17・18 の分もある）
+- [x] `post-draft.md`（版・対応・ファイル名・できること）、`README.md`・`src/dist/README.txt` の食い違いが無いか見る（2026-12-12。下書きの版を 0.3.0 にした。README の「最新は 0.2.0」は公開してから直す）
+- [ ] 机の画面が変わった（評価のボタン）ので、`shots.bat` のスクリーンショットを見直す。評価を付けた机の絵を足すか決める。サムネイルを作り直すか決める
+- [ ] 段階16 の作業をコミットし、PR にして、CI が ✔ になってから `main` にマージする
+- [ ] `release.bat minor` で 0.3.0 にし、zip とスクリーンショットを作る（ユーザーに確かめてから）
+- [ ] 版・変更履歴・スクリーンショットをコミットして `main` に push し、タグ `v0.3.0` を push する（ユーザーに確かめてから）
+- [ ] `gh release view v0.3.0` で GitHub Releases と付いたファイル（名前に `+26.4` が残るか）を確かめる。クラフターズコロニーに出す（`post-draft.md`・`CHANGES-short.md`）
+
 ## 0.2.0 の公開（2026-12-06）
 
 段階10 の後すぐには 0.2.0 にしない。0.2.0 にするのはもう少し後（2026-12-05 にユーザーが決めた）。同じ日に、段階11 と段階12 も 0.2.0 に入れると決めた（段階12 まで終えてから 0.2.0 にする）。2026-12-06 に段階13（R64〜R72）も入れると決め（Q48）、同じ日に公開の準備を始めた。

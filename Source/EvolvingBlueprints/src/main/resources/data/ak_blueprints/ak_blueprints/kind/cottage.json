@@ -66,25 +66,29 @@
 			"group": "shape",
 			"min": 0,
 			"max": 2,
-			"default": 0
+			"default": 0,
+			"active_if": {"gene": "wing_count", "min": 1}
 		},
 		"wing2_side": {
 			"group": "shape",
 			"min": 0,
 			"max": 2,
-			"default": 1
+			"default": 1,
+			"active_if": {"gene": "wing_count", "min": 2}
 		},
 		"wing1_size": {
 			"group": "shape",
 			"min": 0,
 			"max": 2,
-			"default": 1
+			"default": 1,
+			"active_if": {"gene": "wing_count", "min": 1}
 		},
 		"wing2_size": {
 			"group": "shape",
 			"min": 0,
 			"max": 2,
-			"default": 1
+			"default": 1,
+			"active_if": {"gene": "wing_count", "min": 2}
 		},
 		"foundation": {
 			"group": "shape",
@@ -132,7 +136,8 @@
 			"min": 0,
 			"max": 10,
 			"default": 0,
-			"swap": true
+			"swap": true,
+			"weights": [6, 4, 1, 1, 2, 2, 2, 1, 1, 2, 1]
 		},
 		"roof_pitch": {
 			"group": "roof",
@@ -159,6 +164,14 @@
 			"min": 0,
 			"max": 2,
 			"default": 0
+		},
+		"dormer_style": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"weights": [1, 4],
+			"active_if": {"gene": "dormers", "min": 1}
 		},
 		"roof_trim": {
 			"group": "roof",
@@ -250,7 +263,8 @@
 			"group": "decoration",
 			"min": 0,
 			"max": 3,
-			"default": 0
+			"default": 0,
+			"weights": [2, 3, 2, 1]
 		},
 		"planters": {
 			"group": "decoration",

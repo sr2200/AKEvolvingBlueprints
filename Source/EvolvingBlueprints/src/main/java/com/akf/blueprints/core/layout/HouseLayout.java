@@ -53,8 +53,6 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 	public static final Fixer<HousePlan> DETAIL_RULES = new Fixer<>(List.of(
 			new DoorFront(), new FloorAccess(), new ChimneyClear(), new AttachClear(), new WindowsAvoid(), new WindowSpacing(), new WallDepthFit(),
 			new DistinctMaterials()));
-	/** 窓を下げる壁の、向かいの壁までの部屋の幅の下（R57）。 */
-	static final int RECESS_MIN_ROOM = 4;
 	private static final GeneSpec.ActiveIf ATTACHED = new GeneSpec.ActiveIf("attach_kind", 1);
 
 	private static final KindSpec SPEC = new KindSpec(ID, MaterialGenes.withColors(List.of(
@@ -63,21 +61,24 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			GeneSpec.of("floors", "shape", 1, 4, 1),
 			GeneSpec.of("floor_height", "shape", 3, 5, 3),
 			GeneSpec.of("wing_count", "shape", 0, 2, 0),
-			GeneSpec.of("wing1_side", "shape", 0, 2, 0),
-			GeneSpec.of("wing2_side", "shape", 0, 2, 1),
-			GeneSpec.of("wing1_size", "shape", 0, 2, 1),
-			GeneSpec.of("wing2_size", "shape", 0, 2, 1),
+			GeneSpec.of("wing1_side", "shape", 0, 2, 0).withActiveIf(new GeneSpec.ActiveIf("wing_count", 1)),
+			GeneSpec.of("wing2_side", "shape", 0, 2, 1).withActiveIf(new GeneSpec.ActiveIf("wing_count", 2)),
+			GeneSpec.of("wing1_size", "shape", 0, 2, 1).withActiveIf(new GeneSpec.ActiveIf("wing_count", 1)),
+			GeneSpec.of("wing2_size", "shape", 0, 2, 1).withActiveIf(new GeneSpec.ActiveIf("wing_count", 2)),
 			new GeneSpec("foundation", "shape", 0, 2, 0, false, List.of(1, 2, 2)),
 			GeneSpec.of("jetty", "shape", 0, 1, 0),
 			GeneSpec.of("wing1_height", "shape", 0, 1, 0).withActiveIf(new GeneSpec.ActiveIf("wing_count", 1)),
 			GeneSpec.of("wing2_height", "shape", 0, 1, 0).withActiveIf(new GeneSpec.ActiveIf("wing_count", 2)),
 			new GeneSpec("plan", "shape", 0, 1, 0, true, List.of(6, 1)),
 			GeneSpec.of("engawa", "shape", 0, 1, 0),
-			new GeneSpec("roof_shape", "roof", 0, 10, 0, true),
+			// らしさ（R75）：小屋はとがった屋根（切妻・寄棟）が出やすい
+			new GeneSpec("roof_shape", "roof", 0, 10, 0, true, List.of(6, 4, 1, 1, 2, 2, 2, 1, 1, 2, 1)),
 			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
 			new GeneSpec("eaves", "roof", 0, 2, 1, false, List.of(1, 3, 3)),
 			new GeneSpec("ridge_dir", "roof", 0, 1, 0, true),
 			GeneSpec.of("dormers", "roof", 0, 2, 0),
+			// 屋根の窓の形（R82、2026-12-11）：0 は前の版の形（古い設計図はこの遺伝子が無く 0 になる）、1 は出っ張るドーマー
+			new GeneSpec("dormer_style", "roof", 0, 1, 0, false, List.of(1, 4)).withActiveIf(new GeneSpec.ActiveIf("dormers", 1)),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			GeneSpec.of("door_pos", "openings", 0, 2, 0),
 			GeneSpec.of("window_gap", "openings", 2, 4, 3),
@@ -96,7 +97,7 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			GeneSpec.of("trim_mat", "materials", 0, 7, 0),
 			GeneSpec.of("wall_mix_mat", "materials", 0, 7, 0),
 			GeneSpec.of("porch", "decoration", 0, 2, 0),
-			GeneSpec.of("chimney", "decoration", 0, 3, 0),
+			new GeneSpec("chimney", "decoration", 0, 3, 0, false, List.of(2, 3, 2, 1)),
 			GeneSpec.of("planters", "decoration", 0, 1, 0),
 			GeneSpec.of("window_boxes", "decoration", 0, 1, 0),
 			GeneSpec.of("shutters", "decoration", 0, 1, 0),
@@ -254,10 +255,9 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		// アーチの窓（R62）：窓のいちばん上の段の両はしを、窓の方を向いた逆さの階段（壁の材料）にする
 		if (p.archWindows()) for (Window w : p.windows) arch(g, p, w);
 
-		// 壁の奥行き（R57）：出窓、窓を下げる
+		// 壁の奥行き（R57）：出窓（窓を下げる＝額縁は、飾りの後）
 		Window bay = p.bay();
 		if (bay != null) bayWindow(g, p, bay);
-		if (p.recessWindows()) for (Window w : p.windows) if (w != bay) recess(g, p, w);
 
 		// 正面の飾り
 		for (int a : p.planters) g.set(x0 + a, 1, z1 + 1, Cell.of(DECOR_PLANTER));
@@ -338,7 +338,8 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			}
 			Roof.place(g, o[0], o[1], lv, c + 1, p.roof);
 			if (p.roof == RoofShape.STEP_GABLE) stepGables(g, p, lv, o);
-			dormers(g, p, p.roofLevels());
+			if (p.dormerStyle == 1) dormersOut(g, p, lv, o, c + 1);
+			else dormers(g, p, p.roofLevels());
 			if (p.roofTrim) Roof.trim(g, o[0], o[1], lv, c + 1);
 		}
 
@@ -375,6 +376,9 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			eaveBrackets(g, p);
 			postBases(g, p);
 		}
+
+		// 窓を下げる（R57。2026-12-08 に、ガラスを部屋の側へ動かす形から、外に額縁を付ける形にした）
+		if (p.recessWindows()) for (Window w : p.windows) if (w != bay) frameWindow(g, p, w);
 
 		// はり付ける壁の無い明かり・旗を取る（窓の前の松明など）
 		DecorSupport.prune(g);
@@ -564,81 +568,31 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 	}
 
 	/**
-	 * 窓を下げる：窓を1マス奥（部屋の側）へ動かし、壁の面のマスを空ける。
-	 * 奥のマスが空いていない・はしごや階段の隣、1階の階段の上の頭の所、下げると部屋の角が囲まれる所、扉・出入口の内側の隣、部屋の奥行きが {@link #RECESS_MIN_ROOM} より狭い向きなら下げない
-	 * （向かいの壁の窓も下がると、細い部屋の頭の所がふさがるため）。
+	 * 窓を下げる（R57）：ガラスは壁の面のまま、窓のまわり（左右・上・下）の壁の1マス外に額縁を付け、外から窓が奥に見えるようにする。
+	 * 空いているマスにだけ置く（窓台・植木箱・よろい戸・明かり・柱などがあれば、それを残す）。扉の前の頭の高さまでには置かない。
+	 * 正面の1階の窓がポーチ・縁側にかかる時は、歩く所をふさがないよう上だけにする。
 	 */
-	private static void recess(RoleGrid g, HousePlan p, Window w) {
-		int bottom = windowBottom(p, w);
+	private static void frameWindow(RoleGrid g, HousePlan p, Window w) {
+		int bottom = windowBottom(p, w), top = bottom + w.height;
 		int[] in = inward(w.wall);
-		if (p.stairs && w.floor == 0 && w.wall == Wall.BACK && w.end() >= p.width - 2 - p.floorHeight - 1) return;
-		int across = p.court() ? p.ring() : w.wall == Wall.FRONT || w.wall == Wall.BACK ? p.depth : p.width;
-		if (across - 2 < RECESS_MIN_ROOM) return;
-		for (int a = w.along; a <= w.end(); a++) {
+		int ox = -in[0], oz = -in[1];
+		int f = p.foundation, doorX = p.x0() + p.doorAlong, doorZ = p.z1() + 1;
+		boolean onPorch = false;
+		if (w.wall == Wall.FRONT && w.floor == 0 && (p.porch > 0 || p.hasEngawa())) {
+			int px0 = p.hasEngawa() ? 0 : p.porchStart(), px1 = p.hasEngawa() ? p.width - 1 : px0 + p.porchWidth() - 1;
+			onPorch = w.end() + 1 >= px0 && w.along - 1 <= px1;
+		}
+		for (int a = w.along - 1; a <= w.end() + 1; a++) {
 			int[] c = wallCell(p, w, a);
-			for (int y = bottom; y < bottom + w.height; y++) if (g.role(c[0] + in[0], y, c[1] + in[1]) != AIR || nearClimb(g, c[0] + in[0], y, c[1] + in[1])) return;
-			if (bottom <= p.floorY(w.floor) + BuildingChecks.CLEARANCE
-					&& (traps(g, c[0] + in[0], bottom, c[1] + in[1]) || byOpening(g, p, c[0] + in[0], p.floorY(w.floor) + 1, c[1] + in[1]))) return;
-		}
-		for (int a = w.along; a <= w.end(); a++) {
-			int[] c = wallCell(p, w, a);
-			for (int y = bottom; y < bottom + w.height; y++) {
-				g.set(c[0] + in[0], y, c[1] + in[1], g.get(c[0], y, c[1]));
-				g.set(c[0], y, c[1], AIR);
+			int x = c[0] + ox, z = c[1] + oz;
+			boolean side = a < w.along || a > w.end();
+			for (int y = bottom - 1; y <= top; y++) {
+				boolean ring = side || y == bottom - 1 || y == top;
+				if (!ring || onPorch && y < top) continue;
+				if (x == doorX && z == doorZ && y <= f + 2) continue;
+				if (g.inBounds(x, y, z)) setIfOpen(g, x, y, z, Cell.of(WINDOW_FRAME));
 			}
 		}
-	}
-
-	/** 同じ列か横の隣の、同じ段から3段下までに、はしご・階段があるか（上り下りする所と、上りきった所の頭をふさがない）。 */
-	private static boolean nearClimb(RoleGrid g, int x, int y, int z) {
-		for (int[] d : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-			for (int dy = -3; dy <= 0; dy++) {
-				int nx = x + d[0], ny = y + dy, nz = z + d[1];
-				if (!g.inBounds(nx, ny, nz)) continue;
-				Object r = g.role(nx, ny, nz);
-				if (r == LADDER || r == STAIR) return true;
-			}
-		}
-		return false;
-	}
-
-	/**
-	 * 頭の高さ {@code y} のマスをふさぐと、横の隣の歩ける所が、ほかのどの隣へも頭をぶつけずに出られなくなるか（部屋の角が囲まれる）。
-	 */
-	private static boolean traps(RoleGrid g, int x, int y, int z) {
-		for (Dir d : Dir.values()) {
-			int nx = x + d.dx(), nz = z + d.dz();
-			if (!walkable(g, nx, y, nz)) continue;
-			boolean way = false;
-			for (Dir e : Dir.values()) {
-				int mx = nx + e.dx(), mz = nz + e.dz();
-				if ((mx != x || mz != z) && walkable(g, mx, y, mz)) {
-					way = true;
-					break;
-				}
-			}
-			if (!way) return true;
-		}
-		return false;
-	}
-
-	/** 足の高さ {@code y} で、横の隣が本体の外の壁の出入口（扉か、空いた壁のマス。くっつける塔の出入口も）か。 */
-	private static boolean byOpening(RoleGrid g, HousePlan p, int x, int y, int z) {
-		int[] tb = p.tower() ? p.towerBox() : null;
-		for (Dir d : Dir.values()) {
-			int nx = x + d.dx(), nz = z + d.dz();
-			if (tb != null && nx == (p.attachLeft() ? tb[2] : tb[0]) && nz == (tb[1] + tb[3]) / 2) return true; // 塔の出入口（後で空ける）
-			if (!g.inBounds(nx, y, nz)) continue;
-			boolean face = nx == p.x0() || nx == p.x1() || nz == p.z0() || nz == p.z1() || nz == p.zTop();
-			var r = g.role(nx, y, nz);
-			if (r == DOOR_LOWER || face && r == AIR) return true;
-		}
-		return false;
-	}
-
-	/** 頭の高さ {@code y} とその下が空気で、足の下にブロックがあるか（立てる所）。 */
-	private static boolean walkable(RoleGrid g, int x, int y, int z) {
-		return g.inBounds(x, y, z) && g.inBounds(x, y - 2, z) && g.role(x, y, z) == AIR && g.role(x, y - 1, z) == AIR && g.role(x, y - 2, z).solid();
 	}
 
 	/** アーチ：窓のいちばん上の段の両はしのマスを、窓の真ん中の方を向いた逆さの階段にする。 */
@@ -876,6 +830,99 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		int used = n * p.windowWidth + (n - 1) * p.windowGap;
 		int a = (room - used) / 2;
 		for (int i = 0; i < n; i++) out.add(a + i * (p.windowWidth + p.windowGap));
+		return out;
+	}
+
+	/**
+	 * 出っ張るドーマー（R82、design.md 2.22）：正面の斜面から前に出る、幅 3 の小さな壁と窓と切妻屋根。
+	 * 付けられない所（斜面がまっすぐでない・棟が低い・壁や屋根でない物にかかる）のドーマーは付けない。
+	 */
+	private static void dormersOut(RoleGrid g, HousePlan p, int[][] lv, int[] o, int base) {
+		int right = Integer.MIN_VALUE;
+		for (int i = 1; i <= p.dormers; i++) {
+			int x = p.x0() + i * p.width / (p.dormers + 1);
+			if (x - 1 <= right + 1) continue; // 隣のドーマーとくっつく
+			List<Object[]> cells = null;
+			for (int jf : dormerRows(p, lv, o, x)) {
+				for (int h = Math.min(2, p.windowHeight); h >= 1 && cells == null; h--) cells = dormerCells(g, p, lv, o, base, x, jf, h);
+				if (cells != null) break;
+			}
+			if (cells == null) continue;
+			for (Object[] q : cells) {
+				int[] at = (int[]) q[0];
+				Cell c = (Cell) q[1];
+				if (q[2] != Boolean.TRUE) g.set(at[0], at[1], at[2], c);
+				else if (g.inBounds(at[0], at[1], at[2])) setIfOpen(g, at[0], at[1], at[2], c);
+			}
+			right = x + 1;
+		}
+	}
+
+	/** 屋根の、ドーマーに置きかえてよい役割。 */
+	private static boolean dormerReplaceable(BuildingRole r) {
+		return r == AIR || r == KEEP || r == ROOF || r == ROOF_EDGE || r == ROOF_TOP;
+	}
+
+	/**
+	 * 窓の列の候補（表の添え字）：平面の中で、すぐ前の列が低い列を前から2つまで。屋根の上に乗るように、正面の壁の上の列（平面のふち）は後に回す。
+	 */
+	private static List<Integer> dormerRows(HousePlan p, int[][] lv, int[] o, int x) {
+		int ix = x - o[0], rd = lv[0].length;
+		List<Integer> inner = new ArrayList<>(), edge = new ArrayList<>();
+		if (ix - 1 < 0 || ix + 1 >= lv.length) return inner;
+		for (int j = rd - 1; j >= 0 && inner.size() + edge.size() < 2; j--) {
+			int level = lv[ix][j];
+			if (level < 1 || !p.inFootprint(x, o[1] + j)) continue;
+			if ((j + 1 < rd ? lv[ix][j + 1] : -1) >= level) continue;
+			(p.footprintEdge(x, o[1] + j) ? edge : inner).add(j);
+		}
+		inner.addAll(edge);
+		return inner;
+	}
+
+	/** 真ん中が {@code x}、窓の列が {@code jf}、窓の高さ {@code h} のドーマーのマス（{位置, マス, 空いている時だけ置くか}）。付けられなければ null。 */
+	private static List<Object[]> dormerCells(RoleGrid g, HousePlan p, int[][] lv, int[] o, int base, int x, int jf, int h) {
+		int ix = x - o[0];
+		int zf = o[1] + jf, yw = base + lv[ix][jf], yr = yw + h;
+		if (!p.inFootprint(x - 1, zf) || !p.inFootprint(x + 1, zf) || !p.inFootprint(x, zf - 1) || p.footprintEdge(x, zf - 1)) return null;
+		List<Object[]> out = new ArrayList<>();
+		boolean closed = false;
+		for (int j = jf; j >= 0 && !closed; j--) {
+			int level = lv[ix][j], z = o[1] + j, r = base + level;
+			if (lv[ix - 1][j] != level || lv[ix + 1][j] != level) return null;
+			if (r > yr + 1) return null;
+			if (r == yr + 1) {
+				// 本体の屋根の下：横の屋根の階段のすき間をふさぐ
+				out.add(new Object[] {new int[] {x - 1, yr, z}, Cell.of(WALL), true});
+				out.add(new Object[] {new int[] {x + 1, yr, z}, Cell.of(WALL), true});
+				closed = true;
+			} else if (r == yr) {
+				out.add(new Object[] {new int[] {x, yr + 1, z}, Cell.of(ROOF_EDGE), false});
+				closed = true;
+			} else {
+				if (j != jf && (p.footprintEdge(x - 1, z) || p.footprintEdge(x + 1, z) || !p.inFootprint(x - 1, z) || !p.inFootprint(x + 1, z))) return null;
+				for (int y = Math.max(yw, r); y < yr; y++) {
+					out.add(new Object[] {new int[] {x - 1, y, z}, Cell.of(WALL), false});
+					out.add(new Object[] {new int[] {x + 1, y, z}, Cell.of(WALL), false});
+					out.add(new Object[] {new int[] {x, y, z}, j == jf ? Cell.of(WINDOW, Dir.SOUTH) : Cell.of(AIR), false});
+				}
+				out.add(new Object[] {new int[] {x - 1, yr, z}, Cell.of(ROOF, Dir.EAST), false});
+				out.add(new Object[] {new int[] {x + 1, yr, z}, Cell.of(ROOF, Dir.WEST), false});
+				out.add(new Object[] {new int[] {x, yr, z}, j == jf ? Cell.of(WALL) : Cell.of(AIR), false});
+				out.add(new Object[] {new int[] {x, yr + 1, z}, Cell.of(ROOF_EDGE), false});
+			}
+		}
+		if (!closed) return null;
+		for (Object[] q : out) {
+			int[] at = (int[]) q[0];
+			if (!g.inBounds(at[0], at[1], at[2]) || !dormerReplaceable((BuildingRole) g.role(at[0], at[1], at[2]))) return null;
+		}
+		// 窓の前が空いていること
+		for (int y = yw; y < yr; y++) if (!g.inBounds(x, y, zf + 1) || !Roof.open(g, x, y, zf + 1)) return null;
+		// 軒：1マス前へ出す（空いている所だけ）
+		out.add(new Object[] {new int[] {x - 1, yr, zf + 1}, Cell.of(ROOF, Dir.EAST), true});
+		out.add(new Object[] {new int[] {x + 1, yr, zf + 1}, Cell.of(ROOF, Dir.WEST), true});
+		out.add(new Object[] {new int[] {x, yr + 1, zf + 1}, Cell.of(ROOF_EDGE), true});
 		return out;
 	}
 

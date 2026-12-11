@@ -113,8 +113,10 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		Definitions defs = Definitions.current();
 		Optional<Notice> notice = switch (action) {
 			case "select" -> state.select(a, !input.isEmpty());
+			case "rate" -> state.rate(a, b); // 評価（R78）：a は枠、b は評価（−2〜+2）
 			case "next" -> village(defs) && members.isEmpty() ? Optional.of(Notice.NO_MEMBERS) : state.next(defs, BlueprintItem.blueprint(input), random());
 			case "reject" -> state.reject(defs, random());
+			case "clear" -> state.clearRatings(); // 評価を全部外す
 			case "back" -> state.back(defs);
 			case "first" -> state.first(defs);
 			case "lock" -> {
@@ -148,15 +150,15 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		send(player, notice.map(Notice::key).orElse(null));
 	}
 
-	/** 設計図にする（R16）。紙を {@link DeskRules.paperCost()} 枚使う（クリエイティブでは使わない）。 */
-	public void make(ServerPlayer player, String name) {
+	/** 設計図にする（R16）。案 {@code slot} を使う（R81）。紙を {@link DeskRules.paperCost()} 枚使う（クリエイティブでは使わない）。 */
+	public void make(ServerPlayer player, int slot, String name) {
 		ensureStarted();
 		int cost = paperCost(player);
 		if (countPaper(player.getInventory()) < cost) {
 			send(player, Notice.NO_PAPER.key());
 			return;
 		}
-		DeskState.Result result = state.make(Definitions.current(), name, new BlueprintComponent.Author(player.getUUID(), player.getPlainTextName()));
+		DeskState.Result result = state.make(Definitions.current(), slot, name, new BlueprintComponent.Author(player.getUUID(), player.getPlainTextName()));
 		if (result.notice() != null) {
 			send(player, result.notice().key());
 			return;
@@ -270,7 +272,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		return new DeskView(s.kind(), s.palette(), state.site().width(), state.site().depth(), state.site().height(), max.width(), max.depth(), max.height(), s.generation(), s.candidates(),
 				s.wildSlot(), s.selected().stream().filter(i -> i != DeskRules.INPUT_SLOT || !input.isEmpty()).toList(), List.copyOf(state.locks()),
 				state.change().id(), state.canGoBack(), input.copy(), paperCost(player), notice == null ? "" : notice, s.parent().orElse(null), s.origins(),
-				state.fixedColors(), state.secondParent().orElse(null), members.stream().map(ItemStack::copy).toList());
+				state.fixedColors(), state.secondParent().orElse(null), members.stream().map(ItemStack::copy).toList(), s.ratingList(), s.themes());
 	}
 
 	private void send(ServerPlayer player, @Nullable String notice) {

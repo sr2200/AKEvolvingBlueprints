@@ -65,7 +65,7 @@ public record PlaceMarkerC2S(BlockPos anchor, Direction front) implements Custom
 			marker.setup(bp, placement, player.getUUID());
 			marker.countAndCheck();
 		}
-		level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
+		SoundEvents.WOOD.placeSound().ifPresent(sound -> level.playSound(null, pos, sound.value(), SoundSource.BLOCKS, 1.0F, 1.0F));
 		player.sendOverlayMessage(Component.translatable("message.ak_blueprints.marker.placed", BlueprintItem.displayName(bp)));
 	}
 

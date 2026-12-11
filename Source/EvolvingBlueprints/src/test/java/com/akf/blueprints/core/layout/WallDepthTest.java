@@ -60,33 +60,45 @@ class WallDepthTest {
 		assertEquals(0, plan(house(0, 0), SITE).wallDepth);
 	}
 
+	/** 窓を下げる（2026-12-08 に直した）：ガラスは壁の面のまま、窓のまわりの外に額縁。部屋の中は平らな壁の時と同じ。 */
 	@Test
-	void windowsMoveOneInward() {
+	void windowsGetAFrameOutside() {
 		HousePlan p = plan(house(2, 0), SITE);
 		RoleGrid g = grid(house(2, 0), SITE);
 		RoleGrid flat = grid(house(0, 0), SITE);
-		int moved = 0;
+		int framed = 0;
 		for (Window w : p.windows) {
 			if (w.wall != Wall.RIGHT && w.wall != Wall.LEFT) continue;
-			int y = HouseLayout.windowBottom(p, w), x = w.wall == Wall.RIGHT ? p.x1() : p.x0(), in = w.wall == Wall.RIGHT ? -1 : 1;
-			assertEquals(BuildingRole.WINDOW, flat.role(x, y, p.z0() + w.along));
-			if (g.role(x + in, y, p.z0() + w.along) != BuildingRole.WINDOW) continue;
-			assertEquals(BuildingRole.AIR, g.role(x, y, p.z0() + w.along), "1マス奥へ動かし、壁の面は空ける");
-			moved++;
+			int y = HouseLayout.windowBottom(p, w), x = w.wall == Wall.RIGHT ? p.x1() : p.x0(), out = w.wall == Wall.RIGHT ? 1 : -1;
+			for (int a = w.along; a <= w.end(); a++) {
+				assertEquals(BuildingRole.WINDOW, g.role(x, y, p.z0() + a), "ガラスは壁の面のまま");
+				assertEquals(flat.role(x - out, y, p.z0() + a), g.role(x - out, y, p.z0() + a), "部屋の中は変わらない");
+			}
+			assertEquals(BuildingRole.WINDOW_FRAME, g.role(x + out, y, p.z0() + w.along - 1), "左右の額縁");
+			assertEquals(BuildingRole.WINDOW_FRAME, g.role(x + out, y, p.z0() + w.end() + 1), "左右の額縁");
+			assertEquals(BuildingRole.WINDOW_FRAME, g.role(x + out, y + w.height, p.z0() + w.along), "上の額縁");
+			assertEquals(BuildingRole.WINDOW_FRAME, g.role(x + out, y - 1, p.z0() + w.along), "下の額縁");
+			assertTrue(((BuildingRole) g.role(x + out, y, p.z0() + w.along)).open(), "窓の前は空いている");
+			framed++;
 		}
-		assertTrue(moved > 0);
+		assertTrue(framed > 0);
 	}
 
+	/** 額縁は、扉の前（頭の高さまで）をふさがない。 */
 	@Test
-	void windowsOverTheStairsOrLadderStay() {
-		Map<String, Integer> m = house(2, 0);
-		m.put("width", 11);
-		HousePlan p = plan(m, SITE);
-		assertTrue(p.stairs);
-		RoleGrid g = grid(m, SITE);
-		for (Window w : p.windows) {
-			if (w.wall != Wall.BACK || w.floor != 0 || w.end() < p.width - 3 - p.floorHeight) continue;
-			assertEquals(BuildingRole.WINDOW, g.role(p.x0() + w.along, HouseLayout.windowBottom(p, w), p.z0()), "階段の上の窓は下げない");
+	void framesKeepTheDoorOpen() {
+		SplittableRandom r = new SplittableRandom(57);
+		for (int i = 0; i < 2000; i++) {
+			Map<String, Integer> m = new HashMap<>(LayoutChecksTest.randomGenome(Layouts.COTTAGE.defaultSpec(), r).values());
+			m.put("wall_depth", 2);
+			Site site = LayoutChecksTest.randomSite(r);
+			HousePlan p = plan(m, site);
+			RoleGrid g = grid(m, site);
+			int dx = p.x0() + p.doorAlong;
+			for (int y = p.foundation + 1; y <= p.foundation + 2; y++) {
+				if (!g.inBounds(dx, y, p.z1() + 1)) continue;
+				assertNotEquals(BuildingRole.WINDOW_FRAME, g.role(dx, y, p.z1() + 1), "#" + i);
+			}
 		}
 	}
 
@@ -158,7 +170,7 @@ class WallDepthTest {
 		assertEquals(BuildingRole.FRAME, g.role(p.x1() + 1, 0, p.z0() - 1), "反対の角は出す");
 	}
 
-	/** R39：柱を出しただけ・窓を下げただけの見た目の違い（3% に届くか）。 */
+	/** R39：柱を出しただけ・窓に額縁を付けただけの見た目の違い（3% に届くか）。 */
 	@Test
 	void visibleDifferenceOfPosts() {
 		LayoutAppearance a = new LayoutAppearance(Layouts.COTTAGE, new Site(11, 11, 12), MaterialLookup.NONE);

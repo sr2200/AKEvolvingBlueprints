@@ -16,11 +16,11 @@ GitHub Releases の説明の、版ごとに変わらない所。英語と日本�
 
 ## Download
 
-`AKEvolvingBlueprints-<版>+26.3.zip` contains the mod (`ak_blueprints-<版>+26.3.jar`), a Japanese guide (README.txt) and LICENSE. You can also download the jar by itself.
+`AKEvolvingBlueprints-<版>+26.4.zip` contains the mod (`ak_blueprints-<版>+26.4.jar`), a Japanese guide (README.txt) and LICENSE. You can also download the jar by itself.
 
 ## Requirements
 
-- Minecraft Java Edition 26.3
+- Minecraft Java Edition 26.4
 - Fabric Loader 0.20.1 or later
 - Fabric API (required)
 - Java 25 or later
@@ -30,8 +30,8 @@ GitHub Releases の説明の、版ごとに変わらない所。英語と日本�
 
 ## Install
 
-1. Install Fabric Loader for Minecraft 26.3
-2. Put Fabric API and `ak_blueprints-<版>+26.3.jar` into the `mods` folder (remove older `ak_blueprints-*.jar` first)
+1. Install Fabric Loader for Minecraft 26.4
+2. Put Fabric API and `ak_blueprints-<版>+26.4.jar` into the `mods` folder (remove older `ak_blueprints-*.jar` first)
 3. (Optional) Put Mod Menu and YACL into the `mods` folder
 
 Please back up your world before installing.
@@ -40,11 +40,11 @@ Please back up your world before installing.
 
 ## ダウンロード
 
-`AKEvolvingBlueprints-<版>+26.3.zip` に、Mod 本体（`ak_blueprints-<版>+26.3.jar`）・説明書（README.txt）・LICENSE が入っています。jar だけでもダウンロードできます。
+`AKEvolvingBlueprints-<版>+26.4.zip` に、Mod 本体（`ak_blueprints-<版>+26.4.jar`）・説明書（README.txt）・LICENSE が入っています。jar だけでもダウンロードできます。
 
 ## 動く環境
 
-- Minecraft Java Edition 26.3
+- Minecraft Java Edition 26.4
 - Fabric Loader 0.20.1 以上
 - Fabric API（必須）
 - Java 25 以上
@@ -54,8 +54,8 @@ Please back up your world before installing.
 
 ## 入れ方
 
-1. Minecraft 26.3 の Fabric Loader を入れる
-2. Fabric API と `ak_blueprints-<版>+26.3.jar` を `mods` フォルダに入れる（古い `ak_blueprints-*.jar` は先に消す）
+1. Minecraft 26.4 の Fabric Loader を入れる
+2. Fabric API と `ak_blueprints-<版>+26.4.jar` を `mods` フォルダに入れる（古い `ak_blueprints-*.jar` は先に消す）
 3. （任意）Mod Menu と YACL を `mods` フォルダに入れる
 
 入れる前に、ワールドのバックアップを取ってください。

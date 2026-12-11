@@ -126,12 +126,12 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 		Integer layer = BuildGhosts.INSTANCE.layer(menu.pos());
 		allButton.setMessage(Component.translatable(layer == null ? "screen.ak_blueprints.marker.layer.all" : "screen.ak_blueprints.marker.layer.one"));
 		allButton.setTooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.layer.tooltip")));
-		downButton.visible = layer != null;
-		upButton.visible = layer != null;
+		downButton.setVisible(layer != null);
+		upButton.setVisible(layer != null);
 		downButton.active = layer != null && layer > 0;
 		upButton.active = layer != null && layer < siteHeight() - 1;
 		MarkerView v = menu.view();
-		instantButton.visible = v != null && v.instant();
+		instantButton.setVisible(v != null && v.instant());
 		if (v != null) {
 			instantButton.setTooltip(Tooltip.create(Component.translatable(v.free() ? "screen.ak_blueprints.marker.instant.free"
 					: "screen.ak_blueprints.marker.instant.cost")));
@@ -139,8 +139,9 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractBackground(g, mouseX, mouseY, partialTick);
+	public void extractBackground(GuiGraphicsExtractor g) {
+		super.extractBackground(g);
+		int mouseX = g.mouseX(), mouseY = g.mouseY();
 		int x0 = left(), y0 = top();
 		g.fill(x0, y0, x0 + W, y0 + H, PANEL);
 		g.outline(x0, y0, W, H, 0xFF4080C0);
@@ -200,7 +201,7 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	}
 
 	@Override
-	protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+	protected void extractLabels(GuiGraphicsExtractor g) {
 		// 題と「持ち物」は出さない
 	}
 

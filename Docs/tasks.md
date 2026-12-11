@@ -459,7 +459,7 @@
 
 ### 16a 始める前に
 
-- [ ] 段階14・15 をコミットし、ブランチ `feature/stage15-preference` を PR にして、CI が ✔ になってから `main` にマージする（26.3 の最後の形を `main` に残す）。2026-12-09：まだ。`feature/mc26.4` は `feature/stage15-preference` から作った
+- [x] 段階14・15 をコミットし、ブランチ `feature/stage15-preference` を PR にして、CI が ✔ になってから `main` にマージする（26.3 の最後の形を `main` に残す）。2026-12-09：まだ。`feature/mc26.4` は `feature/stage15-preference` から作った。2026-12-12：26.3 の形は別に残さず、`feature/mc26.4` と一緒に PR #10 で `main` に入れた
 - [x] 26.4 のテンプレート（`../_ModTemplate`）と、26.4 正式版用の Fabric API・Mod Menu・YACL・Litematica・MaLiLib の版を確かめる（2026-12-09：Fabric API `0.169.2+26.4`・YACL `3.9.11+26.4-fabric`・Mod Menu `22.0.0-beta.2`。Litematica・MaLiLib の 26.4 版は Modrinth にまだ無い）
 - [x] ブランチ `feature/mc26.4` を作る（2026-12-09）
 
@@ -522,7 +522,7 @@
 - [x] `CHANGES.md`・`CHANGES-short.md` の「未リリース」に、段階14・15・26.4 の分がそろっているか確かめる（2026-12-12。段階17・18 の分もある）
 - [x] `post-draft.md`（版・対応・ファイル名・できること）、`README.md`・`src/dist/README.txt` の食い違いが無いか見る（2026-12-12。下書きの版を 0.3.0 にした。README の「最新は 0.2.0」は公開してから直す）
 - [ ] 机の画面が変わった（評価のボタン）ので、`shots.bat` のスクリーンショットを見直す。評価を付けた机の絵を足すか決める。サムネイルを作り直すか決める
-- [ ] 段階16 の作業をコミットし、PR にして、CI が ✔ になってから `main` にマージする
+- [x] 段階16 の作業をコミットし、PR にして、CI が ✔ になってから `main` にマージする（2026-12-12、PR #10。段階17・18 も入った）
 - [ ] `release.bat minor` で 0.3.0 にし、zip とスクリーンショットを作る（ユーザーに確かめてから）
 - [ ] 版・変更履歴・スクリーンショットをコミットして `main` に push し、タグ `v0.3.0` を push する（ユーザーに確かめてから）
 - [ ] `gh release view v0.3.0` で GitHub Releases と付いたファイル（名前に `+26.4` が残るか）を確かめる。クラフターズコロニーに出す（`post-draft.md`・`CHANGES-short.md`）

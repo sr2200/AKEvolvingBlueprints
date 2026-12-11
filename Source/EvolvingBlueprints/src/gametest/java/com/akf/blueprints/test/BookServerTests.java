@@ -97,8 +97,7 @@ public class BookServerTests {
 		helper.setBlock(DESK, ModBlocks.DRAFTING_DESK);
 		DraftingDeskBlockEntity desk = helper.getBlockEntity(DESK, DraftingDeskBlockEntity.class);
 		desk.open(player);
-		desk.act(player, "select", "", 0, 0, 0);
-		desk.make(player, "Book test");
+		desk.make(player, 0, "Book test");
 		player.closeContainer();
 		helper.assertValueEqual(data.book(player.getUUID()).made().getFirst().name(), "Book test", "made record");
 		helper.assertTrue(done(player, ModAdvancements.FIRST_BLUEPRINT), "first_blueprint was not awarded");

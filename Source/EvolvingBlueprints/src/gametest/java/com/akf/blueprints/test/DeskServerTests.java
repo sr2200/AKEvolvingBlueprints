@@ -79,7 +79,7 @@ public class DeskServerTests {
 		helper.assertValueEqual(state.current().candidates(), first, "back returns to the previous designs");
 
 		// 設計図にする（紙 1）
-		desk.make(player, "Test house");
+		desk.make(player, 2, "Test house"); // 戻った後の世代の3枠目（評価は見ない。R81）
 		helper.assertValueEqual(paper(player), 3 - DeskRules.paperCost(), "paper after making");
 		BlueprintComponent bp = firstBlueprint(player);
 		helper.assertTrue(bp != null, "no blueprint was given");
@@ -88,7 +88,7 @@ public class DeskServerTests {
 
 		// 紙が無ければ作れない
 		player.getInventory().clearContent();
-		desk.make(player, "");
+		desk.make(player, 0, "");
 		helper.assertTrue(firstBlueprint(player) == null, "made a blueprint without paper");
 
 		// 保存して読み直しても同じ
@@ -108,14 +108,12 @@ public class DeskServerTests {
 		DraftingDeskBlockEntity desk = helper.getBlockEntity(DESK, DraftingDeskBlockEntity.class);
 		ServerPlayer player = player(helper, GameType.CREATIVE);
 		desk.open(player);
-		desk.act(player, "select", "", 0, 0, 0);
-		desk.make(player, "Parent");
+		desk.make(player, 0, "Parent");
 		BlueprintComponent parent = firstBlueprint(player);
 		helper.assertTrue(parent != null, "creative player could not make a blueprint");
 
 		ItemStack old = desk.insert(BlueprintItem.create(parent));
 		helper.assertTrue(old.isEmpty(), "slot was not empty");
-		desk.act(player, "select", "", 0, 0, 0); // 外す
 		desk.act(player, "select", "", DeskRules.INPUT_SLOT, 0, 0);
 		desk.act(player, "next", "", 0, 0, 0);
 		helper.assertValueEqual(desk.state().current().candidates().getFirst(), parent.genes(), "the blueprint in the slot stays first");

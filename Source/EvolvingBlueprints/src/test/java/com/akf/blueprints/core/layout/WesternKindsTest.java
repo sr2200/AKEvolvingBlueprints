@@ -17,7 +17,8 @@ class WesternKindsTest {
 			Presets.CHURCH, new Site(23, 29, 40),
 			Presets.CLOCK_TOWER, new Site(15, 15, 64),
 			Presets.MARKET_HALL, new Site(23, 19, 20),
-			Presets.CASTLE, new Site(31, 31, 40));
+			Presets.CASTLE, new Site(31, 31, 40),
+			Presets.GARDEN_GAZEBO, new Site(15, 15, 17));
 
 	@Test
 	void everyWesternKindPassesTheChecks() {
@@ -68,5 +69,25 @@ class WesternKindsTest {
 		Genome church = Presets.CHURCH.defaultSpec().defaults();
 		assertEquals(1, Presets.CHURCH.toBase(church).get("attach_kind", 0));
 		assertEquals(1, Presets.CASTLE.toBase(Presets.CASTLE.defaultSpec().defaults()).get("plan", 0), "ロの字");
+	}
+
+	/** T77：ガゼボ（R83）。梁の下の飾り（吊るしたフェンス）と、てっぺんの飾りがある。 */
+	@Test
+	void gardenGazeboHasFringeAndFinial() {
+		RoleGrid g = Presets.GARDEN_GAZEBO.build(Presets.GARDEN_GAZEBO.defaultSpec().defaults(), new Site(11, 11, 13)).grid();
+		int hanging = 0, top = -1, topRole = 0;
+		for (int x = 0; x < g.width(); x++) {
+			for (int y = 1; y < g.height(); y++) {
+				for (int z = 0; z < g.depth(); z++) {
+					if (g.role(x, y, z) == BuildingRole.FENCE && g.role(x, y + 1 < g.height() ? y + 1 : y, z) == BuildingRole.FRAME
+							&& g.role(x, y - 1, z) == BuildingRole.AIR) hanging++;
+					if (g.role(x, y, z) != BuildingRole.AIR && g.role(x, y, z) != BuildingRole.KEEP && y > top) top = y;
+				}
+			}
+		}
+		assertTrue(hanging >= 8, "梁の下の飾り " + hanging);
+		for (int x = 0; x < g.width(); x++) for (int z = 0; z < g.depth(); z++) if (g.role(x, top, z) == BuildingRole.FENCE) topRole++;
+		assertEquals(1, topRole, "てっぺんの飾り");
+		assertEquals(1, Presets.GARDEN_GAZEBO.toBase(Presets.GARDEN_GAZEBO.defaultSpec().defaults()).get("floor_raise", 0), "高い床");
 	}
 }

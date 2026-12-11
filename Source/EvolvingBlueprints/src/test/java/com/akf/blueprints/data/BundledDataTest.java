@@ -36,7 +36,7 @@ class BundledDataTest {
 	static final List<String> JAPANESE = List.of("storehouse", "machiya", "farmhouse_thatched", "inn", "temple", "shrine", "pagoda", "japanese_castle",
 			"tea_house", "torii", "stone_lantern", "bell_tower_jp");
 	/** 洋風の種類（段階12g、R60）。 */
-	static final List<String> WESTERN = List.of("tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle");
+	static final List<String> WESTERN = List.of("tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle", "garden_gazebo");
 	/** 現代の種類（段階12g、R58）。 */
 	static final List<String> MODERN = List.of("modern_house", "apartment", "mansion", "office", "shop", "station", "school", "garage",
 			"greenhouse");

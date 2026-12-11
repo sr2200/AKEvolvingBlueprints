@@ -88,6 +88,8 @@ public final class HousePlan extends BuildingPlan {
 	public int eaves;
 	public boolean ridgeAlongX;
 	public int dormers;
+	/** 屋根の窓の形（0 屋根に埋めた窓・1 出っ張るドーマー。R82）。 */
+	public int dormerStyle;
 	/** 屋根のふちを柱と梁の材料で縁取るか。 */
 	public boolean roofTrim;
 	/** 張り出しの屋根の段の上限（直す決まり「張り出しの屋根」が決める）。 */
@@ -216,6 +218,7 @@ public final class HousePlan extends BuildingPlan {
 		p.eaves = gene(g, "eaves", 1, 0, 2);
 		p.ridgeAlongX = g.get("ridge_dir", 0) == 0;
 		p.dormers = gene(g, "dormers", 0, 0, 3);
+		p.dormerStyle = gene(g, "dormer_style", 0, 0, 1);
 		p.roofTrim = g.get("roof_trim", 0) != 0;
 		p.doorPos = gene(g, "door_pos", 0, 0, 2);
 		p.windowGap = gene(g, "window_gap", 3, 1, 6);

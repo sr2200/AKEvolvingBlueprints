@@ -183,7 +183,17 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 	/** 案の立体の下の端（「選ぶ」の上）。 */
 	private int pictureBottom(int i) {
-		return zoomed == i ? cardsBottom() - SELECT_H - 1 : cardY(i) + cardHeight() - SELECT_H - 1;
+		return zoomed == i ? zoomActionY() - 1 : cardY(i) + cardHeight() - SELECT_H - 1;
+	}
+
+	/** 大きくした案の「設計図にする」「書き出す」の段の上の端（評価の段の1つ上。R81）。 */
+	private int zoomActionY() {
+		return cardsBottom() - 2 * SELECT_H - 1;
+	}
+
+	/** 大きくした案の番号。大きくしていない・一覧を開いている・案が無い時は -1（R81）。 */
+	private int zoomedCandidate(DeskView v) {
+		return v != null && !kindListOpen && zoomed >= 0 && zoomed < Math.min(DeskRules.MAX_COUNT, v.candidates().size()) ? zoomed : -1;
 	}
 
 	private int cardsBottom() {
@@ -192,6 +202,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 	private int bottom1() {
 		return height - BOTTOM_ROWS;
+	}
+
+	/** 下の2段目の、名前の欄の右の端（区画図の見出しをその右に描く）。 */
+	private int zoomHintRight() {
+		return nameBox.getX() + nameBox.getWidth();
 	}
 
 	/** 区画図の建物の枠1つの幅。 */
@@ -320,18 +335,19 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				.bounds(inputRight - 50 - 2 - 50, y1, 50, ROW_H)
 				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.input.select.tooltip"))).build());
 
-		// 下の2段目：名前・設計図にする・書き出す
+		// 下の2段目：名前（右に、大きくすると設計図にできるという案内を描く。R81）
 		int y2 = bottom2();
 		nameBox = new EditBox(font, M + 1, y2 + 1, Math.min(140, avail / 3), ROW_H - 2, Component.translatable("screen.ak_blueprints.desk.name"));
 		nameBox.setMaxLength(DeskRules.NAME_LIMIT);
 		nameBox.setHint(Component.translatable("screen.ak_blueprints.desk.name.hint").withStyle(ChatFormatting.DARK_GRAY));
 		addRenderableWidget(nameBox);
-		int makeX = nameBox.getX() + nameBox.getWidth() + 4;
+		// 大きくした案の「設計図にする」「書き出す」（R81。場所は refresh で、欄の右下に置く）
 		makeButton = addRenderableWidget(Button.builder(Component.empty(), b -> make())
-				.bounds(makeX, y2, fit(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()), 100), ROW_H).build());
+				.bounds(0, 0, fit(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()), 100), SELECT_H)
+				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.make.tooltip"))).build());
 		Component exportText = Component.translatable("screen.ak_blueprints.desk.export");
 		exportButton = addRenderableWidget(Button.builder(exportText, b -> export())
-				.bounds(makeButton.getX() + makeButton.getWidth() + 2, y2, fit(exportText, 60), ROW_H)
+				.bounds(0, 0, fit(exportText, 60), SELECT_H)
 				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.export.tooltip"))).build());
 		// 確かめの小窓のボタン（12c-2）。ほかのボタンより上に描くため、ここでは描く物に入れない（extractRenderState で描く）
 		int confirmW = Math.max(fit(Component.translatable("screen.ak_blueprints.desk.kind.confirm"), 60), fit(Component.translatable("screen.ak_blueprints.desk.first.confirm"), 60));
@@ -357,17 +373,21 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		ClientPlayNetworking.send(new DeskActionC2S(menu.containerId, action, text, a, b, c));
 	}
 
+	/** 大きくした案を設計図にする（R81）。 */
 	private void make() {
-		ClientPlayNetworking.send(new MakeBlueprintC2S(menu.containerId, nameBox.getValue()));
+		int slot = zoomedCandidate(menu.view());
+		if (slot < 0) return;
+		ClientPlayNetworking.send(new MakeBlueprintC2S(menu.containerId, slot, nameBox.getValue()));
 		nameBox.setValue("");
 	}
 
-	/** 選んだ1つ目の案を、Litematica の設計図ファイルに書き出す（紙は使わない。design.md 2.10）。 */
+	/** 大きくした案を、Litematica の設計図ファイルに書き出す（紙は使わない。design.md 2.10・R81）。 */
 	private void export() {
 		DeskView v = menu.view();
-		if (v == null || minecraft == null || minecraft.player == null || v.selected().isEmpty() || v.selected().getFirst() >= v.candidates().size()) return;
+		int slot = zoomedCandidate(v);
+		if (slot < 0 || minecraft == null || minecraft.player == null) return;
 		var player = minecraft.player;
-		BlueprintComponent bp = new BlueprintComponent(BlueprintComponent.DATA_VERSION, v.kind(), v.palette(), v.candidates().get(v.selected().getFirst()),
+		BlueprintComponent bp = new BlueprintComponent(BlueprintComponent.DATA_VERSION, v.kind(), v.palette(), v.candidates().get(slot),
 				new BlueprintComponent.SiteSize(v.width(), v.depth(), v.height()), nameBox.getValue().strip(),
 				Optional.of(new BlueprintComponent.Author(player.getUUID(), player.getPlainTextName())), v.generation(), List.of(), false);
 		LitematicExport.exportAndReport(bp);
@@ -885,7 +905,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			kindButton.setMessage(Component.translatable("screen.ak_blueprints.desk.loading"));
 			paletteButton.setMessage(Component.empty());
 			makeButton.setMessage(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()));
-			exportButton.active = false;
+			makeButton.setVisible(false);
+			exportButton.setVisible(false);
 			inputSelectButton.setVisible(false);
 			inputTakeButton.setVisible(false);
 			return;
@@ -966,13 +987,17 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		inputSelectButton.setMessage(order < 0 ? Component.translatable("screen.ak_blueprints.desk.select")
 				: Component.translatable("screen.ak_blueprints.desk.selected", order + 1).withStyle(order == 0 ? ChatFormatting.YELLOW : ChatFormatting.AQUA));
 
-		boolean candidateFirst = !v.selected().isEmpty() && v.selected().getFirst() < v.candidates().size();
-		makeButton.active = candidateFirst;
-		exportButton.active = candidateFirst;
+		// 「設計図にする」「書き出す」は、大きくした案の欄の右下だけに出す（評価は見ない。R81）
+		boolean zoomedShown = zoomedCandidate(v) >= 0;
+		makeButton.setVisible(zoomedShown);
+		exportButton.setVisible(zoomedShown);
 		makeButton.setMessage(v.paperCost() > 0 ? Component.translatable("screen.ak_blueprints.desk.make", v.paperCost())
 				: Component.translatable("screen.ak_blueprints.desk.make.free"));
-		makeButton.setTooltip(Tooltip.create(Component.translatable(candidateFirst ? "screen.ak_blueprints.desk.make.tooltip"
-				: "screen.ak_blueprints.desk.make.none")));
+		makeButton.setWidth(fit(makeButton.getMessage(), 100));
+		exportButton.setX(width - M - exportButton.getWidth());
+		exportButton.setY(zoomActionY());
+		makeButton.setX(exportButton.getX() - 2 - makeButton.getWidth());
+		makeButton.setY(zoomActionY());
 	}
 
 	/**
@@ -1025,6 +1050,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		out.add(inputSelectButton);
 		out.add(inputTakeButton);
 		out.add(makeButton);
+		out.add(exportButton);
 		return out;
 	}
 
@@ -1098,6 +1124,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				String line = font.plainSubstrByWidth(first.getString(), x1 - x0 - 6);
 				g.text(font, line, x0 + 3, y1 - font.lineHeight - 1, DESCRIBE);
 			}
+			// 大きくした案：「設計図にする」「書き出す」の段（R81）
+			if (zoomed == i) g.fill(x0, zoomActionY(), x1, zoomActionY() + SELECT_H, CARD_BG);
 			if (v.wildSlot() == i || v.origin(i) == com.akf.blueprints.core.evolve.Origin.WILD) {
 				Component wild = Component.translatable("screen.ak_blueprints.desk.wild");
 				g.text(font, wild, x1 - 3 - font.width(wild), y0 + 3, 0xFF90E090);
@@ -1121,12 +1149,21 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				g.setTooltipForNextFrame(font, Tooltip.splitTooltip(minecraft, Component.translatable("screen.ak_blueprints.desk.input.empty.tooltip")), mouseX, mouseY);
 			}
 		}
+		// 名前の欄の右：大きくすると設計図にできるという案内（R81）。大きくしている時は出さない
+		if (zoomedCandidate(v) < 0 && !kindListOpen) {
+			int hx = nameBox.getX() + nameBox.getWidth() + 6;
+			int right = village(v) ? memberX0() - 4 - font.width(Component.translatable("screen.ak_blueprints.desk.members")) - 6 : width - M;
+			if (right - hx > 20) {
+				String hint = font.plainSubstrByWidth(Component.translatable("screen.ak_blueprints.desk.zoom_hint").getString(), right - hx);
+				g.text(font, hint, hx, bottom2() + 4, MUTED);
+			}
+		}
 		// 区画図の建物の枠（R55）：下の2段目の右
 		if (village(v)) {
 			int mx0 = memberX0(), my = bottom2();
 			Component label = Component.translatable("screen.ak_blueprints.desk.members");
 			int lx = mx0 - 4 - font.width(label);
-			if (lx > exportButton.getX() + exportButton.getWidth() + 2) g.text(font, label, lx, my + 4, TEXT);
+			if (lx > zoomHintRight() + 2) g.text(font, label, lx, my + 4, TEXT);
 			for (int i = 0; i < com.akf.blueprints.core.layout.VillageLayout.MEMBER_SLOTS; i++) {
 				int sx = mx0 + i * MEMBER_W;
 				g.fill(sx, my, sx + MEMBER_W - 1, my + ROW_H, 0xFF303030);

@@ -641,17 +641,17 @@ public final class DeskState {
 	}
 
 	/**
-	 * 設計図にする（R16）。1つ目に選んだ案を使う。紙は使う側が確かめて取る。
+	 * 設計図にする（R16）。画面で大きくした案（{@code slot}）を使い、評価は見ない（R81）。紙は使う側が確かめて取る。
 	 *
+	 * @param slot 案の番号
 	 * @return 設計図の付加情報か、断った訳
 	 */
-	public Result make(Definitions defs, String name, BlueprintComponent.@Nullable Author author) {
+	public Result make(Definitions defs, int slot, String name, BlueprintComponent.@Nullable Author author) {
 		Optional<Resolved> desk = resolve(defs);
 		if (desk.isEmpty()) return new Result(null, Notice.NO_KIND);
-		Optional<Integer> slot = current.selected().stream().findFirst();
-		if (slot.isEmpty() || slot.get() >= current.candidates().size()) return new Result(null, Notice.NOT_CANDIDATE);
+		if (slot < 0 || slot >= current.candidates().size()) return new Result(null, Notice.NOT_CANDIDATE);
 		Resolved r = desk.get();
-		Genome genome = r.spec().normalize(current.candidates().get(slot.get()), false);
+		Genome genome = r.spec().normalize(current.candidates().get(slot), false);
 		String trimmed = name == null ? "" : name.strip();
 		if (trimmed.length() > DeskRules.NAME_LIMIT) trimmed = trimmed.substring(0, DeskRules.NAME_LIMIT);
 		BlueprintComponent bp = new BlueprintComponent(BlueprintComponent.DATA_VERSION, r.kind().id(), r.palette().id(), genome,

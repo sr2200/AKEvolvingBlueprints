@@ -448,11 +448,14 @@ class DeskStateTest {
 	}
 
 	@Test
-	void makeUsesFirstPickedCandidate() {
-		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, "x", null).notice());
-		desk.select(2, false);
+	void makeUsesGivenCandidate() {
+		// T75：送った番号の案を使い、評価は見ない（R81）。案の外の番号は断る
+		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, -1, "x", null).notice());
+		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, desk.current().candidates().size(), "x", null).notice());
+		assertEquals(Notice.NOT_CANDIDATE, desk.make(defs, DeskRules.INPUT_SLOT, "x", null).notice());
+		desk.select(0, false);
 		BlueprintComponent.Author author = new BlueprintComponent.Author(UUID.randomUUID(), "Alex");
-		DeskState.Result r = desk.make(defs, "  My house  ", author);
+		DeskState.Result r = desk.make(defs, 2, "  My house  ", author);
 		assertNull(r.notice());
 		BlueprintComponent bp = r.blueprint();
 		assertEquals(COTTAGE, bp.kind());
@@ -461,7 +464,7 @@ class DeskStateTest {
 		assertEquals("My house", bp.name());
 		assertEquals(desk.site().width(), bp.site().width());
 		assertEquals(Optional.of(author), bp.author());
-		assertEquals("a".repeat(DeskRules.NAME_LIMIT), desk.make(defs, "a".repeat(80), null).blueprint().name());
+		assertEquals("a".repeat(DeskRules.NAME_LIMIT), desk.make(defs, 2, "a".repeat(80), null).blueprint().name());
 	}
 
 	@Test

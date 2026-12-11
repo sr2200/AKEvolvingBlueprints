@@ -313,7 +313,7 @@ public class DeskClientGameTest implements FabricClientGameTest {
 	/** 段階12g の種類（机で見て写真を撮る）。 */
 	private static final java.util.List<String> NEW_KINDS = java.util.List.of("storehouse", "machiya", "farmhouse_thatched", "inn", "temple", "shrine",
 			"pagoda", "japanese_castle", "tea_house", "torii", "stone_lantern", "bell_tower_jp",
-			"tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle",
+			"tavern", "smithy", "bakery", "church", "clock_tower", "market_hall", "castle", "garden_gazebo",
 			"modern_house", "apartment", "mansion", "office", "shop", "station", "school", "garage", "greenhouse",
 			"wizard_tower", "treehouse", "harbor", "village");
 

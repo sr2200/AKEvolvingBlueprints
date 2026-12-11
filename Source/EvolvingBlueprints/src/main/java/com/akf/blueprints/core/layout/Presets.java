@@ -355,7 +355,53 @@ public final class Presets {
 			.finish(Presets::openGroundFloor)
 			.build();
 
-	public static final List<LayoutBuilder> WESTERN = List.of(CHURCH, CLOCK_TOWER, CASTLE, TAVERN, SMITHY, BAKERY, MARKET_HALL);
+	/** ガゼボ（R83、design.md 2.22）：あずまやの作りで、八角・高い床・とんがりかドームの屋根。梁の下の飾りと、てっぺんの飾り。 */
+	public static final PresetLayout GARDEN_GAZEBO = PresetLayout.of("garden_gazebo", Layouts.GAZEBO)
+			.choose("plan", 0, 2, 1).range("size", 7, 11, 9).range("post_height", 3, 4, 3).fix("floor_raise", 1)
+			.choose("roof_shape", 0, 1, 2).fix("railing", 1).range("lights", 0, 1, 1)
+			.minSite(new Site(7, 7, 7))
+			.finish(Presets::gazeboFringe).finish(Presets::finialOnTop)
+			.build();
+
+	public static final List<LayoutBuilder> WESTERN = List.of(CHURCH, CLOCK_TOWER, CASTLE, TAVERN, SMITHY, BAKERY, MARKET_HALL, GARDEN_GAZEBO);
+
+	/** 梁の下の飾り：ふちの梁の真下が空気なら、フェンスを吊るす。床から 3 段より低くなる時は付けない（R83）。 */
+	static Layout gazeboFringe(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		int[] floorY = {-1}, beamY = {-1};
+		g.forEach((x, y, z, c) -> {
+			if (c.role() == FLOOR) floorY[0] = Math.max(floorY[0], y);
+			// 梁：真下が柱（FRAME）の FRAME のうち、いちばん高い段
+			if (c.role() == FRAME && y > 0 && g.role(x, y - 1, z) == FRAME) beamY[0] = Math.max(beamY[0], y);
+		});
+		int by = beamY[0];
+		if (floorY[0] < 0 || by < 0 || by - 1 < floorY[0] + 3) return l;
+		List<int[]> hang = new ArrayList<>();
+		g.forEach((x, y, z, c) -> {
+			if (y == by && c.role() == FRAME && g.role(x, by - 1, z) == AIR) hang.add(new int[] {x, z});
+		});
+		for (int[] q : hang) g.set(q[0], by - 1, q[1], FENCE);
+		return l;
+	}
+
+	/** てっぺんの飾り：屋根のいちばん高いマス（真ん中に近いもの）の上に、フェンスを1本立てる（空いている時だけ）。 */
+	static Layout finialOnTop(Layout l, Genome genome, Site site) {
+		RoleGrid g = l.grid();
+		int[] best = null;
+		for (int y = g.height() - 1; y >= 0 && best == null; y--) {
+			for (int x = 0; x < g.width(); x++) {
+				for (int z = 0; z < g.depth(); z++) {
+					BuildingRole r = (BuildingRole) g.role(x, y, z);
+					if (r != ROOF && r != ROOF_TOP && r != ROOF_EDGE) continue;
+					int d = Math.abs(2 * x - (g.width() - 1)) + Math.abs(2 * z - (g.depth() - 1));
+					if (best == null || d < best[3]) best = new int[] {x, y, z, d};
+				}
+			}
+		}
+		if (best == null || !g.inBounds(best[0], best[1] + 1, best[2]) || !Roof.open(g, best[0], best[1] + 1, best[2])) return l;
+		g.set(best[0], best[1] + 1, best[2], FENCE);
+		return l;
+	}
 
 	// ---- 手を加える処理（現代から） ----
 

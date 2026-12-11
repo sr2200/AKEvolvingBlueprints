@@ -150,15 +150,15 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		send(player, notice.map(Notice::key).orElse(null));
 	}
 
-	/** 設計図にする（R16）。紙を {@link DeskRules.paperCost()} 枚使う（クリエイティブでは使わない）。 */
-	public void make(ServerPlayer player, String name) {
+	/** 設計図にする（R16）。案 {@code slot} を使う（R81）。紙を {@link DeskRules.paperCost()} 枚使う（クリエイティブでは使わない）。 */
+	public void make(ServerPlayer player, int slot, String name) {
 		ensureStarted();
 		int cost = paperCost(player);
 		if (countPaper(player.getInventory()) < cost) {
 			send(player, Notice.NO_PAPER.key());
 			return;
 		}
-		DeskState.Result result = state.make(Definitions.current(), name, new BlueprintComponent.Author(player.getUUID(), player.getPlainTextName()));
+		DeskState.Result result = state.make(Definitions.current(), slot, name, new BlueprintComponent.Author(player.getUUID(), player.getPlainTextName()));
 		if (result.notice() != null) {
 			send(player, result.notice().key());
 			return;

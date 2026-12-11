@@ -165,6 +165,14 @@
 			"max": 2,
 			"default": 0
 		},
+		"dormer_style": {
+			"group": "roof",
+			"min": 0,
+			"max": 1,
+			"default": 0,
+			"weights": [1, 4],
+			"active_if": {"gene": "dormers", "min": 1}
+		},
 		"roof_trim": {
 			"group": "roof",
 			"min": 0,

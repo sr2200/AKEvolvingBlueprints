@@ -99,11 +99,13 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 | 場面 | すること |
 | --- | --- |
 | 小さな直し（文書・1か所の直し） | `main` に直接コミットして push してよい（ユーザーに確かめてから） |
-| 機能の追加・大きな直し | ブランチ（例：`feature/r3-config`・`fix/crash-on-join`）を作り、PR にする。CI が ✔ になってからマージする。PR の本文は日本語で、`pull_request_template.md` の表を埋める |
+| 機能の追加・大きな直し | 始める前に `main` からブランチ（例：`feature/r3-config`・`fix/crash-on-join`）を作り、そこにコミットする（`main` には直接コミットしない）。できたら push して PR にし、CI が ✔ になってからマージする。PR の本文は日本語で、`pull_request_template.md` の表を埋める |
 | Issue を直す | コミットか PR の本文に `Closes #<番号>` と書く（マージした時に Issue が閉じる） |
 | CI が ✖ | `gh run view --log-failed` で失敗したところを見る。テストの結果は Actions の `test-reports` に残る |
 
-- PR のマージ・ブランチの削除・Issue を閉じることは、ユーザーに言われた時だけ行う
+- 作業を始める時は今のブランチを確かめる（`git branch --show-current`）。続きの作業は、`TODO.todo` やブランチ名を見て、そのブランチで行う
+- ブランチの push・PR を作ること・PR のマージ・ブランチの削除・Issue を閉じることは、ユーザーに言われた時だけ行う
+- 公開（`release.bat`・タグ `v<版>`）は、PR をマージした後の `main` で行う
 - Claude Code の `/ship`（コミット・push・PR 作り・CI の見張り）を使ってもよい。ユーザーが打った時だけ動く
 
 ### リリース（公開）

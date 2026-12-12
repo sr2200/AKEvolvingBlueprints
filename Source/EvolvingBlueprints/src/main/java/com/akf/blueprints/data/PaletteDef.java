@@ -32,9 +32,11 @@ import net.minecraft.world.level.biome.Biome;
  * @param weights    様式の出やすさ：種類の ID → 遺伝子 → 重み（自由に選ぶ時、種類の重みに代わる。R62）
  * @param colors     自由に選ぶ時に出してよい色の ID（空なら全部。R63）
  * @param colorTable 色の一覧（番号の順。読み込みで付ける。R63）。空なら色の遺伝子は効かない
+ * @param picks      机で選んだ材料（材料の遺伝子 → 材料。R84）。{@link #picked} で付ける。{@code roles} はもう選んだ材料でしぼってある
  */
 public record PaletteDef(Identifier id, List<String> biomes, int priority, DecorationDef decoration, Map<String, List<MaterialDef>> roles,
-		Group group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors, List<ColorDef> colorTable) {
+		Group group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors, List<ColorDef> colorTable,
+		Map<String, List<MaterialDef>> picks) {
 	/** {@code order} を省いた時の値。 */
 	public static final int DEFAULT_ORDER = 1000;
 
@@ -64,6 +66,12 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 		this(id, biomes, priority, decoration, roles, Group.BIOME, DEFAULT_ORDER, Map.of(), List.of(), List.of());
 	}
 
+	/** 材料を選んでいない組（段階18 までの形）。 */
+	public PaletteDef(Identifier id, List<String> biomes, int priority, DecorationDef decoration, Map<String, List<MaterialDef>> roles,
+			Group group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors, List<ColorDef> colorTable) {
+		this(id, biomes, priority, decoration, roles, group, order, weights, colors, colorTable, Map.of());
+	}
+
 	/** 色の一覧の無い組（段階12c の形）。 */
 	public PaletteDef(Identifier id, List<String> biomes, int priority, DecorationDef decoration, Map<String, List<MaterialDef>> roles,
 			Group group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors) {
@@ -74,6 +82,11 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 		biomes = List.copyOf(biomes);
 		colors = List.copyOf(colors);
 		colorTable = List.copyOf(colorTable);
+		Map<String, List<MaterialDef>> p = new LinkedHashMap<>();
+		if (picks != null) picks.forEach((gene, list) -> {
+			if (list != null && !list.isEmpty()) p.put(gene, List.copyOf(list));
+		});
+		picks = Collections.unmodifiableMap(p);
 		Map<String, Map<String, List<Integer>>> w = new LinkedHashMap<>();
 		weights.forEach((kind, genes) -> {
 			Map<String, List<Integer>> m = new LinkedHashMap<>();
@@ -145,18 +158,46 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 		ColorDef accent = color(genome.get(MaterialGenes.ACCENT_COLOR, 0));
 		if (main == null && accent == null) return this;
 		Map<String, List<MaterialDef>> r = new LinkedHashMap<>(roles);
-		if (main != null) r.put("wall", narrow(roles.get("wall"), main.wall()));
+		if (main != null) {
+			// 壁の材料を選んでいれば、選んだ材料を優先する（選んだうち色に合う物。無ければ色は効かない。R84）
+			List<MaterialDef> picked = picks.get("wall");
+			if (picked == null) r.put("wall", narrow(roles.get("wall"), main.wall()));
+			else {
+				List<MaterialDef> both = picked.stream().filter(main.wall()::contains).toList();
+				if (!both.isEmpty()) r.put("wall", repeat(both, roles.get("wall").size()));
+			}
+		}
 		if (accent != null) r.put("accent", narrow(roles.get("accent"), accent.accent()));
-		return new PaletteDef(id, biomes, priority, decoration, r, group, order, weights, colors, colorTable);
+		return new PaletteDef(id, biomes, priority, decoration, r, group, order, weights, colors, colorTable, picks);
+	}
+
+	/**
+	 * 机で選んだ材料（R84、design.md 2.23）で候補をしぼった組。選んだ遺伝子の候補を、選んだ材料の並びのくり返しにする（並びの数は元のまま。
+	 * 色と同じく、遺伝子の範囲は変わらない）。材料の組に無い材料もそのまま使う。何も選んでいなければ自分のまま。
+	 *
+	 * @param chosen 材料の遺伝子 → 選んだ材料（{@link MaterialPicks#resolve}）
+	 */
+	public PaletteDef picked(Map<String, List<MaterialDef>> chosen) {
+		if (chosen.isEmpty()) return this;
+		Map<String, List<MaterialDef>> r = new LinkedHashMap<>(roles);
+		chosen.forEach((gene, list) -> {
+			List<MaterialDef> now = roles.get(gene);
+			if (now != null && !list.isEmpty()) r.put(gene, repeat(list, now.size()));
+		});
+		return new PaletteDef(id, biomes, priority, decoration, r, group, order, weights, colors, colorTable, chosen);
+	}
+
+	private static List<MaterialDef> repeat(List<MaterialDef> list, int size) {
+		List<MaterialDef> out = new ArrayList<>(size);
+		for (int i = 0; i < size; i++) out.add(list.get(i % list.size()));
+		return out;
 	}
 
 	private static List<MaterialDef> narrow(List<MaterialDef> palette, List<MaterialDef> color) {
 		List<MaterialDef> both = new ArrayList<>();
 		for (MaterialDef m : palette) if (color.contains(m)) both.add(m);
 		if (both.isEmpty()) both = color;
-		List<MaterialDef> out = new ArrayList<>(palette.size());
-		for (int i = 0; i < palette.size(); i++) out.add(both.get(i % both.size()));
-		return out;
+		return repeat(both, palette.size());
 	}
 
 	/**

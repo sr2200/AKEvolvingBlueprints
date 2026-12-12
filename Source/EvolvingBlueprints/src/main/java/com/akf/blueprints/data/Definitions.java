@@ -98,6 +98,16 @@ public final class Definitions {
 		return palettes.values().stream().findFirst();
 	}
 
+	/** 材料の組（{@link #paletteOrFallback(Identifier)}）に、机で選んだ材料を当てたもの（R84）。 */
+	public Optional<PaletteDef> paletteOrFallback(Identifier id, MaterialPicks picks) {
+		return paletteOrFallback(id).map(p -> picks.applyTo(p, materials));
+	}
+
+	/** 材料の組（{@link #palette(Identifier)}）に、机で選んだ材料を当てたもの（R84）。 */
+	public Optional<PaletteDef> palette(Identifier id, MaterialPicks picks) {
+		return palette(id).map(p -> picks.applyTo(p, materials));
+	}
+
 	/** バイオームに合う材料の組（{@code priority} の大きい方。同じなら ID の順）。無ければ平原の組（design.md 2.5）。 */
 	public Optional<PaletteDef> paletteFor(Holder<Biome> biome) {
 		return palettes.values().stream()

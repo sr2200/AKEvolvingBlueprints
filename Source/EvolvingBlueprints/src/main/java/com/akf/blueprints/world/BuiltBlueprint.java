@@ -54,7 +54,7 @@ public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Si
 	/** 組み立てる。種類か材料の組が1つも無ければ空。 */
 	public static Optional<BuiltBlueprint> build(BlueprintComponent bp, Definitions defs) {
 		Optional<KindDef> kind = defs.kind(bp.kind());
-		Optional<PaletteDef> palette = defs.paletteOrFallback(bp.palette());
+		Optional<PaletteDef> palette = defs.paletteOrFallback(bp.palette(), bp.materialPicks()); // 選んだ材料（R84）
 		if (kind.isEmpty() || palette.isEmpty()) return Optional.empty();
 		return Optional.of(build(kind.get(), palette.get(), bp.genes(), bp.site().width(), bp.site().depth(), bp.site().height(), bp.sample(), bp.members(), defs));
 	}

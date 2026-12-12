@@ -19,6 +19,7 @@ import com.akf.blueprints.core.shared.gene.KindSpec;
 import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.data.KindDef;
 import com.akf.blueprints.data.MaterialDef;
+import com.akf.blueprints.data.MaterialPicks;
 import com.akf.blueprints.data.PaletteDef;
 import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintComponent.Parent;
@@ -46,7 +47,7 @@ import org.jspecify.annotations.Nullable;
 public final class DeskState {
 	/** 断った訳。画面の下に出す（翻訳キー {@code screen.ak_blueprints.desk.notice.<名前>}）。 */
 	public enum Notice {
-		NO_SELECTION, TOO_MANY, ALL_LOCKED, KIND_MISMATCH, NO_KIND, INPUT_UNKNOWN_KIND, NO_HISTORY, NOT_CANDIDATE, NO_PAPER, NO_INPUT, NO_MEMBERS;
+		NO_SELECTION, TOO_MANY, ALL_LOCKED, KIND_MISMATCH, NO_KIND, INPUT_UNKNOWN_KIND, NO_HISTORY, NOT_CANDIDATE, NO_PAPER, NO_INPUT, NO_MEMBERS, PICK_LIMIT;
 
 		public String key() {
 			return "screen.ak_blueprints.desk.notice." + name().toLowerCase(Locale.ROOT);
@@ -205,9 +206,10 @@ public final class DeskState {
 	 * 保存する形（ブロックエンティティ、design.md 6.2）。
 	 *
 	 * @param fixedColors 机で選んだ色（色の遺伝子の名前 → 番号。R63）。突然変異で変えない
+	 * @param materialPicks 机で選んだ材料（R84）
 	 */
 	public record Saved(Snapshot current, BlueprintComponent.SiteSize siteLimit, List<String> locks, String change, List<Snapshot> history,
-			List<Parent> lineage, Map<String, Integer> fixedColors) {
+			List<Parent> lineage, Map<String, Integer> fixedColors, MaterialPicks materialPicks) {
 		public static final MapCodec<Saved> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 				Snapshot.CODEC.fieldOf("current").forGetter(Saved::current),
 				BlueprintComponent.SiteSize.CODEC.fieldOf("site_limit").forGetter(Saved::siteLimit),
@@ -215,11 +217,19 @@ public final class DeskState {
 				Codec.STRING.optionalFieldOf("mutation_strength", Change.NORMAL.id()).forGetter(Saved::change),
 				Snapshot.CODEC.listOf().optionalFieldOf("history", List.of()).forGetter(Saved::history),
 				Parent.CODEC.listOf().optionalFieldOf("lineage", List.of()).forGetter(Saved::lineage),
-				Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("fixed_colors", Map.of()).forGetter(Saved::fixedColors)
+				Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("fixed_colors", Map.of()).forGetter(Saved::fixedColors),
+				MaterialPicks.CODEC.optionalFieldOf("material_picks", MaterialPicks.EMPTY).forGetter(Saved::materialPicks)
 		).apply(i, Saved::new));
 
 		public Saved {
 			fixedColors = Map.copyOf(fixedColors);
+			materialPicks = materialPicks == null ? MaterialPicks.EMPTY : materialPicks;
+		}
+
+		/** 材料を選んでいない形（段階18 まで）。 */
+		public Saved(Snapshot current, BlueprintComponent.SiteSize siteLimit, List<String> locks, String change, List<Snapshot> history,
+				List<Parent> lineage, Map<String, Integer> fixedColors) {
+			this(current, siteLimit, locks, change, history, lineage, fixedColors, MaterialPicks.EMPTY);
 		}
 
 		/** 色を選んでいない形（段階12c まで）。 */
@@ -269,6 +279,8 @@ public final class DeskState {
 
 	/** 机で選んだ色と屋根の形（遺伝子の名前 → 値。R63・R72）。おまかせは入れない。保存の名前は前の版と同じ {@code fixed_colors}。 */
 	private final Map<String, Integer> fixedColors = new TreeMap<>();
+	/** 机で選んだ材料（R84）。種類・材料の組を変えても残す。 */
+	private MaterialPicks materialPicks = MaterialPicks.EMPTY;
 
 	// ---- 読む ----
 
@@ -291,6 +303,11 @@ public final class DeskState {
 	/** 机で選んだ色（色の遺伝子の名前 → 番号）。 */
 	public Map<String, Integer> fixedColors() {
 		return Map.copyOf(fixedColors);
+	}
+
+	/** 机で選んだ材料（R84）。 */
+	public MaterialPicks materialPicks() {
+		return materialPicks;
 	}
 
 	public boolean started() {
@@ -326,7 +343,7 @@ public final class DeskState {
 	public Optional<Resolved> resolve(Definitions defs) {
 		if (current == null) return Optional.empty();
 		Optional<KindDef> kind = defs.kind(current.kind());
-		Optional<PaletteDef> palette = defs.paletteOrFallback(current.palette());
+		Optional<PaletteDef> palette = defs.paletteOrFallback(current.palette(), materialPicks);
 		if (kind.isEmpty() || palette.isEmpty()) return Optional.empty();
 		return Optional.of(Resolved.of(kind.get(), palette.get()));
 	}
@@ -437,7 +454,7 @@ public final class DeskState {
 		}
 		if (inputFirst) {
 			Optional<KindDef> k = defs.kind(input.kind());
-			Optional<PaletteDef> p = defs.paletteOrFallback(input.palette());
+			Optional<PaletteDef> p = defs.paletteOrFallback(input.palette(), materialPicks); // 子は机で選んだ材料（R84）
 			if (k.isEmpty() || p.isEmpty()) return Optional.of(Notice.INPUT_UNKNOWN_KIND);
 			target = Resolved.of(k.get(), p.get());
 		}
@@ -448,7 +465,7 @@ public final class DeskState {
 		for (int slot : sel) {
 			if (slot == DeskRules.INPUT_SLOT) {
 				Optional<KindDef> k = defs.kind(input.kind());
-				Optional<PaletteDef> p = defs.paletteOrFallback(input.palette());
+				Optional<PaletteDef> p = defs.paletteOrFallback(input.palette(), input.materialPicks()); // 設計図の材料を、机の組の番号に直す
 				if (k.isEmpty() || p.isEmpty()) return Optional.of(Notice.INPUT_UNKNOWN_KIND);
 				KindSpec spec = target.palette().specFor(k.get().spec());
 				Genome g = remapMaterials(input.genes(), p.get(), target.palette());
@@ -569,6 +586,7 @@ public final class DeskState {
 			Optional<PaletteDef> style = defs.palette(kind.get().defaultPalette().get());
 			if (style.isPresent()) palette = style;
 		}
+		palette = palette.map(p -> materialPicks.applyTo(p, defs.materials())); // 選んだ材料は種類を変えても残す（R84）
 		// 止めるの印と、決めた屋根の形・色を外す（R66。屋根の形の番号の意味は種類ごとに違う。色はおまかせを初めの値とする）。最初の世代に使わないよう、作る前に
 		locks.clear();
 		fixedColors.clear();
@@ -582,7 +600,7 @@ public final class DeskState {
 	 */
 	public Optional<Notice> setPalette(Definitions defs, Identifier paletteId) {
 		Optional<Resolved> desk = resolve(defs);
-		Optional<PaletteDef> palette = defs.palette(paletteId);
+		Optional<PaletteDef> palette = defs.palette(paletteId, materialPicks);
 		if (desk.isEmpty() || palette.isEmpty()) return Optional.of(Notice.NO_KIND);
 		if (current.palette().equals(paletteId)) return Optional.empty();
 		KindSpec spec = palette.get().specFor(desk.get().kind().spec());
@@ -635,6 +653,35 @@ public final class DeskState {
 		return Optional.empty();
 	}
 
+	/**
+	 * 使う材料を1つ選ぶ・外す（R84、design.md 2.23）。{@code part} は {@link MaterialPicks#PARTS}。材料の一式に無い・ガラスなら何もしない。
+	 * 1つの所に {@link MaterialPicks#LIMIT} を超えて選ぶ時は断る。変えたら今の世代の案と親に、材料の役割（R44）を当て直す。
+	 */
+	public Optional<Notice> setPick(Definitions defs, String part, Identifier material, boolean add) {
+		if (!MaterialPicks.PARTS.contains(part)) return Optional.empty();
+		MaterialDef m = defs.materials().get(material);
+		if (add && (m == null || !MaterialPicks.pickable(m))) return Optional.empty();
+		if (add && !materialPicks.get(part).contains(material) && materialPicks.get(part).size() >= MaterialPicks.LIMIT) return Optional.of(Notice.PICK_LIMIT);
+		return changePicks(defs, materialPicks.with(part, material, add));
+	}
+
+	/** 1つの所の選んだ材料を全部外す（おまかせ。R84）。 */
+	public Optional<Notice> clearPicks(Definitions defs, String part) {
+		return changePicks(defs, materialPicks.cleared(part));
+	}
+
+	private Optional<Notice> changePicks(Definitions defs, MaterialPicks picks) {
+		if (picks.equals(materialPicks)) return Optional.empty();
+		materialPicks = picks;
+		Optional<Resolved> desk = resolve(defs);
+		if (desk.isEmpty()) return Optional.empty();
+		KindSpec spec = desk.get().spec();
+		MaterialLookup lookup = desk.get().palette().lookup();
+		java.util.function.UnaryOperator<Genome> fix = g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks, fixedColors.keySet());
+		current = current.withGenes(current.palette(), current.candidates().stream().map(fix).toList(), current.parent().map(fix));
+		return Optional.empty();
+	}
+
 	/** 敷地の上限を変える（種類の範囲に収める）。遺伝子は変えない。 */
 	public void setSite(Definitions defs, int width, int depth, int height) {
 		resolve(defs).ifPresent(r -> site = DeskRules.clampSite(r.kind(), width, depth, height));
@@ -655,7 +702,7 @@ public final class DeskState {
 		String trimmed = name == null ? "" : name.strip();
 		if (trimmed.length() > DeskRules.NAME_LIMIT) trimmed = trimmed.substring(0, DeskRules.NAME_LIMIT);
 		BlueprintComponent bp = new BlueprintComponent(BlueprintComponent.DATA_VERSION, r.kind().id(), r.palette().id(), genome,
-				BlueprintComponent.SiteSize.of(site), trimmed, Optional.ofNullable(author), current.generation(), lineage, false);
+				BlueprintComponent.SiteSize.of(site), trimmed, Optional.ofNullable(author), current.generation(), lineage, false, List.of(), materialPicks);
 		return new Result(bp, null);
 	}
 
@@ -668,7 +715,7 @@ public final class DeskState {
 	public Optional<Saved> save() {
 		if (current == null) return Optional.empty();
 		return Optional.of(new Saved(current, BlueprintComponent.SiteSize.of(site), List.copyOf(locks), change.id(), history.entries(), lineage,
-				fixedColors));
+				fixedColors, materialPicks));
 	}
 
 	public void load(Saved saved) {
@@ -684,6 +731,7 @@ public final class DeskState {
 		saved.fixedColors().forEach((gene, v) -> {
 			if (MaterialGenes.COLOR_GENES.contains(gene) ? v > 0 : gene.equals(ROOF_SHAPE) && v >= 0) fixedColors.put(gene, v);
 		});
+		materialPicks = saved.materialPicks();
 	}
 
 	// ---- 中で使う ----
@@ -712,7 +760,7 @@ public final class DeskState {
 	 * 材料の遺伝子を、材料の ID で別の材料の組の番号に直す（design.md 2.6）。同じ材料が無い遺伝子はそのまま（後で範囲に収める）。
 	 */
 	public static Genome remapMaterials(Genome genome, PaletteDef from, PaletteDef to) {
-		if (from.id().equals(to.id())) return genome;
+		if (from.roles().equals(to.roles())) return genome; // 同じ組でも、選んだ材料（R84）が違えば直す
 		Genome out = genome;
 		for (String gene : BuildingPlan.MATERIAL_GENES) {
 			if (!genome.has(gene)) continue;

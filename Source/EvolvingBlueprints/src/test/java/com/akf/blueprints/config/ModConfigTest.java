@@ -10,7 +10,7 @@ class ModConfigTest {
 	void namesAreSnakeCase() {
 		String json = new ModConfig().toJson();
 		for (String key : new String[] {"candidate_count", "wild_candidate_chance", "min_difference", "min_visible_difference", "history_limit", "max_width", "max_depth", "max_height", "paper_cost",
-				"completion_ratio", "keep_marker_after_complete", "allow_instant_build", "favorite_limit", "sample_loot_chance", "ghost_opacity", "ghost_distance"}) {
+				"completion_ratio", "keep_marker_after_complete", "auto_build_speed", "marker_position", "favorite_limit", "sample_loot_chance", "ghost_opacity", "ghost_distance"}) {
 			assertTrue(json.contains("\"" + key + "\""), key + " in " + json);
 		}
 		assertFalse(json.contains("example"), json);
@@ -30,8 +30,11 @@ class ModConfigTest {
 
 	@Test
 	void missingKeysKeepTheDefaults() {
+		// 前の版の項目（allow_instant_build、R85 で無くした）は読み飛ばす
 		ModConfig config = ModConfig.parse("{\"allow_instant_build\": true, \"paper_cost\": 3}");
-		assertTrue(config.allowInstantBuild);
+		assertFalse(config.toJson().contains("allow_instant_build"));
+		assertEquals(ModConfig.DEFAULT_AUTO_BUILD_SPEED, config.autoBuildSpeed);
+		assertEquals(ModConfig.MARKER_FRONT_CENTER, config.markerPosition);
 		assertEquals(3, config.paperCost);
 		assertEquals(ModConfig.DEFAULT_HISTORY_LIMIT, config.historyLimit);
 		assertEquals(ModConfig.DEFAULT_GHOST_OPACITY, config.ghostOpacity);
@@ -60,6 +63,11 @@ class ModConfigTest {
 		assertEquals(1.0, high.sampleLootChance);
 		assertEquals(ModConfig.MAX_GHOST_OPACITY, high.ghostOpacity);
 		assertEquals(ModConfig.MAX_GHOST_DISTANCE, high.ghostDistance);
+		assertEquals(ModConfig.MAX_AUTO_BUILD_SPEED, ModConfig.parse("{\"auto_build_speed\": 99}").autoBuildSpeed);
+		assertEquals(0.0, ModConfig.parse("{\"auto_build_speed\": -1}").autoBuildSpeed);
+		assertEquals(ModConfig.MARKER_FRONT_CENTER, ModConfig.parse("{\"marker_position\": \"back\"}").markerPosition);
+		assertEquals(ModConfig.MARKER_FRONT_LEFT, ModConfig.parse("{\"marker_position\": \"front_left\"}").markerPosition);
+		assertEquals(ModConfig.MARKER_FRONT_CENTER, ModConfig.parse("{\"marker_position\": null}").markerPosition);
 
 		ModConfig low = ModConfig.parse("{\"wild_candidate_chance\": -1, \"max_depth\": 0, \"max_height\": 1, \"completion_ratio\": 0.1, \"favorite_limit\": -3, \"sample_loot_chance\": -1, \"ghost_opacity\": 0}");
 		assertEquals(0.0, low.wildCandidateChance);

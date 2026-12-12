@@ -10,7 +10,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * 一度に建てる（design.md 2.8・4.4、R22）。使えるか（クリエイティブか・設定・材料）はサーバーが確かめる。
+ * 印の画面の右下のボタン（design.md 2.8・2.24・4.4、R22・R85）。クリエイティブなら一度に建て、そうでなければ自動で建てるのを始める・止める。
+ * 使えるか（設定・材料の箱）はサーバーが確かめる。
  *
  * @param containerId 開いている印のメニューの番号
  */
@@ -27,6 +28,6 @@ public record InstantBuildC2S(int containerId) implements CustomPacketPayload {
 
 	public void handle(ServerPlayer player) {
 		BuildMarkerBlockEntity marker = MarkerMenu.openMarker(player, containerId);
-		if (marker != null) marker.instantBuild(player);
+		if (marker != null) marker.buildButton(player);
 	}
 }

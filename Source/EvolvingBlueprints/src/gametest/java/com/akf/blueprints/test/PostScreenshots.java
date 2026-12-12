@@ -191,7 +191,7 @@ public class PostScreenshots implements FabricClientGameTest {
 					}
 				}
 			}
-			BlockPos markerPos = placement.markerPos();
+			BlockPos markerPos = placement.markerPos(com.akf.blueprints.config.ModConfig.get().markerPosition);
 			level.setBlockAndUpdate(markerPos, ModBlocks.BUILD_MARKER.defaultBlockState());
 			if (!(level.getBlockEntity(markerPos) instanceof BuildMarkerBlockEntity marker)) throw new AssertionError("no marker block entity");
 			marker.setup(bp, placement, null); // 持ち主なし：進捗を付けない

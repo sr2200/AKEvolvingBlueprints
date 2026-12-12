@@ -2,6 +2,7 @@ package com.akf.blueprints.net;
 
 import com.akf.blueprints.AkBlueprints;
 import com.akf.blueprints.block.BuildMarkerBlockEntity;
+import com.akf.blueprints.config.ModConfig;
 import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintItem;
@@ -55,7 +56,7 @@ public record PlaceMarkerC2S(BlockPos anchor, Direction front) implements Custom
 			return;
 		}
 		BlueprintPlacement placement = BlueprintPlacement.at(anchor, front, built.get());
-		BlockPos pos = placement.markerPos();
+		BlockPos pos = placement.markerPos(ModConfig.get().markerPosition);
 		if (!level.isLoaded(pos) || !level.isInWorldBounds(pos) || !level.getBlockState(pos).canBeReplaced()) {
 			player.sendOverlayMessage(Component.translatable("message.ak_blueprints.marker.blocked"));
 			return;

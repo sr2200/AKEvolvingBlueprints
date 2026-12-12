@@ -43,7 +43,8 @@ public final class MaterialCount {
 		return sorted(count);
 	}
 
-	private static String item(Cell cell, Function<Cell, String> itemOf) {
+	/** マスに要るアイテム（空気・残す所は null）。 */
+	static String item(Cell cell, Function<Cell, String> itemOf) {
 		BuildingRole r = com.akf.blueprints.core.layout.MemberRole.base(cell.role());
 		return r.open() ? null : itemOf.apply(cell);
 	}

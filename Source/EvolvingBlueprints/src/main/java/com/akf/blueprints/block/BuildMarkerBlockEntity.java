@@ -1,9 +1,10 @@
 package com.akf.blueprints.block;
 
 import com.akf.blueprints.config.ModConfig;
+import com.akf.blueprints.core.build.AutoBuild;
+import com.akf.blueprints.core.build.BlockLookup;
 import com.akf.blueprints.core.build.MaterialCount;
 import com.akf.blueprints.core.build.Progress;
-import com.akf.blueprints.core.layout.BuildingRole;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.item.BlueprintComponent;
@@ -19,7 +20,6 @@ import com.akf.blueprints.world.BuiltBlueprint;
 import com.akf.blueprints.world.PaletteResolver;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +42,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -51,6 +52,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -64,6 +66,8 @@ import org.jspecify.annotations.Nullable;
 public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuProvider<BlockPos> {
 	/** 数える間隔（tick）。 */
 	public static final int COUNT_INTERVAL = 20;
+	/** 自動で建てる時に、1回に置くブロックの数の上（だれもいなかった間の分をまとめて置く時）。 */
+	public static final int AUTO_MAX_STEPS = 4096;
 	/** 完成を知らせる距離（ブロック）。 */
 	public static final double ANNOUNCE_DISTANCE = 64.0;
 
@@ -78,6 +82,16 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 	private int matched;
 	private int total;
 	private boolean completed;
+	/** 自動で建てている（R85）。 */
+	private boolean autoBuild;
+	/** 最後に自動で建てるのを進めたワールドの時刻。 */
+	private long autoLastTick;
+	/** 持ちこした分（ブロックの数）。 */
+	private double autoCarry;
+	/** 待っている材料（保存しない。無ければ空）。 */
+	private String autoWaiting = "";
+	/** 材料の箱が無い（保存しない）。 */
+	private boolean autoNoChest;
 	/** クライアントだけ：中身が届くたびに増える（表示の作り直しに使う）。 */
 	private int revision;
 
@@ -127,6 +141,8 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		this.matched = 0;
 		this.total = 0;
 		this.completed = false;
+		this.autoBuild = false;
+		this.autoCarry = 0;
 		setChanged();
 		if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
 	}
@@ -146,6 +162,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 
 	public static void serverTick(Level level, BlockPos pos, BlockState state, BuildMarkerBlockEntity marker) {
 		if ((level.getGameTime() + pos.hashCode()) % COUNT_INTERVAL != 0) return;
+		marker.advanceAutoBuild();
 		marker.countAndCheck();
 		marker.sendToViewers(null);
 	}
@@ -195,85 +212,183 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		if (!ModConfig.get().keepMarkerAfterComplete) server.setBlock(worldPosition, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 	}
 
-	// ---- 一度に建てる（R22） ----
+	// ---- 一度に建てる（R22）・自動で建てる（R85） ----
 
-	/** 一度に建てる。クリエイティブなら材料を使わない。サバイバルは {@code allow_instant_build} の時だけ、残りの材料を持ち物から使う。 */
-	public void instantBuild(ServerPlayer player) {
+	/** 印の画面の右下のボタン：クリエイティブなら一度に建て、そうでなければ自動で建てるのを始める・止める（design.md 2.24）。 */
+	public void buildButton(ServerPlayer player) {
+		if (player.hasInfiniteMaterials()) instantBuild();
+		else toggleAutoBuild();
+	}
+
+	/** 一度に建てる（クリエイティブ）。材料は使わず、全部のマスを置く。 */
+	public void instantBuild() {
 		if (!(level instanceof ServerLevel server)) return;
 		Optional<BuiltBlueprint> b = built(Definitions.current());
 		if (b.isEmpty()) {
 			sendToViewers("screen.ak_blueprints.marker.notice.unknown_kind");
 			return;
 		}
-		boolean free = player.hasInfiniteMaterials();
-		if (!free && !ModConfig.get().allowInstantBuild) {
-			sendToViewers("screen.ak_blueprints.marker.notice.not_allowed");
-			return;
-		}
-		BuiltBlueprint built = b.get();
-		BlueprintPlacement p = placement(built);
+		BlueprintPlacement p = placement(b.get());
 		if (!server.hasChunksAt(p.origin(), p.far())) return;
-		RoleGrid grid = built.rotated(p.rotation()).grid();
-		PaletteResolver resolver = built.resolver();
-		if (!free) {
-			Map<String, Integer> need = MaterialCount.remaining(grid, resolver::itemId, resolver::blockId, BlueprintPlacer.lookup(server, p.origin()));
-			if (!hasItems(player.getInventory(), need)) {
-				sendToViewers("screen.ak_blueprints.marker.notice.no_materials");
-				return;
-			}
-			takeItems(player.getInventory(), need);
-			// 水バケツは、空のバケツを返す（design.md 2.16、Q32）
-			int buckets = need.getOrDefault(PaletteResolver.WATER_BUCKET, 0);
-			for (int i = 0; i < buckets; i++) {
-				ItemStack empty = new ItemStack(Items.BUCKET);
-				if (!player.getInventory().add(empty) && !empty.isEmpty()) Block.popResource(server, player.blockPosition(), empty);
-			}
-			// 違うブロックは、壊して落とす（サバイバルで物が消えないように）
-			BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-			grid.forEach((x, y, z, cell) -> {
-				if (cell.role() == BuildingRole.KEEP) return;
-				pos.setWithOffset(p.origin(), x, y, z);
-				BlockState now = server.getBlockState(pos);
-				if (now.isAir()) return;
-				String id = BuiltInRegistries.BLOCK.getKey(now.getBlock()).toString();
-				if (!Progress.matches(cell, resolver::blockId, id)) server.destroyBlock(pos, true, player);
-			});
-		}
-		BlueprintPlacer.place(server, p.origin(), built, p.rotation());
+		BlueprintPlacer.place(server, p.origin(), b.get(), p.rotation());
 		countAndCheck();
 		if (!isRemoved()) sendToViewers(null);
 	}
 
-	private static Map<String, Integer> inventoryCounts(Inventory inventory) {
-		Map<String, Integer> have = new HashMap<>();
-		for (int i = 0; i < inventory.getContainerSize(); i++) {
-			ItemStack s = inventory.getItem(i);
-			if (!s.isEmpty()) have.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
-		}
-		return have;
+	/** 自動で建てているか。 */
+	public boolean autoBuilding() {
+		return autoBuild;
 	}
 
-	static boolean hasItems(Inventory inventory, Map<String, Integer> need) {
-		Map<String, Integer> have = inventoryCounts(inventory);
-		for (Map.Entry<String, Integer> e : need.entrySet()) {
-			if (have.getOrDefault(e.getKey(), 0) < e.getValue()) return false;
+	/** 自動で建てるのを始める・止める。始めるのは、速さが 0 でなく、材料の箱がある時だけ。 */
+	public void toggleAutoBuild() {
+		if (level == null) return;
+		if (autoBuild) {
+			stopAutoBuild();
+			sendToViewers(null);
+			return;
 		}
-		return true;
+		if (ModConfig.get().autoBuildSpeed <= 0) {
+			sendToViewers("screen.ak_blueprints.marker.notice.not_allowed");
+			return;
+		}
+		Optional<BuiltBlueprint> b = built(Definitions.current());
+		if (b.isEmpty()) {
+			sendToViewers("screen.ak_blueprints.marker.notice.unknown_kind");
+			return;
+		}
+		if (boxes(placement(b.get())).isEmpty()) {
+			sendToViewers("screen.ak_blueprints.marker.notice.no_chest");
+			return;
+		}
+		autoBuild = true;
+		autoLastTick = level.getGameTime();
+		autoCarry = 0;
+		autoWaiting = "";
+		autoNoChest = false;
+		setChanged();
+		sendToViewers(null);
 	}
 
-	private static void takeItems(Inventory inventory, Map<String, Integer> need) {
-		Map<String, Integer> left = new HashMap<>(need);
-		for (int i = 0; i < inventory.getContainerSize(); i++) {
-			ItemStack s = inventory.getItem(i);
-			if (s.isEmpty()) continue;
-			String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
-			int want = left.getOrDefault(id, 0);
-			if (want <= 0) continue;
-			int take = Math.min(want, s.getCount());
-			s.shrink(take);
-			left.put(id, want - take);
+	private void stopAutoBuild() {
+		autoBuild = false;
+		autoCarry = 0;
+		autoWaiting = "";
+		autoNoChest = false;
+		setChanged();
+	}
+
+	/**
+	 * 自動で建てるのを進める。前に進めた時からたった時間 × 速さの数だけ、下の段から置く（だれもいなかった間の分もまとめて）。
+	 * 材料は置くたびに箱から1つ取り、無い材料のマスは飛ばす。違うブロックは壊して箱に入れる。
+	 */
+	public void advanceAutoBuild() {
+		if (!autoBuild || !(level instanceof ServerLevel server)) return;
+		double speed = ModConfig.get().autoBuildSpeed;
+		if (speed <= 0) {
+			stopAutoBuild();
+			return;
 		}
-		inventory.setChanged();
+		Optional<BuiltBlueprint> b = built(Definitions.current());
+		if (b.isEmpty()) return;
+		BuiltBlueprint built = b.get();
+		BlueprintPlacement p = placement(built);
+		if (!server.hasChunksAt(p.origin(), p.far())) return;
+		long now = server.getGameTime();
+		double budget = autoCarry + Math.max(0, now - autoLastTick) / 20.0 * speed;
+		autoLastTick = now;
+		setChanged();
+		List<Container> boxes = boxes(p);
+		autoNoChest = boxes.isEmpty();
+		if (autoNoChest) {
+			autoCarry = 0;
+			return;
+		}
+		int allowed = (int) Math.min(AUTO_MAX_STEPS, Math.floor(budget));
+		RoleGrid grid = built.rotated(p.rotation()).grid();
+		PaletteResolver resolver = built.resolver();
+		BlockLookup world = BlueprintPlacer.lookup(server, p.origin());
+		List<AutoBuild.Step> steps = AutoBuild.steps(grid, resolver::itemId, resolver::blockId, world);
+		if (steps.isEmpty()) {
+			// 全部合った（印を残す設定の時）
+			stopAutoBuild();
+			return;
+		}
+		int used = 0;
+		String waiting = "";
+		List<BlockPos> placed = new ArrayList<>();
+		for (AutoBuild.Step s : steps) {
+			if (used >= allowed) break;
+			BlockPos pos = p.origin().offset(s.x(), s.y(), s.z());
+			if (s.kind() == AutoBuild.Kind.CLEAR) {
+				breakInto(server, pos, boxes);
+				used++;
+				continue;
+			}
+			if (s.needsBelow()) {
+				if (s.y() == 0 || !Progress.matches(grid.get(s.x(), s.y() - 1, s.z()), resolver::blockId, world.blockAt(s.x(), s.y() - 1, s.z()))) continue;
+			} else if (s.item() != null) {
+				if (!takeOne(boxes, s.item())) {
+					if (waiting.isEmpty()) waiting = s.item();
+					continue;
+				}
+				// 水バケツは、空のバケツを箱に返す（design.md 2.16、Q32）
+				if (PaletteResolver.WATER_BUCKET.equals(s.item())) putInto(server, boxes, new ItemStack(Items.BUCKET));
+			}
+			if (s.clearFirst()) breakInto(server, pos, boxes);
+			if (BlueprintPlacer.placeOne(server, pos, resolver, s.cell())) placed.add(pos);
+			used++;
+		}
+		BlueprintPlacer.reconnect(server, placed);
+		autoWaiting = waiting;
+		// 置けるマスが尽きた時は、余った時間をためない（材料を入れた時に一度に建たないように）
+		double left = budget - used;
+		autoCarry = used < allowed ? Math.min(left, 1.0) : left;
+	}
+
+	/** 材料の箱：印に隣り合った入れ物（敷地の中は使わない）。下・上・北・南・西・東の順。 */
+	private List<Container> boxes(BlueprintPlacement p) {
+		List<Container> out = new ArrayList<>();
+		if (level == null) return out;
+		for (Direction d : Direction.values()) {
+			BlockPos at = worldPosition.relative(d);
+			if (p.contains(at)) continue;
+			Container c = HopperBlockEntity.getContainerAt(level, at);
+			if (c != null && !out.contains(c)) out.add(c);
+		}
+		return out;
+	}
+
+	/** 箱からアイテムを1つ取る。無ければ false。 */
+	private static boolean takeOne(List<Container> boxes, String itemId) {
+		for (Container box : boxes) {
+			for (int i = 0; i < box.getContainerSize(); i++) {
+				ItemStack s = box.getItem(i);
+				if (s.isEmpty() || !BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals(itemId)) continue;
+				s.shrink(1);
+				box.setChanged();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** 箱に入れる。入りきらない分は印の上に落とす。 */
+	private void putInto(ServerLevel server, List<Container> boxes, ItemStack stack) {
+		for (Container box : boxes) {
+			if (stack.isEmpty()) return;
+			stack = HopperBlockEntity.addItem(null, box, stack, null);
+		}
+		if (!stack.isEmpty()) Block.popResource(server, worldPosition.above(), stack);
+	}
+
+	/** 今あるブロックを壊し、落ちる物（道具なしで壊した時の物）を箱に入れる。 */
+	private void breakInto(ServerLevel server, BlockPos pos, List<Container> boxes) {
+		BlockState now = server.getBlockState(pos);
+		if (now.isAir()) return;
+		List<ItemStack> drops = Block.getDrops(now, server, pos, server.getBlockEntity(pos), null, ItemStack.EMPTY);
+		server.setBlock(pos, Blocks.AIR.defaultBlockState(), BlueprintPlacer.FLAGS);
+		for (ItemStack drop : drops) putInto(server, boxes, drop);
 	}
 
 	// ---- 画面 ----
@@ -290,9 +405,8 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 	public @Nullable MarkerView view(Player player, @Nullable String notice) {
 		if (blueprint == null || level == null) return null;
 		boolean free = player.hasInfiniteMaterials();
-		boolean instant = free || ModConfig.get().allowInstantBuild;
 		Optional<BuiltBlueprint> b = built(Definitions.current());
-		if (b.isEmpty()) return new MarkerView(blueprint, 0, 0, List.of(), false, free, "screen.ak_blueprints.marker.notice.unknown_kind");
+		if (b.isEmpty()) return new MarkerView(blueprint, 0, 0, List.of(), false, free, "screen.ak_blueprints.marker.notice.unknown_kind", MarkerView.Auto.NONE);
 		BlueprintPlacement p = placement(b.get());
 		RoleGrid grid = b.get().rotated(p.rotation()).grid();
 		PaletteResolver resolver = b.get().resolver();
@@ -305,7 +419,18 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 			if (list.size() >= MarkerView.MATERIAL_LIMIT) break;
 			list.add(new MarkerView.Material(e.getKey(), e.getValue(), remaining.getOrDefault(e.getKey(), 0)));
 		}
-		return new MarkerView(blueprint, matched, total, list, instant, free, notice == null ? "" : notice);
+		return new MarkerView(blueprint, matched, total, list, free, free, notice == null ? "" : notice, autoView(free));
+	}
+
+	/** 画面に出す、自動で建てるの状態。 */
+	private MarkerView.Auto autoView(boolean free) {
+		double speed = ModConfig.get().autoBuildSpeed;
+		MarkerView.AutoState state = !autoBuild ? MarkerView.AutoState.OFF
+				: autoNoChest ? MarkerView.AutoState.NO_CHEST
+				: !autoWaiting.isEmpty() ? MarkerView.AutoState.WAITING
+				: MarkerView.AutoState.RUNNING;
+		int seconds = speed > 0 ? (int) Math.ceil(Math.max(0, total - matched) / speed) : 0;
+		return new MarkerView.Auto(!free && speed > 0, state, speed, seconds, autoWaiting);
 	}
 
 	/** この印の画面を開いている人に、今の状態を送る。 */
@@ -365,6 +490,11 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		output.putInt("matched_count", matched);
 		output.putInt("total_count", total);
 		if (completed) output.putBoolean("completed", true);
+		if (autoBuild) {
+			output.putBoolean("auto_build", true);
+			output.putLong("auto_last_tick", autoLastTick);
+			output.putDouble("auto_carry", autoCarry);
+		}
 	}
 
 	@Override
@@ -378,6 +508,9 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		matched = in.getIntOr("matched_count", 0);
 		total = in.getIntOr("total_count", 0);
 		completed = in.getBooleanOr("completed", false);
+		autoBuild = in.getBooleanOr("auto_build", false);
+		autoLastTick = in.getLongOr("auto_last_tick", 0L);
+		autoCarry = in.getDoubleOr("auto_carry", 0.0);
 		revision++;
 	}
 

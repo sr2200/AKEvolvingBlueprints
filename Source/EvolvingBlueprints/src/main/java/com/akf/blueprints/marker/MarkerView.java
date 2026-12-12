@@ -13,11 +13,42 @@ import net.minecraft.network.codec.StreamCodec;
  * @param matched    合っているマスの数
  * @param total      数えるマスの数（0 なら、種類が見つからないか、まだ数えていない）
  * @param materials  要る材料（多い順）
- * @param instant    「一度に建てる」を使えるか（クリエイティブか、設定 {@code allow_instant_build}）
+ * @param instant    「一度に建てる」を使えるか（クリエイティブ）
  * @param free       材料を使わずに建てるか（クリエイティブ）
  * @param notice     断った訳の翻訳キー（無ければ空）
+ * @param auto       自動で建てるの状態（R85、design.md 2.24）
  */
-public record MarkerView(BlueprintComponent blueprint, int matched, int total, List<Material> materials, boolean instant, boolean free, String notice) {
+public record MarkerView(BlueprintComponent blueprint, int matched, int total, List<Material> materials, boolean instant, boolean free, String notice, Auto auto) {
+	/** 自動で建てるの状態。 */
+	public enum AutoState {
+		/** 止まっている。 */
+		OFF,
+		/** 建てている。 */
+		RUNNING,
+		/** 材料が箱に無くて待っている。 */
+		WAITING,
+		/** 材料の箱が無い。 */
+		NO_CHEST
+	}
+
+	/**
+	 * 自動で建てる（R85）。
+	 *
+	 * @param available        使えるか（クリエイティブでなく、速さが 0 でない）
+	 * @param state            状態
+	 * @param speed            1秒に置くブロックの数
+	 * @param remainingSeconds 残りの時間（秒。合っていないマスの数 ÷ 速さ）
+	 * @param waitingItem      待っている材料のアイテムの ID（無ければ空）
+	 */
+	public record Auto(boolean available, AutoState state, double speed, int remainingSeconds, String waitingItem) {
+		public static final Auto NONE = new Auto(false, AutoState.OFF, 0, 0, "");
+
+		/** 動いているか（待っている・箱が無い時も含む）。 */
+		public boolean running() {
+			return state != AutoState.OFF;
+		}
+	}
+
 	/** 画面に出す材料の数の上（多い順）。 */
 	public static final int MATERIAL_LIMIT = 64;
 
@@ -55,6 +86,11 @@ public record MarkerView(BlueprintComponent blueprint, int matched, int total, L
 		buf.writeBoolean(v.instant);
 		buf.writeBoolean(v.free);
 		buf.writeUtf(v.notice, 128);
+		buf.writeBoolean(v.auto.available());
+		buf.writeEnum(v.auto.state());
+		buf.writeDouble(v.auto.speed());
+		buf.writeVarInt(v.auto.remainingSeconds());
+		buf.writeUtf(v.auto.waitingItem(), 256);
 	}
 
 	private static MarkerView read(RegistryFriendlyByteBuf buf) {
@@ -67,6 +103,7 @@ public record MarkerView(BlueprintComponent blueprint, int matched, int total, L
 		boolean instant = buf.readBoolean();
 		boolean free = buf.readBoolean();
 		String notice = buf.readUtf(128);
-		return new MarkerView(bp, matched, total, materials, instant, free, notice);
+		Auto auto = new Auto(buf.readBoolean(), buf.readEnum(AutoState.class), buf.readDouble(), buf.readVarInt(), buf.readUtf(256));
+		return new MarkerView(bp, matched, total, materials, instant, free, notice, auto);
 	}
 }

@@ -113,6 +113,13 @@ class HouseFixRulesTest {
 		assertTrue(onDoor.along >= 1 && onDoor.along <= 7);
 		assertEquals(1, onCorner.along);
 
+		// a window right beside the door also moves away (not adjacent to the door)
+		p.windows.clear();
+		Window beside = new Window(Wall.FRONT, 0, p.doorAlong - 1, 1, 1);
+		p.windows.add(beside);
+		assertTrue(new WindowsAvoid().apply(p));
+		assertTrue(p.windows.isEmpty() || Math.abs(beside.along - p.doorAlong) >= 2, "扉のすぐ横に窓を置かない");
+
 		p.windows.clear();
 		p.windows.addAll(List.of(new Window(Wall.LEFT, 0, 1, 1, 1), new Window(Wall.LEFT, 0, 2, 1, 1), new Window(Wall.LEFT, 0, 4, 1, 1)));
 		assertTrue(new WindowSpacing().apply(p));

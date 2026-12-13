@@ -57,7 +57,7 @@ public class BlueprintServerTests {
 		Definitions defs = Definitions.current();
 		helper.assertTrue(defs.kind(COTTAGE).isPresent(), "cottage is not loaded");
 		helper.assertTrue(defs.kind(TOWER).isPresent(), "tower is not loaded");
-		helper.assertValueEqual(defs.palettes().size(), 26, "palettes"); // バイオーム 9・様式 17（R62）
+		helper.assertValueEqual(defs.palettes().size(), 27, "palettes"); // バイオーム 9・様式 18（R62・R87）
 		helper.assertTrue(defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).isPresent(), "plains is not loaded");
 		helper.succeed();
 	}

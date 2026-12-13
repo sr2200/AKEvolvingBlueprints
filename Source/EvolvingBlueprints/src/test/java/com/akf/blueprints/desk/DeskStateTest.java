@@ -645,4 +645,38 @@ class DeskStateTest {
 		desk.setPick(defs, "wall", oak, false);
 		assertTrue(desk.materialPicks().isEmpty());
 	}
+
+	/** T86：使わない材料（R89）を選ぶと今の案から外れ、保存しても残り、設計図にも写る。正しくない物と 65 個目は断る。 */
+	@Test
+	void avoidedMaterialsStick() {
+		var r0 = desk.resolve(defs).orElseThrow();
+		Identifier first = r0.palette().material("wall", 0).id();
+		Identifier glass = Identifier.fromNamespaceAndPath("ak_blueprints", "glass");
+		assertEquals(Optional.empty(), desk.setAvoid(defs, "wall", first, true));
+		assertEquals(Optional.empty(), desk.setAvoid(defs, "door", first, true));
+		assertEquals(Optional.empty(), desk.setAvoid(defs, "wall", glass, true));
+		assertEquals(java.util.List.of(first), desk.materialPicks().avoided("wall"));
+		var r = desk.resolve(defs).orElseThrow();
+		boolean any = false;
+		for (int i = 0; i < r0.palette().count("wall"); i++) any |= !r0.palette().material("wall", i).id().equals(first);
+		if (any) for (int i = 0; i < r.palette().count("wall"); i++) assertNotEquals(first, r.palette().material("wall", i).id());
+		assertEquals(desk.materialPicks(), desk.make(defs, 0, "", null).blueprint().materialPicks(), "設計図に写る");
+
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(desk.materialPicks(), loaded.materialPicks());
+
+		var pickable = defs.materials().values().stream().filter(com.akf.blueprints.data.MaterialPicks::pickable).map(m -> m.id()).toList();
+		int limit = com.akf.blueprints.data.MaterialPicks.AVOID_LIMIT;
+		if (pickable.size() > limit) {
+			for (int i = 0; i < limit; i++) desk.setAvoid(defs, "floor", pickable.get(i), true);
+			assertEquals(limit, desk.materialPicks().avoided("floor").size());
+			assertEquals(Optional.of(DeskState.Notice.AVOID_LIMIT), desk.setAvoid(defs, "floor", pickable.get(limit), true));
+		}
+		assertEquals(Optional.empty(), desk.clearPicks(defs, "floor"));
+		assertTrue(desk.materialPicks().avoided("floor").isEmpty());
+		desk.setAvoid(defs, "wall", first, false);
+		assertTrue(desk.materialPicks().isEmpty());
+	}
 }

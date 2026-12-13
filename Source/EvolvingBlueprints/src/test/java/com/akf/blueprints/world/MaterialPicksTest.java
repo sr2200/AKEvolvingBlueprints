@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.Block;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** T78・T80：机で選んだ使う材料（R84）。design.md 2.23。 */
+/** T78・T80：机で選んだ使う材料（R84）。T85：使わない材料（R89）。design.md 2.23・2.26。 */
 class MaterialPicksTest {
 	private static Definitions defs;
 	private static PaletteDef plains;
@@ -122,6 +122,74 @@ class MaterialPicksTest {
 		assertSame(p, p.with("floor", ids.getFirst(), true), "同じ物は足さない");
 		assertEquals(MaterialPicks.LIMIT - 1, p.with("floor", ids.getFirst(), false).get("floor").size());
 		assertTrue(p.cleared("floor").isEmpty());
+	}
+
+	/** T85：使わない材料（R89）は候補から外れる。使う材料を選んだ所では効かない。全部外れる時は外さない。縁取りは屋根と柱の使わない材料を合わせる。 */
+	@Test
+	void avoidedMaterialsAreRemoved() {
+		// 平原の壁の候補の1つ目を使わないにすると、どの番号でも出ない（ほかの候補は残る）
+		Identifier first = plains.material("wall", 0).id();
+		Set<Identifier> others = new HashSet<>();
+		for (int i = 0; i < plains.count("wall"); i++) others.add(plains.material("wall", i).id());
+		others.remove(first);
+		assertFalse(others.isEmpty(), "平原の壁の候補は2つ以上");
+		PaletteDef avoided = MaterialPicks.EMPTY.withAvoid("wall", first, true).applyTo(plains, defs.materials());
+		assertEquals(plains.count("wall"), avoided.count("wall"), "並びの数は元のまま");
+		for (int i = 0; i < plains.count("wall"); i++) {
+			assertNotEquals(first, avoided.material("wall", i).id());
+			assertTrue(others.contains(avoided.material("wall", i).id()));
+		}
+		for (int i = 0; i < plains.count("wall_mix_mat"); i++) assertNotEquals(first, avoided.material("wall_mix_mat", i).id(), "壁に混ぜる材料も");
+		for (int i = 0; i < plains.count("roof_mat"); i++) assertEquals(plains.material("roof_mat", i), avoided.material("roof_mat", i), "ほかの所は変わらない");
+
+		// 全部を使わないにすると、外さない（材料が無くならない）
+		MaterialPicks all = MaterialPicks.EMPTY;
+		for (int i = 0; i < plains.count("roof_mat"); i++) all = all.withAvoid("roof", plains.material("roof_mat", i).id(), true);
+		assertEquals(plains.roles().get("roof_mat"), all.applyTo(plains, defs.materials()).roles().get("roof_mat"));
+
+		// 使う材料を選んだ所は、使う材料が先
+		PaletteDef both = picks("wall", "oak", "cobblestone").withAvoid("wall", id("birch"), true).applyTo(plains, defs.materials());
+		Set<String> walls = new HashSet<>();
+		for (int i = 0; i < plains.count("wall"); i++) walls.add(both.material("wall", i).id().getPath());
+		assertEquals(Set.of("oak", "cobblestone"), walls);
+
+		// 縁取りは屋根と柱の使わない材料を合わせて外す
+		Identifier trim0 = plains.material("trim_mat", 0).id();
+		PaletteDef trim = MaterialPicks.EMPTY.withAvoid("frame", trim0, true).applyTo(plains, defs.materials());
+		for (int i = 0; i < plains.count("trim_mat"); i++) assertNotEquals(trim0, trim.material("trim_mat", i).id());
+	}
+
+	@Test
+	void avoidedWallMaterialsAreSkippedByColors() {
+		int red = defs.colors().stream().filter(c -> c.id().getPath().equals("red")).findFirst().orElseThrow().index();
+		Genome redWall = Genome.of(Map.of("main_color", red));
+		PaletteDef base = plains.colored(redWall);
+		Identifier first = base.material("wall", 0).id();
+		Set<Identifier> reds = new HashSet<>();
+		for (int i = 0; i < base.count("wall"); i++) reds.add(base.material("wall", i).id());
+		if (reds.size() < 2) return; // 赤の候補が1つしか無ければ、外さないのが正しい
+		PaletteDef avoided = MaterialPicks.EMPTY.withAvoid("wall", first, true).applyTo(plains, defs.materials()).colored(redWall);
+		for (int i = 0; i < avoided.count("wall"); i++) assertNotEquals(first, avoided.material("wall", i).id(), "色の候補からも外れる");
+	}
+
+	@Test
+	void useAndAvoidExcludeEachOther() {
+		MaterialPicks p = picks("wall", "oak").withAvoid("wall", id("oak"), true);
+		assertTrue(p.get("wall").isEmpty(), "使わないにすると使うから外れる");
+		assertEquals(List.of(id("oak")), p.avoided("wall"));
+		p = p.with("wall", id("oak"), true);
+		assertEquals(List.of(id("oak")), p.get("wall"));
+		assertTrue(p.avoided("wall").isEmpty(), "使うにすると使わないから外れる");
+		MaterialPicks a = MaterialPicks.EMPTY.withAvoid("roof", id("spruce"), true);
+		assertFalse(a.isEmpty());
+		assertTrue(a.cleared("roof").isEmpty(), "おまかせで使わない材料も外れる");
+		// 保存の形：使わない材料は avoid_ の名前。使う材料だけの前の形も読める
+		MaterialPicks both = picks("wall", "oak").withAvoid("roof", id("spruce"), true);
+		var json = MaterialPicks.CODEC.encodeStart(JsonOps.INSTANCE, both).getOrThrow();
+		assertTrue(json.getAsJsonObject().has("avoid_roof"), json.toString());
+		assertEquals(both, MaterialPicks.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+		json.getAsJsonObject().remove("avoid_roof");
+		assertEquals(picks("wall", "oak"), MaterialPicks.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
 	}
 
 	/** T80：設計図に入れて保存・読み直しでき、組み立てると選んだ材料のブロックになる。前の形の設計図も読める。 */

@@ -172,12 +172,30 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		v.ratings.forEach(x -> buf.writeVarInt(x + 2));
 		buf.writeVarInt(v.themes.size());
 		v.themes.forEach(t -> buf.writeUtf(t, 64));
-		buf.writeVarInt(v.materialPicks.picks().size());
-		v.materialPicks.picks().forEach((part, ids) -> {
+		writePicks(buf, v.materialPicks.picks());
+		writePicks(buf, v.materialPicks.avoid()); // 使わない材料（R89）
+	}
+
+	private static void writePicks(RegistryFriendlyByteBuf buf, Map<String, List<Identifier>> picks) {
+		buf.writeVarInt(picks.size());
+		picks.forEach((part, ids) -> {
 			buf.writeUtf(part, 16);
 			buf.writeVarInt(ids.size());
 			ids.forEach(buf::writeIdentifier);
 		});
+	}
+
+	private static Map<String, List<Identifier>> readPicks(RegistryFriendlyByteBuf buf, int limit) {
+		int pc = Math.min(com.akf.blueprints.data.MaterialPicks.PARTS.size(), buf.readVarInt());
+		Map<String, List<Identifier>> picks = new java.util.LinkedHashMap<>();
+		for (int i = 0; i < pc; i++) {
+			String part = buf.readUtf(16);
+			int n = Math.min(limit, buf.readVarInt());
+			List<Identifier> ids = new ArrayList<>(n);
+			for (int j = 0; j < n; j++) ids.add(buf.readIdentifier());
+			picks.put(part, ids);
+		}
+		return picks;
 	}
 
 	private static void writeGenome(RegistryFriendlyByteBuf buf, Genome g) {
@@ -238,16 +256,9 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		int tc = Math.min(64, buf.readVarInt());
 		List<String> themes = new ArrayList<>(tc);
 		for (int i = 0; i < tc; i++) themes.add(buf.readUtf(64));
-		int pc = Math.min(com.akf.blueprints.data.MaterialPicks.PARTS.size(), buf.readVarInt());
-		Map<String, List<Identifier>> picks = new java.util.LinkedHashMap<>();
-		for (int i = 0; i < pc; i++) {
-			String part = buf.readUtf(16);
-			int n = Math.min(com.akf.blueprints.data.MaterialPicks.LIMIT, buf.readVarInt());
-			List<Identifier> ids = new ArrayList<>(n);
-			for (int j = 0; j < n; j++) ids.add(buf.readIdentifier());
-			picks.put(part, ids);
-		}
+		Map<String, List<Identifier>> picks = readPicks(buf, com.akf.blueprints.data.MaterialPicks.LIMIT);
+		Map<String, List<Identifier>> avoid = readPicks(buf, com.akf.blueprints.data.MaterialPicks.AVOID_LIMIT);
 		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice,
-				parent, origins, fixed, second, members, ratings, themes, new com.akf.blueprints.data.MaterialPicks(picks));
+				parent, origins, fixed, second, members, ratings, themes, new com.akf.blueprints.data.MaterialPicks(picks, avoid));
 	}
 }

@@ -1,0 +1,41 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "ak_trade_expansion"
+      ]
+    }
+  ],
+  "item": "ak_blueprints:blueprint",
+  "components": {
+    "ak_blueprints:blueprint": {
+      "data_version": 1,
+      "kind": "ak_blueprints:tower",
+      "palette": "ak_blueprints:savanna",
+      "genes": {
+        "plan": 1,
+        "girth": 9,
+        "height": 18,
+        "taper": 3,
+        "roof_shape": 2,
+        "slit_gap": 2,
+        "planters": 1
+      },
+      "site": {
+        "width": 13,
+        "depth": 13,
+        "height": 26
+      },
+      "name": "sample.ak_blueprints.savanna_spire",
+      "sample": true
+    }
+  },
+  "base_price": 620,
+  "elasticity": 8,
+  "target_stock": 2,
+  "max_stock": 4,
+  "restock_per_day": 0.5,
+  "buy": true,
+  "sell": false
+}

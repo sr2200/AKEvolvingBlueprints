@@ -41,6 +41,12 @@ repositories {
 		forRepository { maven { url = "https://api.modrinth.com/maven" } }
 		filter { includeGroup "maven.modrinth" }
 	}
+	// AK Trade Expansion (optional integration, Docs/design.md 8): "gradlew publishToMavenLocal" in that project; the CI
+	// downloads its API jar from that project's GitHub Release (.github/workflows).
+	exclusiveContent {
+		forRepository { mavenLocal() }
+		filter { includeGroup "com.akf.tradeexpansion" }
+	}
 }
 
 loom {
@@ -131,6 +137,14 @@ dependencies {
 	if (project.hasProperty("litematica")) {
 		localRuntime "maven.modrinth:litematica:${project.litematica_version}"
 		localRuntime "maven.modrinth:malilib:${project.malilib_version}"
+	}
+
+	// Optional: AK Trade Expansion (Docs/design.md 8). Only its public API (com.akf.tradeexpansion.api) is used, and only
+	// when it is loaded (compat/trade). With -PtradeExpansion, runClient / runServer / the game tests load the whole mod.
+	compileOnly("com.akf.tradeexpansion:ak_trade_expansion:${project.trade_expansion_version}:api") { transitive = false }
+	gametestCompileOnly("com.akf.tradeexpansion:ak_trade_expansion:${project.trade_expansion_version}:api") { transitive = false }
+	if (project.hasProperty("tradeExpansion")) {
+		localRuntime("com.akf.tradeexpansion:ak_trade_expansion:${project.trade_expansion_version}") { transitive = false }
 	}
 
 	// Unit tests for the Minecraft-independent code (core/, config, language files).

@@ -1,0 +1,54 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "ak_trade_expansion"
+      ]
+    }
+  ],
+  "kind": "ak_blueprints:architect",
+  "order": 31,
+  "icon": "ak_blueprints:drafting_desk",
+  "cost": 2000,
+  "structure": "ak_blueprints:architect",
+  "wanted": [
+    {
+      "item": "minecraft:paper",
+      "count": 32,
+      "value": 1
+    },
+    {
+      "item": "minecraft:cartography_table",
+      "count": 2,
+      "value": 8
+    },
+    {
+      "tag": "minecraft:planks",
+      "count": 48,
+      "value": 1
+    },
+    {
+      "item": "minecraft:glass_pane",
+      "count": 16,
+      "value": 1
+    }
+  ],
+  "effects": 1,
+  "perk": "development",
+  "tab": "town",
+  "bonus": {
+    "goods": [
+      "ak_blueprints:sample_cherry_villa",
+      "ak_blueprints:sample_desert_courtyard",
+      "ak_blueprints:sample_medieval_tower_house",
+      "ak_blueprints:sample_nordic_lighthouse",
+      "ak_blueprints:sample_plains_barn",
+      "ak_blueprints:sample_plains_farmhouse",
+      "ak_blueprints:sample_savanna_spire",
+      "ak_blueprints:sample_snowy_lodge",
+      "ak_blueprints:sample_taiga_watchtower"
+    ],
+    "extra_goods": 3
+  }
+}

@@ -486,6 +486,19 @@
 - [x] R89：`MaterialPicks` に使わない材料（保存は `avoid_<所>`）、`PaletteDef` で外す（色の候補からも）、机の `avoid` の操作、`DeskView` で送る、画面（押すたびに使う → 使わない → 選ばない）。T85・T86。言語ファイル・README・`CHANGES.md`（2026-12-13）
 - [ ] ゲームの中で、使わない材料の見た目と、押して変わる順が分かりやすいかを確かめる
 
+## 段階22：AK Trade Expansion との連携（R90〜R92、design.md 8.1。0.4.0 で出す予定）
+
+2026-12-13 にユーザーが ideas.md の I21 から決めた（ブランチ `feature/trade-expansion`）。Trade Expansion 側（村の建物を設計図の見た目で建てる仕組み `FacilityLook`、その設計書 N-13・S-9）は、Trade Expansion のブランチ `feature/blueprints-link` で作った。
+
+- [x] `build.gradle`・`gradle.properties`：Trade Expansion の API を `compileOnly`（`trade_expansion_version`）。`-PtradeExpansion` で本体も読み込む。CI（`build.yml`・`release.yml`）は Trade Expansion の GitHub Release から API の jar を落とす
+- [x] R90：見本の設計図の商品 9つ（`ak_trade_expansion/goods/sample_*.json`）
+- [x] R91：設計士の事務所の定義（`ak_trade_expansion/facility/architect.json`）と構造物 5つ（`tools/structures/genarchitect.js`）、言語ファイル
+- [x] R92：`world/BlueprintStructure`（設計図 → 構造物）、`compat/trade/TradeCompat`・`TradeIntegration`（`FacilityLook` の登録。事務所の無い市場では断る）
+- [x] T87（`BlueprintServerTests`）・T88（`TradeDataTest`）・T89（`TradeServerTests`、`-PtradeExpansion` の時だけ中身を確かめる）。2026-12-13 に `runGameTest` を Trade Expansion ありとなしで流し、どちらも 20 件通った
+- [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md`
+- [ ] Trade Expansion のこの仕組みの入った版を出して、`trade_expansion_version` をその版にする（今は手元の `0.5.1-dev.9+26.4`。CI はその版の GitHub Release の API の jar が無いと通らない）
+- [ ] ゲームの中で確かめる（`gradlew runClient -PtradeExpansion`）：事務所を建てる・見本の設計図を買う・設計図の見た目で倉庫などを建てる（看板の場所・扉の向き・大きい家）
+
 ## 段階16：Minecraft 26.4 に上げる（0.3.0 の前）
 
 2026-12-07 にユーザーが決めた。段階15 を 26.3 で作った後、26.4 の正式版が出たら（2〜3日後の予定）上げ、0.3.0 として出す。直す所は `../Minecraft26.4移行ガイド.md` の 2章（ビルド設定）と 12章（この Mod で直す所。2026-12-06 に 26.4-rc-1 で調べた）。正式版で版の番号だけ確かめ直す。

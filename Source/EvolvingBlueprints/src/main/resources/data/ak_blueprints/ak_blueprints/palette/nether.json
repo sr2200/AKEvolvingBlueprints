@@ -18,15 +18,19 @@
 			"ak_blueprints:polished_blackstone",
 			"ak_blueprints:blackstone",
 			"ak_blueprints:stripped_warped",
-			"ak_blueprints:warped"
+			"ak_blueprints:warped",
+			"ak_blueprints:crimson_hyphae",
+			"ak_blueprints:warped_hyphae"
 		],
 		"frame": [
 			"ak_blueprints:crimson",
-			"ak_blueprints:stripped_crimson",
+			"ak_blueprints:stripped_crimson_stem",
 			"ak_blueprints:warped",
-			"ak_blueprints:stripped_warped",
+			"ak_blueprints:stripped_warped_stem",
 			"ak_blueprints:polished_blackstone_bricks",
-			"ak_blueprints:polished_basalt"
+			"ak_blueprints:polished_basalt",
+			"ak_blueprints:crimson_stem",
+			"ak_blueprints:warped_stem"
 		],
 		"roof_mat": [
 			"ak_blueprints:nether_bricks",

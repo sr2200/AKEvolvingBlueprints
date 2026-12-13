@@ -48,7 +48,7 @@
 		"frame": [
 			"ak_blueprints:stone_bricks",
 			"ak_blueprints:smooth_stone",
-			"ak_blueprints:stripped_oak"
+			"ak_blueprints:stripped_oak_log"
 		],
 		"roof_mat": [
 			"ak_blueprints:polished_deepslate",

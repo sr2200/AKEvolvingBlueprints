@@ -44,12 +44,14 @@
 		"wall": [
 			"ak_blueprints:bamboo",
 			"ak_blueprints:stripped_bamboo",
-			"ak_blueprints:jungle"
+			"ak_blueprints:jungle",
+			"ak_blueprints:bamboo_block"
 		],
 		"frame": [
 			"ak_blueprints:jungle",
-			"ak_blueprints:stripped_jungle",
-			"ak_blueprints:bamboo_mosaic"
+			"ak_blueprints:stripped_jungle_log",
+			"ak_blueprints:bamboo_mosaic",
+			"ak_blueprints:bamboo_block"
 		],
 		"roof_mat": [
 			"ak_blueprints:hay",

@@ -1,0 +1,10 @@
+{
+	"block": "minecraft:poplar_planks",
+	"stairs": "minecraft:poplar_stairs",
+	"slab": "minecraft:poplar_slab",
+	"pillar": "minecraft:poplar_log",
+	"door": "minecraft:poplar_door",
+	"trapdoor": "minecraft:poplar_trapdoor",
+	"fence": "minecraft:poplar_fence",
+	"fence_gate": "minecraft:poplar_fence_gate"
+}

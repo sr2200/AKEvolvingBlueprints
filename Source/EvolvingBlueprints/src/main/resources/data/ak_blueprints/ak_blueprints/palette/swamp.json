@@ -18,15 +18,18 @@
 			"ak_blueprints:packed_mud",
 			"ak_blueprints:mud_bricks",
 			"ak_blueprints:mossy_cobblestone",
-			"ak_blueprints:tuff"
+			"ak_blueprints:tuff",
+			"ak_blueprints:mangrove_log",
+			"ak_blueprints:mangrove_wood"
 		],
 		"frame": [
 			"ak_blueprints:mangrove",
-			"ak_blueprints:stripped_mangrove",
+			"ak_blueprints:stripped_mangrove_log",
 			"ak_blueprints:dark_oak",
-			"ak_blueprints:stripped_dark_oak",
+			"ak_blueprints:stripped_dark_oak_log",
 			"ak_blueprints:oak",
-			"ak_blueprints:spruce"
+			"ak_blueprints:spruce",
+			"ak_blueprints:mangrove_log"
 		],
 		"roof_mat": [
 			"ak_blueprints:dark_oak",

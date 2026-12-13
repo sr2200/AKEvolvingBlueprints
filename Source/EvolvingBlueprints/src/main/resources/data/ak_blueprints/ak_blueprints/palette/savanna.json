@@ -18,14 +18,16 @@
 			"ak_blueprints:packed_mud",
 			"ak_blueprints:mud_bricks",
 			"ak_blueprints:smooth_red_sandstone",
-			"ak_blueprints:oak"
+			"ak_blueprints:oak",
+			"ak_blueprints:acacia_wood"
 		],
 		"frame": [
 			"ak_blueprints:acacia",
-			"ak_blueprints:stripped_acacia",
+			"ak_blueprints:stripped_acacia_log",
 			"ak_blueprints:dark_oak",
-			"ak_blueprints:stripped_dark_oak",
-			"ak_blueprints:oak"
+			"ak_blueprints:stripped_dark_oak_log",
+			"ak_blueprints:oak",
+			"ak_blueprints:acacia_log"
 		],
 		"roof_mat": [
 			"ak_blueprints:acacia",

@@ -23,8 +23,10 @@ public final class DeskMeshes {
 	/** 覚えておく数（古いものから捨てる）。 */
 	private static final int LIMIT = 48;
 
-	/** 組み立てた案：立体・大きさ・要るブロックの数の目安。 */
-	public record Built(BlockMesh mesh, int width, int depth, int height, int blocks) {
+	/**
+	 * 組み立てた案：立体・大きさ・要るブロックの数の目安・要る材料（アイテムの ID → 数。多い順。R88）。
+	 */
+	public record Built(BlockMesh mesh, int width, int depth, int height, int blocks, Map<String, Integer> materials) {
 	}
 
 	private record Key(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome, List<BlueprintComponent> members,
@@ -74,7 +76,8 @@ public final class DeskMeshes {
 		BlueprintStates st = BlueprintStates.of(b);
 		int w = st.width(), h = st.height(), d = st.depth();
 		BlockMesh mesh = BlockMesh.build(w, h, d, st::get);
-		int blocks = b.requiredMaterials().values().stream().mapToInt(Integer::intValue).sum();
-		return Optional.of(new Built(mesh, w, d, h, blocks));
+		Map<String, Integer> materials = java.util.Collections.unmodifiableMap(b.requiredMaterials());
+		int blocks = materials.values().stream().mapToInt(Integer::intValue).sum();
+		return Optional.of(new Built(mesh, w, d, h, blocks, materials));
 	}
 }

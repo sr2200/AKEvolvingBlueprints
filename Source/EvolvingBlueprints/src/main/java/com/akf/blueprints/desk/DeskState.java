@@ -47,7 +47,7 @@ import org.jspecify.annotations.Nullable;
 public final class DeskState {
 	/** 断った訳。画面の下に出す（翻訳キー {@code screen.ak_blueprints.desk.notice.<名前>}）。 */
 	public enum Notice {
-		NO_SELECTION, TOO_MANY, ALL_LOCKED, KIND_MISMATCH, NO_KIND, INPUT_UNKNOWN_KIND, NO_HISTORY, NOT_CANDIDATE, NO_PAPER, NO_INPUT, NO_MEMBERS, PICK_LIMIT;
+		NO_SELECTION, TOO_MANY, ALL_LOCKED, KIND_MISMATCH, NO_KIND, INPUT_UNKNOWN_KIND, NO_HISTORY, NOT_CANDIDATE, NO_PAPER, NO_INPUT, NO_MEMBERS, PICK_LIMIT, AVOID_LIMIT;
 
 		public String key() {
 			return "screen.ak_blueprints.desk.notice." + name().toLowerCase(Locale.ROOT);
@@ -665,7 +665,21 @@ public final class DeskState {
 		return changePicks(defs, materialPicks.with(part, material, add));
 	}
 
-	/** 1つの所の選んだ材料を全部外す（おまかせ。R84）。 */
+	/**
+	 * 使わない材料を1つ足す・外す（R89、design.md 2.26）。足すと、その所の使う材料からは外れる。材料の一式に無い・ガラスなら何もしない。
+	 * 1つの所に {@link MaterialPicks#AVOID_LIMIT} を超えて足す時は断る。
+	 */
+	public Optional<Notice> setAvoid(Definitions defs, String part, Identifier material, boolean add) {
+		if (!MaterialPicks.PARTS.contains(part)) return Optional.empty();
+		MaterialDef m = defs.materials().get(material);
+		if (add && (m == null || !MaterialPicks.pickable(m))) return Optional.empty();
+		if (add && !materialPicks.avoided(part).contains(material) && materialPicks.avoided(part).size() >= MaterialPicks.AVOID_LIMIT) {
+			return Optional.of(Notice.AVOID_LIMIT);
+		}
+		return changePicks(defs, materialPicks.withAvoid(part, material, add));
+	}
+
+	/** 1つの所の選んだ材料（使う・使わない）を全部外す（おまかせ。R84・R89）。 */
 	public Optional<Notice> clearPicks(Definitions defs, String part) {
 		return changePicks(defs, materialPicks.cleared(part));
 	}

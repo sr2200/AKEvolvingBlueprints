@@ -141,7 +141,12 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 				Identifier id = parts.length == 2 ? Identifier.tryParse(parts[1]) : null;
 				yield id == null ? Optional.<Notice>empty() : state.setPick(defs, parts[0], id, a != 0);
 			}
-			case "pick_clear" -> state.clearPicks(defs, text); // 1つの所をおまかせに戻す（R84）
+			case "avoid" -> { // 使わない材料（R89）：text は「所 材料の ID」、a は 1 で足す・0 で外す
+				String[] parts = text.split(" ", 2);
+				Identifier id = parts.length == 2 ? Identifier.tryParse(parts[1]) : null;
+				yield id == null ? Optional.<Notice>empty() : state.setAvoid(defs, parts[0], id, a != 0);
+			}
+			case "pick_clear" -> state.clearPicks(defs, text); // 1つの所をおまかせに戻す（R84。使わない材料も外す）
 			case "site" -> {
 				state.setSite(defs, a, b, c);
 				yield Optional.empty();

@@ -33,10 +33,11 @@ import net.minecraft.world.level.biome.Biome;
  * @param colors     自由に選ぶ時に出してよい色の ID（空なら全部。R63）
  * @param colorTable 色の一覧（番号の順。読み込みで付ける。R63）。空なら色の遺伝子は効かない
  * @param picks      机で選んだ材料（材料の遺伝子 → 材料。R84）。{@link #picked} で付ける。{@code roles} はもう選んだ材料でしぼってある
+ * @param avoid      机で「使わない」にした材料（材料の遺伝子 → 材料。R89）。{@link #picked} で付ける。{@code roles} からはもう外してある
  */
 public record PaletteDef(Identifier id, List<String> biomes, int priority, DecorationDef decoration, Map<String, List<MaterialDef>> roles,
 		Group group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors, List<ColorDef> colorTable,
-		Map<String, List<MaterialDef>> picks) {
+		Map<String, List<MaterialDef>> picks, Map<String, List<MaterialDef>> avoid) {
 	/** {@code order} を省いた時の値。 */
 	public static final int DEFAULT_ORDER = 1000;
 
@@ -66,6 +67,13 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 		this(id, biomes, priority, decoration, roles, Group.BIOME, DEFAULT_ORDER, Map.of(), List.of(), List.of());
 	}
 
+	/** 使わない材料の無い組（段階19 の形）。 */
+	public PaletteDef(Identifier id, List<String> biomes, int priority, DecorationDef decoration, Map<String, List<MaterialDef>> roles,
+			Group group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors, List<ColorDef> colorTable,
+			Map<String, List<MaterialDef>> picks) {
+		this(id, biomes, priority, decoration, roles, group, order, weights, colors, colorTable, picks, Map.of());
+	}
+
 	/** 材料を選んでいない組（段階18 までの形）。 */
 	public PaletteDef(Identifier id, List<String> biomes, int priority, DecorationDef decoration, Map<String, List<MaterialDef>> roles,
 			Group group, int order, Map<String, Map<String, List<Integer>>> weights, List<String> colors, List<ColorDef> colorTable) {
@@ -87,6 +95,11 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 			if (list != null && !list.isEmpty()) p.put(gene, List.copyOf(list));
 		});
 		picks = Collections.unmodifiableMap(p);
+		Map<String, List<MaterialDef>> av = new LinkedHashMap<>();
+		if (avoid != null) avoid.forEach((gene, list) -> {
+			if (list != null && !list.isEmpty()) av.put(gene, List.copyOf(list));
+		});
+		avoid = Collections.unmodifiableMap(av);
 		Map<String, Map<String, List<Integer>>> w = new LinkedHashMap<>();
 		weights.forEach((kind, genes) -> {
 			Map<String, List<Integer>> m = new LinkedHashMap<>();
@@ -161,14 +174,15 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 		if (main != null) {
 			// 壁の材料を選んでいれば、選んだ材料を優先する（選んだうち色に合う物。無ければ色は効かない。R84）
 			List<MaterialDef> picked = picks.get("wall");
-			if (picked == null) r.put("wall", narrow(roles.get("wall"), main.wall()));
+			// 使わない材料（R89）は色の候補からも外す（全部外れる時は外さない）
+			if (picked == null) r.put("wall", narrow(roles.get("wall"), without(main.wall(), avoid.getOrDefault("wall", List.of()))));
 			else {
 				List<MaterialDef> both = picked.stream().filter(main.wall()::contains).toList();
 				if (!both.isEmpty()) r.put("wall", repeat(both, roles.get("wall").size()));
 			}
 		}
 		if (accent != null) r.put("accent", narrow(roles.get("accent"), accent.accent()));
-		return new PaletteDef(id, biomes, priority, decoration, r, group, order, weights, colors, colorTable, picks);
+		return new PaletteDef(id, biomes, priority, decoration, r, group, order, weights, colors, colorTable, picks, avoid);
 	}
 
 	/**
@@ -178,13 +192,36 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 	 * @param chosen 材料の遺伝子 → 選んだ材料（{@link MaterialPicks#resolve}）
 	 */
 	public PaletteDef picked(Map<String, List<MaterialDef>> chosen) {
-		if (chosen.isEmpty()) return this;
+		return picked(chosen, Map.of());
+	}
+
+	/**
+	 * 使う材料（{@link #picked(Map)}）と使わない材料（R89、design.md 2.26）でしぼった組。使う材料を選んでいない遺伝子は、候補から使わない材料を外し、
+	 * 残りのくり返しにする（並びの数は元のまま）。全部外れてしまう時は外さない。使う材料を選んだ遺伝子は、使う材料が先（使わない材料は効かない）。
+	 *
+	 * @param avoided 材料の遺伝子 → 使わない材料（{@link MaterialPicks#resolveAvoid}）
+	 */
+	public PaletteDef picked(Map<String, List<MaterialDef>> chosen, Map<String, List<MaterialDef>> avoided) {
+		if (chosen.isEmpty() && avoided.isEmpty()) return this;
 		Map<String, List<MaterialDef>> r = new LinkedHashMap<>(roles);
 		chosen.forEach((gene, list) -> {
 			List<MaterialDef> now = roles.get(gene);
 			if (now != null && !list.isEmpty()) r.put(gene, repeat(list, now.size()));
 		});
-		return new PaletteDef(id, biomes, priority, decoration, r, group, order, weights, colors, colorTable, chosen);
+		avoided.forEach((gene, list) -> {
+			List<MaterialDef> now = roles.get(gene);
+			if (now == null || chosen.containsKey(gene)) return;
+			List<MaterialDef> rest = without(now, list);
+			if (rest != now) r.put(gene, repeat(rest, now.size()));
+		});
+		return new PaletteDef(id, biomes, priority, decoration, r, group, order, weights, colors, colorTable, chosen, avoided);
+	}
+
+	/** {@code list} から {@code avoid} を外した並び。何も外れない・全部外れる時は {@code list} のまま。 */
+	private static List<MaterialDef> without(List<MaterialDef> list, List<MaterialDef> avoid) {
+		if (avoid.isEmpty()) return list;
+		List<MaterialDef> rest = list.stream().filter(m -> !avoid.contains(m)).toList();
+		return rest.isEmpty() || rest.size() == list.size() ? list : rest;
 	}
 
 	private static List<MaterialDef> repeat(List<MaterialDef> list, int size) {

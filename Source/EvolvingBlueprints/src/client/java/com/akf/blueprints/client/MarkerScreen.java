@@ -20,12 +20,13 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 建築の印の画面（design.md 4.3、R20・R22）：設計図の名前、完成の割合、要る材料と残りの数、表示する高さ、「一度に建てる」。
+ * 建築の印の画面（design.md 4.3、R20・R22・R85）：設計図の名前、完成の割合、要る材料と残りの数、表示する高さ、
+ * 「一度に建てる」（クリエイティブ）か「自動で建てる」と進み具合（サバイバル、design.md 2.24）。
  * 中身はサーバーが数えて送る（{@link MarkerMenu#view()}）。表示する高さはクライアントだけのもの（{@link BuildGhosts}）。
  */
 public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	private static final int W = 240;
-	private static final int H = 206;
+	private static final int H = 218;
 	private static final int ROW_H = 16;
 	private static final int LIST_TOP = 62;
 	private static final int LIST_ROW = 18;
@@ -34,6 +35,7 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	private static final int MUTED = 0xFFA0A0A0;
 	private static final int DONE = 0xFF80E080;
 	private static final int PANEL = 0xE0182028;
+	private static final int WARN = 0xFFFFC060;
 	/** 濃さの「−」「＋」と数の欄の幅。 */
 	private static final int OPACITY_W = 84;
 
@@ -57,7 +59,7 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	}
 
 	private int listRows() {
-		return (H - LIST_TOP - ROW_H - 26) / LIST_ROW;
+		return (H - LIST_TOP - ROW_H - 38) / LIST_ROW;
 	}
 
 	@Override
@@ -131,11 +133,34 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 		downButton.active = layer != null && layer > 0;
 		upButton.active = layer != null && layer < siteHeight() - 1;
 		MarkerView v = menu.view();
-		instantButton.setVisible(v != null && v.instant());
-		if (v != null) {
-			instantButton.setTooltip(Tooltip.create(Component.translatable(v.free() ? "screen.ak_blueprints.marker.instant.free"
-					: "screen.ak_blueprints.marker.instant.cost")));
+		instantButton.setVisible(v != null && (v.instant() || v.auto().available()));
+		if (v == null) return;
+		if (v.instant()) {
+			instantButton.setMessage(Component.translatable("screen.ak_blueprints.marker.instant"));
+			instantButton.setTooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.instant.free")));
+		} else if (v.auto().available()) {
+			instantButton.setMessage(Component.translatable(v.auto().running() ? "screen.ak_blueprints.marker.auto.stop" : "screen.ak_blueprints.marker.auto"));
+			instantButton.setTooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.auto.tooltip", speedText(v.auto().speed()))));
 		}
+	}
+
+	/** 速さ（2・2.5 など）。 */
+	private static String speedText(double speed) {
+		return speed == Math.rint(speed) ? String.valueOf((long) speed) : String.valueOf(Math.round(speed * 100) / 100.0);
+	}
+
+	/** 自動で建てるの進み具合（止まっていれば null）。 */
+	private static @Nullable Component autoStatus(MarkerView.Auto auto) {
+		return switch (auto.state()) {
+			case OFF -> null;
+			case RUNNING -> Component.translatable("screen.ak_blueprints.marker.auto.running", Math.max(1, (auto.remainingSeconds() + 59) / 60));
+			case WAITING -> {
+				Item item = BuiltInRegistries.ITEM.getOptional(Identifier.tryParse(auto.waitingItem())).orElse(null);
+				yield Component.translatable("screen.ak_blueprints.marker.auto.waiting",
+						item == null ? Component.literal(auto.waitingItem()) : new ItemStack(item).getHoverName());
+			}
+			case NO_CHEST -> Component.translatable("screen.ak_blueprints.marker.auto.no_chest");
+		};
 	}
 
 	@Override
@@ -185,10 +210,17 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 				g.setTooltipForNextFrame(font, new ItemStack(item).getHoverName(), mouseX, mouseY);
 			}
 		}
+		// 断った訳か、自動で建てるの進み具合（材料の一覧の下の1行。ボタンと重ならないように）
+		Component status = autoStatus(v.auto());
+		if (!v.notice().isEmpty()) {
+			g.text(font, font.plainSubstrByWidth(Component.translatable(v.notice()).getString(), W - 16), x0 + 8, y0 + H - 8 - ROW_H - 22, 0xFFFF7070);
+		} else if (status != null) {
+			g.text(font, font.plainSubstrByWidth(status.getString(), W - 16), x0 + 8, y0 + H - 8 - ROW_H - 22,
+					v.auto().state() == MarkerView.AutoState.RUNNING ? DONE : WARN);
+		}
 		if (list.size() > per) {
 			g.text(font, Component.translatable("screen.ak_blueprints.marker.scroll"), x0 + 8, y0 + H - 8 - ROW_H - 10, MUTED);
 		}
-		if (!v.notice().isEmpty()) g.text(font, Component.translatable(v.notice()), x0 + 8, y0 + H - 8 - 12, 0xFFFF7070);
 	}
 
 	@Override

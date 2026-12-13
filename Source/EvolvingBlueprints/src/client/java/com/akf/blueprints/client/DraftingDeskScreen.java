@@ -776,8 +776,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			boolean off = avoided.contains(id);
 			int bx = x0 + (k % cols) * PICK_CELL, by = gridTop + (k / cols) * PICK_CELL;
 			Component name = m.getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK).getName();
-			// 押すたびに：なし → 使う → 使わない → なし（R89）。使うが 16 なら、なし → 使わない
-			String next = on ? "avoid" : off ? "none" : !full ? "use" : "avoid";
+			// 押すたびに：なし → 使う → 使わない → なし（R89）。使うが 16 なら、なし → 使わない。使わないが上まであれば、使う → なし
+			String next = on ? (avoidFull ? "none" : "avoid") : off ? "none" : !full ? "use" : "avoid";
 			Component tip = on ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW)
 					: off ? Component.literal("× ").append(name).withStyle(ChatFormatting.RED) : name.copy();
 			tip = tip.copy().append("\n").append(Component.translatable(on ? "screen.ak_blueprints.desk.pick.state.use" : off ? "screen.ak_blueprints.desk.pick.state.avoid"
@@ -785,7 +785,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			tip = tip.copy().append("\n").append(Component.translatable("screen.ak_blueprints.desk.pick.next." + next).withStyle(ChatFormatting.DARK_GRAY));
 			if (!on && !off && full) tip = tip.copy().append("\n").append(Component.translatable("screen.ak_blueprints.desk.pick.full", com.akf.blueprints.data.MaterialPicks.LIMIT).withStyle(ChatFormatting.GRAY));
 			Button b = addRenderableWidget(Button.builder(Component.empty(), btn -> {
-				pendingPicks = on ? pendingPicks.withAvoid(pickPart, id, true)
+				pendingPicks = on ? (avoidFull ? pendingPicks.with(pickPart, id, false) : pendingPicks.withAvoid(pickPart, id, true))
 						: off ? pendingPicks.withAvoid(pickPart, id, false)
 						: !full ? pendingPicks.with(pickPart, id, true) : pendingPicks.withAvoid(pickPart, id, true);
 				openColorList();
@@ -803,7 +803,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			pendingFixed.forEach((gene, value) -> {
 				if (v.fixed(gene, autoValue(gene)) != value) send("color", gene, value, 0, 0);
 			});
-			// 使う材料（R84）と使わない材料（R89）：外す物を先に送る（16・64 までの数え方のため）
+			// 使う材料（R84）と使わない材料（R89）：外す物を先に送る（16・256 までの数え方のため）
 			for (String part : com.akf.blueprints.data.MaterialPicks.PARTS) {
 				List<Identifier> now = v.materialPicks().get(part), want = pendingPicks.get(part);
 				List<Identifier> nowOff = v.materialPicks().avoided(part), wantOff = pendingPicks.avoided(part);

@@ -548,7 +548,7 @@
 	"screen.ak_blueprints.desk.pick.next.use": "Click: use",
 	"screen.ak_blueprints.desk.pick.next.avoid": "Click: avoid",
 	"screen.ak_blueprints.desk.pick.next.none": "Click: not chosen",
-	"screen.ak_blueprints.desk.notice.avoid_limit": "A part can avoid up to 64 materials",
+	"screen.ak_blueprints.desk.notice.avoid_limit": "A part can avoid up to 256 materials",
 	"screen.ak_blueprints.desk.notice.pick_limit": "A part can have up to 16 materials",
 	"describe.ak_blueprints.base_mat.changed": "Foundation: %s → %s",
 	"describe.ak_blueprints.trim_mat.changed": "Trim: %s → %s",

@@ -24,7 +24,7 @@ public record MaterialPicks(Map<String, List<Identifier>> picks, Map<String, Lis
 	/** 1つの所に選べる数の上。 */
 	public static final int LIMIT = 16;
 	/** 1つの所に「使わない」にできる数の上（R89）。 */
-	public static final int AVOID_LIMIT = 64;
+	public static final int AVOID_LIMIT = 256;
 	/** 保存の形で、使わない材料の所の名前の頭（{@code avoid_wall} など。R89）。 */
 	public static final String AVOID_PREFIX = "avoid_";
 	public static final MaterialPicks EMPTY = new MaterialPicks(Map.of(), Map.of());

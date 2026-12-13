@@ -548,7 +548,7 @@
 	"screen.ak_blueprints.desk.pick.next.use": "押すと：使う",
 	"screen.ak_blueprints.desk.pick.next.avoid": "押すと：使わない",
 	"screen.ak_blueprints.desk.pick.next.none": "押すと：選ばない",
-	"screen.ak_blueprints.desk.notice.avoid_limit": "1つの所に「使わない」にできる材料は 64 までです",
+	"screen.ak_blueprints.desk.notice.avoid_limit": "1つの所に「使わない」にできる材料は 256 までです",
 	"screen.ak_blueprints.desk.notice.pick_limit": "1つの所に選べる材料は 16 までです",
 	"describe.ak_blueprints.base_mat.changed": "土台が%sから%sになった",
 	"describe.ak_blueprints.trim_mat.changed": "縁取りが%sから%sになった",

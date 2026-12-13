@@ -85,6 +85,17 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private boolean colorListOpen;
 	/** 色・屋根の小窓で選んでいる値（遺伝子 → 値。「決める」まで送らない。R67・R72）。 */
 	private final java.util.Map<String, Integer> pendingFixed = new java.util.HashMap<>();
+	/** 見た目の小窓で「使う材料」のタブを開いているか（R84）。 */
+	private boolean materialTab;
+	/** 使う材料の小窓で選んでいる材料（「決める」まで送らない。R84）。 */
+	private com.akf.blueprints.data.MaterialPicks pendingPicks = com.akf.blueprints.data.MaterialPicks.EMPTY;
+	/** 使う材料の小窓で開いている所（{@link com.akf.blueprints.data.MaterialPicks#PARTS}）と、材料の一覧のページ。 */
+	private String pickPart = "wall";
+	private int pickPage;
+	/** 使う材料の一覧の絵（{x, y, ItemStack, 選んだか}）。ボタンの上に描く。 */
+	private final List<Object[]> pickIcons = new ArrayList<>();
+	/** 材料の一覧の1マスの大きさ。 */
+	private static final int PICK_CELL = 20;
 	/** 比べる表示の「戻る」（R68）。 */
 	private @Nullable Button compareBack;
 	/** 敷地の数の欄の幅。 */
@@ -389,7 +400,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		var player = minecraft.player;
 		BlueprintComponent bp = new BlueprintComponent(BlueprintComponent.DATA_VERSION, v.kind(), v.palette(), v.candidates().get(slot),
 				new BlueprintComponent.SiteSize(v.width(), v.depth(), v.height()), nameBox.getValue().strip(),
-				Optional.of(new BlueprintComponent.Author(player.getUUID(), player.getPlainTextName())), v.generation(), List.of(), false);
+				Optional.of(new BlueprintComponent.Author(player.getUUID(), player.getPlainTextName())), v.generation(), List.of(), false, List.of(),
+				v.materialPicks());
 		LitematicExport.exportAndReport(bp);
 	}
 
@@ -542,6 +554,9 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		if (v == null) return;
 		pendingFixed.clear();
 		for (String gene : com.akf.blueprints.desk.DeskState.FIXABLE_GENES) pendingFixed.put(gene, v.fixed(gene, autoValue(gene)));
+		pendingPicks = v.materialPicks();
+		materialTab = false;
+		pickPage = 0;
 		openColorList();
 	}
 
@@ -558,9 +573,15 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		Definitions defs = ClientDefinitions.current();
 		Optional<KindDef> kind = defs.kind(v.kind());
 		if (kind.isEmpty()) return;
+		if (materialTab) {
+			openMaterialTab(v, defs);
+			addOkBack();
+			return;
+		}
 		// 種類に無い遺伝子の列も出し、「この種類では選べない」とだけ書く（列を消すと、どこで選ぶのか分からないため）
 		List<String> genes = com.akf.blueprints.desk.DeskState.FIXABLE_GENES;
-		int top = CARDS_TOP + 4 + font.lineHeight + 4;
+		int headerY = CARDS_TOP + 4;
+		int top = headerY + font.lineHeight + 4;
 		int bottom = cardsBottom() - ROW_H - 8; // 下に「決める」「戻る」
 		int fitRows = Math.max(1, (bottom - top) / (ROW_H + 2));
 		// 列ごとの値と、列の中のボタンの列数。幅はボタンの列数の割合で分ける（GUI が小さい時に名前が切れにくいように）
@@ -591,7 +612,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			int x = nextX;
 			nextX += subs[c] * unitW + M;
 			boolean roof = gene.equals(com.akf.blueprints.desk.DeskState.ROOF_SHAPE);
-			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.color." + (roof ? "roof" : gene.equals("main_color") ? "main" : "accent"), x});
+			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.color." + (roof ? "roof" : gene.equals("main_color") ? "main" : "accent"), x, headerY});
 			List<Integer> values = valuesOf.get(c);
 			int sub = subs[c];
 			int perColumn = (values.size() + sub - 1) / sub;
@@ -623,17 +644,124 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				});
 			}
 		}
-		// 決める・戻る（R67）
+		addOkBack();
+	}
+
+	/**
+	 * 見た目の小窓の下の段：左にタブ（色・屋根／使う材料。R84）、真ん中に「決める」「戻る」（R67。タブと重なる時はタブの右）。小窓を開いた印も立てる。
+	 */
+	private void addOkBack() {
+		int by = cardsBottom() - ROW_H - 4;
+		int tabX = M + 4;
+		for (boolean mat : new boolean[] {false, true}) {
+			Component name = Component.translatable(mat ? "screen.ak_blueprints.desk.look.materials" : "screen.ak_blueprints.desk.look.colors");
+			Component label = mat == materialTab ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
+			int w = fit(label, 60);
+			kindListButtons.add(addRenderableWidget(Button.builder(label, b -> {
+				materialTab = mat;
+				openColorList();
+			}).bounds(tabX, by, w, ROW_H).build()));
+			tabX += w + 4;
+		}
 		Component okText = Component.translatable("screen.ak_blueprints.desk.color.ok");
 		Component backText = Component.translatable("screen.ak_blueprints.desk.color.back");
 		int okW = fit(okText, 60), backW = fit(backText, 60);
-		int bx = (width - okW - 6 - backW) / 2, by = cardsBottom() - ROW_H - 4;
+		int bx = Math.max(tabX + 8, (width - okW - 6 - backW) / 2);
 		kindListButtons.add(addRenderableWidget(Button.builder(okText, b -> applyFixed()).bounds(bx, by, okW, ROW_H).build()));
 		kindListButtons.add(addRenderableWidget(Button.builder(backText, b -> closeKindList()).bounds(bx + okW + 6, by, backW, ROW_H).build()));
 		kindListOpen = true;
 		colorListOpen = true;
 		zoomed = -1;
 		refresh();
+	}
+
+	/** 選べる材料（ガラスでない材料の一式）の並び：木・石など・テラコッタ・コンクリート・羊毛、その中は ID の順（R84、design.md 2.23）。 */
+	private static List<com.akf.blueprints.data.MaterialDef> pickableMaterials(Definitions defs) {
+		return defs.materials().values().stream().filter(com.akf.blueprints.data.MaterialPicks::pickable)
+				.sorted(java.util.Comparator.comparingInt(DraftingDeskScreen::materialFamily).thenComparing(m -> m.id().toString())).toList();
+	}
+
+	private static int materialFamily(com.akf.blueprints.data.MaterialDef m) {
+		String path = m.id().getPath();
+		if (path.contains("wool")) return 4;
+		if (path.contains("concrete")) return 3;
+		if (path.contains("terracotta")) return 2;
+		return m.get(com.akf.blueprints.data.MaterialDef.Shape.FENCE_GATE).isPresent() ? 0 : 1;
+	}
+
+	/**
+	 * 使う材料のタブ（R84、design.md 2.23）：所のタブ（壁・屋根・柱・床。選んだ数も）・おまかせ・ページ送りと、材料のブロックの絵の一覧。
+	 * 押すと {@link #pendingPicks} が変わるだけで、「決める」で変えた所だけ送る。
+	 */
+	private void openMaterialTab(DeskView v, Definitions defs) {
+		int y = CARDS_TOP + 4;
+		int x = M + 4;
+		for (String part : com.akf.blueprints.data.MaterialPicks.PARTS) {
+			int n = pendingPicks.get(part).size();
+			Component name = Component.translatable("screen.ak_blueprints.desk.pick." + part);
+			if (n > 0) name = name.copy().append(" (" + n + ")");
+			Component label = part.equals(pickPart) ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
+			int w = fit(label, 40);
+			kindListButtons.add(addRenderableWidget(Button.builder(label, b -> {
+				pickPart = part;
+				openColorList();
+			}).bounds(x, y, w, ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.pick.tooltip", com.akf.blueprints.data.MaterialPicks.LIMIT))).build()));
+			x += w + 2;
+		}
+		x += 6;
+		Component autoText = Component.translatable("color.ak_blueprints.auto");
+		Button auto = addRenderableWidget(Button.builder(autoText, b -> {
+			pendingPicks = pendingPicks.cleared(pickPart);
+			openColorList();
+		}).bounds(x, y, fit(autoText, 40), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.pick.auto.tooltip"))).build());
+		auto.active = !pendingPicks.get(pickPart).isEmpty();
+		kindListButtons.add(auto);
+
+		// 材料の一覧（入りきらなければページに分ける）
+		List<com.akf.blueprints.data.MaterialDef> all = pickableMaterials(defs);
+		int gridTop = y + ROW_H + 4;
+		int cols = Math.max(1, (width - 2 * M - 8) / PICK_CELL);
+		int rows = Math.max(1, (cardsBottom() - ROW_H - 8 - gridTop) / PICK_CELL);
+		int perPage = cols * rows;
+		int pages = Math.max(1, (all.size() + perPage - 1) / perPage);
+		pickPage = Math.max(0, Math.min(pages - 1, pickPage));
+		if (pages > 1) {
+			Component pageText = Component.translatable("screen.ak_blueprints.desk.pick.page", pickPage + 1, pages);
+			int px = width - M - 4 - 14;
+			Button nextPage = addRenderableWidget(Button.builder(Component.literal(">"), b -> {
+				pickPage++;
+				openColorList();
+			}).bounds(px, y, 14, ROW_H).build());
+			nextPage.active = pickPage < pages - 1;
+			kindListButtons.add(nextPage);
+			int tw = font.width(pageText) + 8;
+			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.pick.page", px - tw, y + 4, pickPage + 1, pages});
+			Button prevPage = addRenderableWidget(Button.builder(Component.literal("<"), b -> {
+				pickPage--;
+				openColorList();
+			}).bounds(px - tw - 14, y, 14, ROW_H).build());
+			prevPage.active = pickPage > 0;
+			kindListButtons.add(prevPage);
+		}
+		List<Identifier> chosen = pendingPicks.get(pickPart);
+		boolean full = chosen.size() >= com.akf.blueprints.data.MaterialPicks.LIMIT;
+		int x0 = M + 4 + (width - 2 * M - 8 - cols * PICK_CELL) / 2;
+		for (int i = pickPage * perPage, k = 0; i < all.size() && k < perPage; i++, k++) {
+			com.akf.blueprints.data.MaterialDef m = all.get(i);
+			Identifier id = m.id();
+			boolean on = chosen.contains(id);
+			int bx = x0 + (k % cols) * PICK_CELL, by = gridTop + (k / cols) * PICK_CELL;
+			Component name = m.getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK).getName();
+			Component tip = on ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW)
+					: full ? name.copy().append("\n").append(Component.translatable("screen.ak_blueprints.desk.pick.full", com.akf.blueprints.data.MaterialPicks.LIMIT).withStyle(ChatFormatting.GRAY)) : name;
+			Button b = addRenderableWidget(Button.builder(Component.empty(), btn -> {
+				pendingPicks = pendingPicks.with(pickPart, id, !on);
+				openColorList();
+			}).bounds(bx, by, PICK_CELL - 2, PICK_CELL - 2).tooltip(Tooltip.create(tip)).build());
+			b.active = on || !full;
+			kindListButtons.add(b);
+			pickIcons.add(new Object[] {bx + 1, by + 1, new net.minecraft.world.item.ItemStack(m.getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK).asItem()), on});
+		}
 	}
 
 	/** 色・屋根の小窓の「決める」：変えた列だけ送って閉じる。 */
@@ -643,6 +771,17 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			pendingFixed.forEach((gene, value) -> {
 				if (v.fixed(gene, autoValue(gene)) != value) send("color", gene, value, 0, 0);
 			});
+			// 使う材料（R84）：外す物を先に送る（16 までの数え方のため）
+			for (String part : com.akf.blueprints.data.MaterialPicks.PARTS) {
+				List<Identifier> now = v.materialPicks().get(part), want = pendingPicks.get(part);
+				if (now.equals(want)) continue;
+				if (want.isEmpty()) {
+					send("pick_clear", part, 0, 0, 0);
+					continue;
+				}
+				for (Identifier id : now) if (!want.contains(id)) send("pick", part + " " + id, 0, 0, 0);
+				for (Identifier id : want) if (!now.contains(id)) send("pick", part + " " + id, 1, 0, 0);
+			}
 		}
 		closeKindList();
 	}
@@ -804,6 +943,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		paletteListOpen = false;
 		colorListOpen = false;
 		colorSwatches.clear();
+		pickIcons.clear();
 		if (compareSwitch != null) removeWidget(compareSwitch);
 		compareSwitch = null;
 		if (compareBack != null) removeWidget(compareBack);
@@ -1075,7 +1215,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		// 種類の一覧（R52）：開いている間は案を描かない（絵が一覧の上に重ならないように）
 		if (kindListOpen) {
 			g.fill(M, CARDS_TOP, width - M, cardsBottom(), CARD_BG);
-			for (Object[] h : kindListHeaders) g.text(font, Component.translatable((String) h[0]), (int) h[1] + 4, h.length > 2 ? (int) h[2] : CARDS_TOP + 4, FIRST);
+			for (Object[] h : kindListHeaders) {
+				// 4つ目からは翻訳の引数（使う材料のページ。R84）
+				Component text = h.length > 3 ? Component.translatable((String) h[0], java.util.Arrays.copyOfRange(h, 3, h.length)) : Component.translatable((String) h[0]);
+				g.text(font, text, (int) h[1] + 4, h.length > 2 ? (int) h[2] : CARDS_TOP + 4, FIRST);
+			}
 		}
 		// 案の比較（R56）
 		if (compareSlot >= 0) extractCompare(g, v, (Util.getMillis() % 72000L) / 72000.0F * 360.0F);
@@ -1208,6 +1352,12 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		for (int[] sw : colorSwatches) {
 			g.fill(sw[0], sw[1], sw[0] + 10, sw[1] + 12, 0xFF000000);
 			g.fill(sw[0] + 1, sw[1] + 1, sw[0] + 9, sw[1] + 11, sw[2]);
+		}
+		// 使う材料の一覧の絵（R84）：選んだ物は黄色の枠
+		for (Object[] icon : pickIcons) {
+			int ix = (int) icon[0], iy = (int) icon[1];
+			g.item((net.minecraft.world.item.ItemStack) icon[2], ix, iy);
+			if ((boolean) icon[3]) g.outline(ix - 1, iy - 1, PICK_CELL - 2, PICK_CELL - 2, FIRST);
 		}
 		DeskView v = menu.view();
 		if (v == null) return;

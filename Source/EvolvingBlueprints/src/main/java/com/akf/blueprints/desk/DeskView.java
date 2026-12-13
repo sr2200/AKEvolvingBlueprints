@@ -35,10 +35,12 @@ import org.jspecify.annotations.Nullable;
  * @param members    区画図（R55）の建物の枠の設計図（入れた順。4つまで）
  * @param ratings    枠ごとの評価（−2〜+2。R78）
  * @param themes     枠ごとのテーマ（変えたまとまり。テーマの枠でなければ空の文字。R76）
+ * @param materialPicks 机で選んだ材料（R84）
  */
 public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation, List<Genome> candidates, int wildSlot,
 		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice, @Nullable Genome parent,
-		List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members, List<Integer> ratings, List<String> themes) {
+		List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members, List<Integer> ratings, List<String> themes,
+		com.akf.blueprints.data.MaterialPicks materialPicks) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, DeskView> STREAM_CODEC = StreamCodec.of(DeskView::write, DeskView::read);
 
 	public DeskView {
@@ -50,6 +52,16 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		members = members == null ? List.of() : List.copyOf(members);
 		ratings = ratings == null ? List.of() : List.copyOf(ratings);
 		themes = themes == null ? List.of() : List.copyOf(themes);
+		materialPicks = materialPicks == null ? com.akf.blueprints.data.MaterialPicks.EMPTY : materialPicks;
+	}
+
+	/** 材料を選んでいない形（段階18 まで）。 */
+	public DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation,
+			List<Genome> candidates, int wildSlot, List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost,
+			String notice, @Nullable Genome parent, List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members,
+			List<Integer> ratings, List<String> themes) {
+		this(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input,
+				paperCost, notice, parent, origins, fixedColors, secondParent, members, ratings, themes, com.akf.blueprints.data.MaterialPicks.EMPTY);
 	}
 
 	/** 評価とテーマが無い形（段階14 まで）。 */
@@ -160,6 +172,12 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		v.ratings.forEach(x -> buf.writeVarInt(x + 2));
 		buf.writeVarInt(v.themes.size());
 		v.themes.forEach(t -> buf.writeUtf(t, 64));
+		buf.writeVarInt(v.materialPicks.picks().size());
+		v.materialPicks.picks().forEach((part, ids) -> {
+			buf.writeUtf(part, 16);
+			buf.writeVarInt(ids.size());
+			ids.forEach(buf::writeIdentifier);
+		});
 	}
 
 	private static void writeGenome(RegistryFriendlyByteBuf buf, Genome g) {
@@ -220,7 +238,16 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		int tc = Math.min(64, buf.readVarInt());
 		List<String> themes = new ArrayList<>(tc);
 		for (int i = 0; i < tc; i++) themes.add(buf.readUtf(64));
+		int pc = Math.min(com.akf.blueprints.data.MaterialPicks.PARTS.size(), buf.readVarInt());
+		Map<String, List<Identifier>> picks = new java.util.LinkedHashMap<>();
+		for (int i = 0; i < pc; i++) {
+			String part = buf.readUtf(16);
+			int n = Math.min(com.akf.blueprints.data.MaterialPicks.LIMIT, buf.readVarInt());
+			List<Identifier> ids = new ArrayList<>(n);
+			for (int j = 0; j < n; j++) ids.add(buf.readIdentifier());
+			picks.put(part, ids);
+		}
 		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice,
-				parent, origins, fixed, second, members, ratings, themes);
+				parent, origins, fixed, second, members, ratings, themes, new com.akf.blueprints.data.MaterialPicks(picks));
 	}
 }

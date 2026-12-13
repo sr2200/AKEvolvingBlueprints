@@ -1,0 +1,52 @@
+{
+	"group": "other",
+	"colors": ["brown"],
+	"order": -1,
+	"decoration": "ak_blueprints:starter",
+	"roles": {
+		"road_mat": [
+			"ak_blueprints:dirt_path",
+			"ak_blueprints:cobblestone"
+		],
+		"wall": [
+			"ak_blueprints:oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:cobblestone"
+		],
+		"frame": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:oak",
+			"ak_blueprints:birch"
+		],
+		"roof_mat": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:oak",
+			"ak_blueprints:cobblestone"
+		],
+		"floor": [
+			"ak_blueprints:oak",
+			"ak_blueprints:spruce",
+			"ak_blueprints:cobblestone"
+		],
+		"glass": [
+			"ak_blueprints:glass",
+			"ak_blueprints:white_glass"
+		],
+		"accent": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:spruce"
+		],
+		"base_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:spruce"
+		],
+		"trim_mat": [
+			"ak_blueprints:spruce",
+			"ak_blueprints:oak"
+		],
+		"wall_mix_mat": [
+			"ak_blueprints:cobblestone",
+			"ak_blueprints:spruce"
+		]
+	}
+}

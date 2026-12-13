@@ -27,7 +27,8 @@ public final class DeskMeshes {
 	public record Built(BlockMesh mesh, int width, int depth, int height, int blocks) {
 	}
 
-	private record Key(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome, List<BlueprintComponent> members) {
+	private record Key(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome, List<BlueprintComponent> members,
+			com.akf.blueprints.data.MaterialPicks picks) {
 	}
 
 	private static final Map<Key, Optional<Built>> CACHE = new LinkedHashMap<>(64, 0.75F, true) {
@@ -46,22 +47,28 @@ public final class DeskMeshes {
 
 	/** 組み立てた案。種類か材料の組が無ければ空。 */
 	public static Optional<Built> get(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome) {
-		return get(kind, palette, width, depth, height, genome, List.of());
+		return get(kind, palette, width, depth, height, genome, List.of(), com.akf.blueprints.data.MaterialPicks.EMPTY);
 	}
 
 	/** 机の画面の案（区画図なら、机の建物の枠の設計図も使う。R55）。 */
 	public static Optional<Built> get(DeskView v, Genome genome) {
-		return get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), genome, v.memberBlueprints());
+		return get(v.kind(), v.palette(), v.width(), v.depth(), v.height(), genome, v.memberBlueprints(), v.materialPicks());
 	}
 
 	public static Optional<Built> get(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome, List<BlueprintComponent> members) {
-		return CACHE.computeIfAbsent(new Key(kind, palette, width, depth, height, genome, List.copyOf(members)), DeskMeshes::build);
+		return get(kind, palette, width, depth, height, genome, members, com.akf.blueprints.data.MaterialPicks.EMPTY);
+	}
+
+	/** 机で選んだ材料（R84）も使う。 */
+	public static Optional<Built> get(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome, List<BlueprintComponent> members,
+			com.akf.blueprints.data.MaterialPicks picks) {
+		return CACHE.computeIfAbsent(new Key(kind, palette, width, depth, height, genome, List.copyOf(members), picks), DeskMeshes::build);
 	}
 
 	private static Optional<Built> build(Key key) {
 		Definitions defs = ClientDefinitions.current();
 		Optional<KindDef> kind = defs.kind(key.kind());
-		Optional<PaletteDef> palette = defs.paletteOrFallback(key.palette());
+		Optional<PaletteDef> palette = defs.paletteOrFallback(key.palette(), key.picks());
 		if (kind.isEmpty() || palette.isEmpty()) return Optional.empty();
 		BuiltBlueprint b = BuiltBlueprint.build(kind.get(), palette.get(), key.genome(), key.width(), key.depth(), key.height(), false, key.members(), defs);
 		BlueprintStates st = BlueprintStates.of(b);

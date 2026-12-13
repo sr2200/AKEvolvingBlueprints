@@ -39,7 +39,7 @@ final class DeskDescriptions {
 	private record Context(KindSpec spec, LayoutBuilder builder, MaterialLookup lookup, Site site, PaletteDef palette, String kindPath) {
 		static Context of(DeskView v) {
 			Optional<KindDef> kind = ClientDefinitions.current().kind(v.kind());
-			Optional<PaletteDef> palette = ClientDefinitions.current().paletteOrFallback(v.palette());
+			Optional<PaletteDef> palette = ClientDefinitions.current().paletteOrFallback(v.palette(), v.materialPicks());
 			if (kind.isEmpty() || palette.isEmpty()) return null;
 			return new Context(palette.get().specFor(kind.get().spec()), kind.get().builder(), palette.get().lookup(), new Site(v.width(), v.depth(), v.height()),
 					palette.get(), v.kind().getPath());

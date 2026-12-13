@@ -246,6 +246,27 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_colored");
 
+			// 使う材料のタブ（R84、T80）：壁をオークと丸石、屋根をトウヒにして「決める」
+			context.runOnClient(c -> {
+				call(c.gui.screen(), "toggleColorList");
+				setField(c.gui.screen(), "materialTab", true);
+				call(c.gui.screen(), "openColorList");
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("desk_material_picks");
+			context.runOnClient(c -> {
+				net.minecraft.resources.Identifier oak = net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "oak");
+				net.minecraft.resources.Identifier cobble = net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "cobblestone");
+				net.minecraft.resources.Identifier spruce = net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "spruce");
+				setField(c.gui.screen(), "pendingPicks", com.akf.blueprints.data.MaterialPicks.EMPTY.with("wall", oak, true).with("wall", cobble, true)
+						.with("roof", spruce, true));
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.color.ok").getString());
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().materialPicks().get("roof").size() == 1
+					&& m.view().materialPicks().get("wall").size() == 2, 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_picked");
+
 			// 種類の一覧のタブ（段階12f）と、段階12g の種類を1つずつ見る
 			context.runOnClient(c -> call(c.gui.screen(), "toggleKindList"));
 			context.waitTicks(2);

@@ -50,6 +50,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 | `gradlew runClientGameTest` | クライアントのゲーム内自動テスト（ゲームの窓が開く。操作しない）。スクリーンショットは `build/run/clientGameTest/screenshots` |
 | `gradlew runClientGameTestMinimal` | Mod Menu・YACL を外したクライアントで同じテスト（無くても起動するかの確認） |
 | `gradlew runClientGameTest -Plitematica` | Litematica と MaLiLib を入れて同じテスト。書き出したファイルを Litematica 自身で読んで確かめる（T19）。`runClient -Plitematica` なら Litematica 入りで遊べる。ネットから取るので `--offline` は付けない（一度取れば付けてよい） |
+| `gradlew runClient -PtradeExpansion` | AK Trade Expansion 本体も入れて遊ぶ（連携、design.md 8.1）。ゲーム内テストにも付けられる。先に Trade Expansion で `gradlew publishToMavenLocal` をしておく |
 | `gradlew compileJava compileClientJava compileGametestJava` | コンパイルだけ確かめる |
 
 - Git Bash から .bat を実行するときは、フルパスで `cmd` に渡す。例：`cmd //c "$(cygpath -w "$PWD/build.bat") --offline -q"`。
@@ -125,6 +126,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 - Minecraft 26.x は難読化されていない。**名前は Mojang 公式名を使う**（Yarn の名前は使わない）。Mixin の refmap は無い（`-proc:none`）
 - 任意の依存：Mod Menu・YACL v3（`compileOnly` と `localRuntime`。jar に同梱しない。`fabric.mod.json` の `suggests`）
 - Litematica・MaLiLib は、`-Plitematica` の時だけ `localRuntime` に入る（コンパイルには使わない。書き出しは Litematica のクラスを使わない）
+- AK Trade Expansion は、公開 API の jar だけを `compileOnly` で使う（`gradle.properties` の `trade_expansion_version`。手元では Trade Expansion で `gradlew publishToMavenLocal`、CI はその GitHub Release から落とす）。Trade Expansion のクラスを使ってよいのは `compat/trade/TradeIntegration` だけで、`TradeCompat.LOADED` の時だけ読み込む。`-PtradeExpansion` で本体も `localRuntime` に入る
 
 ## 実装ルール（詳細は [Docs/design.md](Docs/design.md)）
 

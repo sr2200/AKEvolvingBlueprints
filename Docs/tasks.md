@@ -453,6 +453,52 @@
 - [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md` に書く（2026-12-11）
 - [ ] ゲームの中で、ドーマーとガゼボの見た目を確かめる
 
+## 段階19：使う材料を選ぶ（R84、design.md 2.23。0.4.0 で出す予定）
+
+2026-12-12 にユーザーが決めた。
+
+- [x] `data/MaterialPicks`（所 → 材料の並び・保存の形）と、`PaletteDef` のしぼり方（色より優先）。T78（2026-12-12）
+- [x] 机：`DeskState` に選んだ材料を持たせ、保存・設計図への写し・`pick`・`pick_clear` の操作。T79（2026-12-12）
+- [x] 設計図：`BlueprintComponent` に `material_picks`、組み立て（`BuiltBlueprint`）で当てる。T80（2026-12-12）
+- [x] 画面：「見た目」の小窓に「使う材料」のタブ（所のタブ・ブロックの絵の一覧・ページ・おまかせ・決める・戻る）。`DeskView` で送る。机の絵と案の説明も選んだ材料で組み立てる。クライアントのゲーム内テスト（`DeskClientGameTest`）に足した（2026-12-12）
+- [x] 言語ファイル・README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md`（2026-12-12）
+- [ ] ゲームの中で、材料を選んで建てられるか・小窓の見た目を確かめる
+- [x] R87：はじまりの様式（`palette/starter.json`・`decoration/starter.json`・言語ファイル）。T10 の様式の一覧に足した（2026-12-13）
+- [ ] ゲームの中で、はじまりの様式の見た目を確かめる
+
+## 段階20：材料の箱から自動で建てる・印の場所（R85・R86、design.md 2.24。0.4.0 で出す予定）
+
+2026-12-12 にユーザーが決めた。ブランチ `feature/r85-auto-build`。
+
+- [x] R85：`core/build/AutoBuild`（置く順）と T81（2026-12-12）
+- [x] R85：印の自動で建てる（箱を探す・材料を取る・壊して箱に入れる・まとめて置く・保存）。設定 `auto_build_speed`、`allow_instant_build` を外す。`MarkerView` と印の画面。T82（2026-12-12）
+- [x] R86：印の場所 `marker_position`。T83（2026-12-12）
+- [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md`・投稿の下書きに書く（2026-12-12）
+- [ ] ゲームの中で、自動で建てるのと印の場所を確かめる
+
+## 段階21：机で要る材料を見る・使わない材料（R88・R89、design.md 2.25・2.26。0.4.0 で出す予定）
+
+2026-12-13 にユーザーが決めた。
+
+- [x] `DeskMeshes` で要る材料を覚える。案に乗せた時の説明に5つまで、大きくした案の右に一覧（ホイールで送る）。言語ファイル。T84（`DeskClientGameTest`）（2026-12-13）
+- [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md`（2026-12-13）
+- [ ] ゲームの中で、一覧の見た目（GUI の大きさを変えた時も）を確かめる
+- [x] R89：`MaterialPicks` に使わない材料（保存は `avoid_<所>`）、`PaletteDef` で外す（色の候補からも）、机の `avoid` の操作、`DeskView` で送る、画面（押すたびに使う → 使わない → 選ばない）。T85・T86。言語ファイル・README・`CHANGES.md`（2026-12-13）
+- [ ] ゲームの中で、使わない材料の見た目と、押して変わる順が分かりやすいかを確かめる
+
+## 段階22：AK Trade Expansion との連携（R90〜R92、design.md 8.1。0.4.0 で出す予定）
+
+2026-12-13 にユーザーが ideas.md の I21 から決めた（ブランチ `feature/trade-expansion`）。Trade Expansion 側（村の建物を設計図の見た目で建てる仕組み `FacilityLook`、その設計書 N-13・S-9）は、Trade Expansion のブランチ `feature/blueprints-link` で作った。
+
+- [x] `build.gradle`・`gradle.properties`：Trade Expansion の API を `compileOnly`（`trade_expansion_version`）。`-PtradeExpansion` で本体も読み込む。CI（`build.yml`・`release.yml`）は Trade Expansion の GitHub Release から API の jar を落とす
+- [x] R90：見本の設計図の商品 9つ（`ak_trade_expansion/goods/sample_*.json`）
+- [x] R91：設計士の事務所の定義（`ak_trade_expansion/facility/architect.json`）と構造物 5つ（`tools/structures/genarchitect.js`）、言語ファイル
+- [x] R92：`world/BlueprintStructure`（設計図 → 構造物）、`compat/trade/TradeCompat`・`TradeIntegration`（`FacilityLook` の登録。事務所の無い市場では断る）
+- [x] T87（`BlueprintServerTests`）・T88（`TradeDataTest`）・T89（`TradeServerTests`、`-PtradeExpansion` の時だけ中身を確かめる）。2026-12-13 に `runGameTest` を Trade Expansion ありとなしで流し、どちらも 20 件通った
+- [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md`
+- [x] Trade Expansion のこの仕組みの入った版を出して、`trade_expansion_version` をその版にする（0.6.0、2026-12-13。CI はその版の GitHub Release の API の jar を使う）
+- [ ] ゲームの中で確かめる（`gradlew runClient -PtradeExpansion`）：事務所を建てる・見本の設計図を買う・設計図の見た目で倉庫などを建てる（看板の場所・扉の向き・大きい家）
+
 ## 段階16：Minecraft 26.4 に上げる（0.3.0 の前）
 
 2026-12-07 にユーザーが決めた。段階15 を 26.3 で作った後、26.4 の正式版が出たら（2〜3日後の予定）上げ、0.3.0 として出す。直す所は `../Minecraft26.4移行ガイド.md` の 2章（ビルド設定）と 12章（この Mod で直す所。2026-12-06 に 26.4-rc-1 で調べた）。正式版で版の番号だけ確かめ直す。

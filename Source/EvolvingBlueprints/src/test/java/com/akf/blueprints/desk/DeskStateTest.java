@@ -606,4 +606,77 @@ class DeskStateTest {
 		assertTrue(json.toString().contains("\"site_limit\""), json.toString());
 		assertTrue(json.toString().contains("\"mutation_strength\""), json.toString());
 	}
+
+	/** T79：使う材料（R84）を選ぶと今の案に効き、保存しても残り、設計図にも写る。種類を変えても残る。正しくない物と 17 個目は断る。 */
+	@Test
+	void materialPicksStick() {
+		Identifier oak = Identifier.fromNamespaceAndPath("ak_blueprints", "oak");
+		Identifier glass = Identifier.fromNamespaceAndPath("ak_blueprints", "glass");
+		assertEquals(Optional.empty(), desk.setPick(defs, "wall", oak, true));
+		assertEquals(Optional.empty(), desk.setPick(defs, "door", oak, true));
+		assertEquals(Optional.empty(), desk.setPick(defs, "wall", glass, true));
+		assertEquals(java.util.List.of(oak), desk.materialPicks().get("wall"));
+		assertFalse(desk.materialPicks().picks().containsKey("door"));
+		var r = desk.resolve(defs).orElseThrow();
+		for (int i = 0; i < r.palette().count("wall"); i++) assertEquals(oak, r.palette().material("wall", i).id());
+		assertEquals(desk.materialPicks(), desk.make(defs, 0, "", null).blueprint().materialPicks(), "設計図に写る");
+
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(desk.materialPicks(), loaded.materialPicks());
+		json.getAsJsonObject().remove("material_picks");
+		DeskState old = new DeskState();
+		old.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertTrue(old.materialPicks().isEmpty(), "前の版の机は選んでいない");
+
+		desk.setKind(defs, TOWER, random);
+		assertEquals(java.util.List.of(oak), desk.materialPicks().get("wall"), "種類を変えても残る");
+		desk.select(0, false);
+		assertEquals(Optional.empty(), desk.next(defs, null, random));
+		var r2 = desk.resolve(defs).orElseThrow();
+		for (int i = 0; i < r2.palette().count("wall"); i++) assertEquals(oak, r2.palette().material("wall", i).id());
+
+		var pickable = defs.materials().values().stream().filter(com.akf.blueprints.data.MaterialPicks::pickable).map(m -> m.id()).toList();
+		for (int i = 0; i < com.akf.blueprints.data.MaterialPicks.LIMIT; i++) desk.setPick(defs, "floor", pickable.get(i), true);
+		assertEquals(Optional.of(DeskState.Notice.PICK_LIMIT), desk.setPick(defs, "floor", pickable.get(com.akf.blueprints.data.MaterialPicks.LIMIT), true));
+		assertEquals(Optional.empty(), desk.clearPicks(defs, "floor"));
+		assertTrue(desk.materialPicks().get("floor").isEmpty());
+		desk.setPick(defs, "wall", oak, false);
+		assertTrue(desk.materialPicks().isEmpty());
+	}
+
+	/** T86：使わない材料（R89）を選ぶと今の案から外れ、保存しても残り、設計図にも写る。正しくない物と 65 個目は断る。 */
+	@Test
+	void avoidedMaterialsStick() {
+		var r0 = desk.resolve(defs).orElseThrow();
+		Identifier first = r0.palette().material("wall", 0).id();
+		Identifier glass = Identifier.fromNamespaceAndPath("ak_blueprints", "glass");
+		assertEquals(Optional.empty(), desk.setAvoid(defs, "wall", first, true));
+		assertEquals(Optional.empty(), desk.setAvoid(defs, "door", first, true));
+		assertEquals(Optional.empty(), desk.setAvoid(defs, "wall", glass, true));
+		assertEquals(java.util.List.of(first), desk.materialPicks().avoided("wall"));
+		var r = desk.resolve(defs).orElseThrow();
+		boolean any = false;
+		for (int i = 0; i < r0.palette().count("wall"); i++) any |= !r0.palette().material("wall", i).id().equals(first);
+		if (any) for (int i = 0; i < r.palette().count("wall"); i++) assertNotEquals(first, r.palette().material("wall", i).id());
+		assertEquals(desk.materialPicks(), desk.make(defs, 0, "", null).blueprint().materialPicks(), "設計図に写る");
+
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(desk.materialPicks(), loaded.materialPicks());
+
+		var pickable = defs.materials().values().stream().filter(com.akf.blueprints.data.MaterialPicks::pickable).map(m -> m.id()).toList();
+		int limit = com.akf.blueprints.data.MaterialPicks.AVOID_LIMIT;
+		if (pickable.size() > limit) {
+			for (int i = 0; i < limit; i++) desk.setAvoid(defs, "floor", pickable.get(i), true);
+			assertEquals(limit, desk.materialPicks().avoided("floor").size());
+			assertEquals(Optional.of(DeskState.Notice.AVOID_LIMIT), desk.setAvoid(defs, "floor", pickable.get(limit), true));
+		}
+		assertEquals(Optional.empty(), desk.clearPicks(defs, "floor"));
+		assertTrue(desk.materialPicks().avoided("floor").isEmpty());
+		desk.setAvoid(defs, "wall", first, false);
+		assertTrue(desk.materialPicks().isEmpty());
+	}
 }

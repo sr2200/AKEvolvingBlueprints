@@ -246,6 +246,100 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("desk_screen_colored");
 
+			// 使う材料のタブ（R84、T80）：壁をオークと丸石、屋根をトウヒにして「決める」
+			context.runOnClient(c -> {
+				call(c.gui.screen(), "toggleColorList");
+				setField(c.gui.screen(), "materialTab", true);
+				call(c.gui.screen(), "openColorList");
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("desk_material_picks");
+			context.runOnClient(c -> {
+				net.minecraft.resources.Identifier oak = net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "oak");
+				net.minecraft.resources.Identifier cobble = net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "cobblestone");
+				net.minecraft.resources.Identifier spruce = net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "spruce");
+				setField(c.gui.screen(), "pendingPicks", com.akf.blueprints.data.MaterialPicks.EMPTY.with("wall", oak, true).with("wall", cobble, true)
+						.with("roof", spruce, true).withAvoid("floor", oak, true));
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.color.ok").getString());
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().materialPicks().get("roof").size() == 1
+					&& m.view().materialPicks().get("wall").size() == 2 && m.view().materialPicks().avoided("floor").size() == 1, 100);
+			context.waitTicks(5);
+			context.takeScreenshot("desk_screen_picked");
+			// 使わない材料（R89、T86）：床のタブで、オークに赤の「×」が出る。今の案の床にオークが出ない
+			context.runOnClient(c -> {
+				DeskView v = ((DeskMenu) c.player.containerMenu).view();
+				var palette = com.akf.blueprints.client.ClientDefinitions.current().paletteOrFallback(v.palette(), v.materialPicks()).orElseThrow();
+				boolean other = false;
+				var plain = com.akf.blueprints.client.ClientDefinitions.current().paletteOrFallback(v.palette()).orElseThrow();
+				for (int i = 0; i < plain.count("floor"); i++) other |= !plain.material("floor", i).id().getPath().equals("oak");
+				if (other) for (int i = 0; i < palette.count("floor"); i++) {
+					if (palette.material("floor", i).id().getPath().equals("oak")) throw new AssertionError("the avoided oak is still a floor choice");
+				}
+				call(c.gui.screen(), "toggleColorList");
+				setField(c.gui.screen(), "materialTab", true);
+				setField(c.gui.screen(), "pickPart", "floor");
+				call(c.gui.screen(), "openColorList");
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("desk_material_avoid");
+			context.runOnClient(c -> call(c.gui.screen(), "closeKindList"));
+			context.waitTicks(2);
+
+			// 要る材料（R88、T84）：案に乗せると説明に多い順に5つまで、大きくすると右に全部の一覧。一覧はホイールで送る
+			double[] over = context.computeOnClient(c -> {
+				Screen screen = c.gui.screen();
+				double scale = c.getWindow().getGuiScale();
+				int x = (int) call(screen, "cardX", 0) + (int) call(screen, "cardWidth") / 2;
+				int y = ((int) call(screen, "cardY", 0) + (int) call(screen, "pictureBottom", 0)) / 2;
+				return new double[] {x * scale, y * scale};
+			});
+			context.getInput().setCursorPos(over[0], over[1]);
+			context.waitTicks(3);
+			context.takeScreenshot("desk_card_materials");
+			context.getInput().setCursorPos(0, 0);
+			context.runOnClient(c -> {
+				setField(c.gui.screen(), "zoomed", 0);
+				call(c.gui.screen(), "refresh");
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("desk_zoom_materials");
+			double[] panel = context.computeOnClient(c -> {
+				Screen screen = c.gui.screen();
+				DeskView v = ((DeskMenu) c.player.containerMenu).view();
+				int pw = (int) call(screen, "materialPanelWidth");
+				if (pw == 0) throw new AssertionError("no room for the material list");
+				if ((int) call(screen, "pictureRight", 0) > screen.width - pw) throw new AssertionError("the picture overlaps the material list");
+				var built = DeskMeshes.get(v, v.candidates().get(0)).orElseThrow();
+				if (built.materials().isEmpty()) throw new AssertionError("no materials");
+				int sum = built.materials().values().stream().mapToInt(Integer::intValue).sum();
+				if (sum != built.blocks()) throw new AssertionError("materials " + sum + " != blocks " + built.blocks());
+				double scale = c.getWindow().getGuiScale();
+				int rows = (int) call(screen, "materialRows", 0);
+				return new double[] {(screen.width - 10) * scale, 60 * scale, built.materials().size() - rows};
+			});
+			if (panel[2] > 0) {
+				// 入りきらない時だけ：一覧の上でホイールを下へ回すと送る（評価は変わらない）
+				int ratingBefore = context.computeOnClient(c -> ((DeskMenu) c.player.containerMenu).view().rating(0));
+				context.getInput().setCursorPos(panel[0], panel[1]);
+				context.waitTicks(2);
+				context.getInput().scroll(-1);
+				context.waitTicks(3);
+				context.runOnClient(c -> {
+					if ((int) getField(c.gui.screen(), "materialScroll") != 1) throw new AssertionError("the material list did not scroll");
+				});
+				context.takeScreenshot("desk_zoom_materials_scrolled");
+				context.waitTicks(5);
+				int ratingAfter = context.computeOnClient(c -> ((DeskMenu) c.player.containerMenu).view().rating(0));
+				if (ratingAfter != ratingBefore) throw new AssertionError("scrolling the material list changed the rating");
+				context.getInput().setCursorPos(0, 0);
+			}
+			context.runOnClient(c -> {
+				setField(c.gui.screen(), "zoomed", -1);
+				call(c.gui.screen(), "refresh");
+			});
+			context.waitTicks(2);
+
 			// 種類の一覧のタブ（段階12f）と、段階12g の種類を1つずつ見る
 			context.runOnClient(c -> call(c.gui.screen(), "toggleKindList"));
 			context.waitTicks(2);
@@ -358,6 +452,16 @@ public class DeskClientGameTest implements FabricClientGameTest {
 	}
 
 	/** 画面の private な欄に入れる。 */
+	private static Object getField(Screen screen, String name) {
+		try {
+			var f = DraftingDeskScreen.class.getDeclaredField(name);
+			f.setAccessible(true);
+			return f.get(screen);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
 	private static void setField(Screen screen, String name, Object value) {
 		try {
 			var f = DraftingDeskScreen.class.getDeclaredField(name);

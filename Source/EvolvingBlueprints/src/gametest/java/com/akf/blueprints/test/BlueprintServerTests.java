@@ -57,7 +57,7 @@ public class BlueprintServerTests {
 		Definitions defs = Definitions.current();
 		helper.assertTrue(defs.kind(COTTAGE).isPresent(), "cottage is not loaded");
 		helper.assertTrue(defs.kind(TOWER).isPresent(), "tower is not loaded");
-		helper.assertValueEqual(defs.palettes().size(), 26, "palettes"); // バイオーム 9・様式 17（R62）
+		helper.assertValueEqual(defs.palettes().size(), 27, "palettes"); // バイオーム 9・様式 18（R62・R87）
 		helper.assertTrue(defs.paletteOrFallback(Definitions.FALLBACK_PALETTE).isPresent(), "plains is not loaded");
 		helper.succeed();
 	}
@@ -129,6 +129,55 @@ public class BlueprintServerTests {
 		}
 		helper.assertTrue(built >= 4 * 40, "too few kinds were built: " + built);
 		helper.assertTrue(failures.isEmpty(), failures.size() + " buildings are not complete: " + String.join("; ", failures.subList(0, Math.min(8, failures.size()))));
+		helper.succeed();
+	}
+
+	/**
+	 * T87：設計図をバニラの構造物にして置くと、正面を北に向けて建てた設計図と同じになる（R92。AK Trade Expansion の村の建物を
+	 * 設計図の見た目で建てる時の形）。小屋・塔と、見本の設計図（R90 で商人が売る）すべて。場所は {@code big_site}。
+	 */
+	@GameTest(structure = BIG_SITE, maxTicks = 200)
+	public void structureMatchesBlueprintFacingNorth(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+		Definitions defs = Definitions.current();
+		SplittableRandom random = new SplittableRandom(87);
+		List<BuiltBlueprint> buildings = new ArrayList<>();
+		for (KindDef kind : List.of(kind(COTTAGE), kind(TOWER))) {
+			PaletteDef palette = palette("plains");
+			buildings.add(BuiltBlueprint.build(kind, palette, palette.specFor(kind.spec()).random(random), 11, 11, kind.id().equals(TOWER) ? 22 : 14, false));
+		}
+		for (var sample : com.akf.blueprints.data.SampleData.current()) {
+			buildings.add(BuiltBlueprint.cached(sample.toBlueprint(defs).orElseThrow(), defs).orElseThrow());
+		}
+		helper.assertTrue(buildings.size() >= 2 + 9, "too few samples: " + buildings.size());
+		Rotation north = BlueprintPlacer.rotationFor(Direction.NORTH);
+		for (BuiltBlueprint b : buildings) {
+			String what = b.kind().id().getPath() + " " + b.site();
+			int span = Math.max(b.site().width(), b.site().depth());
+			clear(level, origin, span, b.site().height());
+			var template = com.akf.blueprints.world.BlueprintStructure.template(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK), b);
+			var size = template.getSize();
+			var rotated = b.rotated(north).grid();
+			helper.assertTrue(size.getX() == rotated.width() && size.getY() == rotated.height() && size.getZ() == rotated.depth(),
+					"size of the structure " + size + " is not that of the blueprint facing north: " + what);
+			// Known shapes: the conversion is checked, not whether each block survives its neighbours (a ladder of the barn
+			// sample stands on a face that cannot hold it; it falls when its neighbours change, TODO.todo).
+			template.placeInWorld(level, origin, origin, new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings()
+					.setKnownShape(true), level.getRandom(), FLAGS);
+			Progress.Result r = BlueprintPlacer.progress(level, origin, b, north);
+			if (r.matched() != r.total()) {
+				var lookup = BlueprintPlacer.lookup(level, origin);
+				List<String> wrong = new ArrayList<>();
+				rotated.forEach((x, y, z, cell) -> {
+					if (!Progress.matches(cell, b.resolver()::blockId, lookup.blockAt(x, y, z))) {
+						wrong.add(x + "," + y + "," + z + " " + cell.role() + " want " + b.resolver().blockId(cell) + " got " + lookup.blockAt(x, y, z));
+					}
+				});
+				helper.fail("the structure of " + what + " differs at " + String.join("; ", wrong.subList(0, Math.min(5, wrong.size()))));
+			}
+			clear(level, origin, span, b.site().height());
+		}
 		helper.succeed();
 	}
 

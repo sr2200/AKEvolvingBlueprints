@@ -1,0 +1,44 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "ak_trade_expansion"
+      ]
+    }
+  ],
+  "item": "ak_blueprints:blueprint",
+  "components": {
+    "ak_blueprints:blueprint": {
+      "data_version": 1,
+      "kind": "ak_blueprints:cottage",
+      "palette": "ak_blueprints:medieval",
+      "genes": {
+        "width": 9,
+        "depth": 9,
+        "floors": 2,
+        "roof_shape": 1,
+        "attach_kind": 1,
+        "attach_place": 0,
+        "attach_size": 1,
+        "attach_height": 1,
+        "shutters": 1,
+        "lights": 1
+      },
+      "site": {
+        "width": 21,
+        "depth": 15,
+        "height": 24
+      },
+      "name": "sample.ak_blueprints.medieval_tower_house",
+      "sample": true
+    }
+  },
+  "base_price": 900,
+  "elasticity": 8,
+  "target_stock": 2,
+  "max_stock": 4,
+  "restock_per_day": 0.5,
+  "buy": true,
+  "sell": false
+}

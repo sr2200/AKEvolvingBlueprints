@@ -2,6 +2,7 @@ package com.akf.blueprints.item;
 
 import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.core.shared.gene.Genome;
+import com.akf.blueprints.data.MaterialPicks;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -30,9 +31,10 @@ import net.minecraft.resources.Identifier;
  * @param parents     親の記録（2代前まで）
  * @param sample      見本の設計図か（範囲の外の値を残す）
  * @param members     区画図（R55）の中の建物の設計図（4つまで。区画図でなければ空。中の設計図は members を持たない）
+ * @param materialPicks 机で選んだ材料（R84。選んでいなければ空）
  */
 public record BlueprintComponent(int dataVersion, Identifier kind, Identifier palette, Genome genes, SiteSize site, String name,
-		Optional<Author> author, int generation, List<Parent> parents, boolean sample, List<BlueprintComponent> members) {
+		Optional<Author> author, int generation, List<Parent> parents, boolean sample, List<BlueprintComponent> members, MaterialPicks materialPicks) {
 	/** 今の形の版。 */
 	public static final int DATA_VERSION = 1;
 
@@ -85,7 +87,8 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 			Codec.INT.optionalFieldOf("generation", 0).forGetter(BlueprintComponent::generation),
 			Parent.CODEC.listOf().optionalFieldOf("parents", List.of()).forGetter(BlueprintComponent::parents),
 			Codec.BOOL.optionalFieldOf("sample", false).forGetter(BlueprintComponent::sample),
-			self.listOf().optionalFieldOf("members", List.of()).forGetter(BlueprintComponent::members)
+			self.listOf().optionalFieldOf("members", List.of()).forGetter(BlueprintComponent::members),
+			MaterialPicks.CODEC.optionalFieldOf("material_picks", MaterialPicks.EMPTY).forGetter(BlueprintComponent::materialPicks)
 	).apply(i, BlueprintComponent::new)));
 
 	public static final StreamCodec<ByteBuf, BlueprintComponent> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC, NbtAccounter::defaultQuota);
@@ -97,11 +100,18 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 		generation = Math.max(0, generation);
 		parents = parents == null ? List.of() : List.copyOf(parents);
 		// 中の設計図は members を持たない（区画図の中に区画図は入れない）
+		materialPicks = materialPicks == null ? MaterialPicks.EMPTY : materialPicks;
 		members = members == null ? List.of() : members.stream().limit(MAX_MEMBERS).map(m -> m.members().isEmpty() ? m : m.withMembers(List.of())).toList();
 	}
 
 	/** 区画図の中の建物の数の上（Q43）。 */
 	public static final int MAX_MEMBERS = 4;
+
+	/** 材料を選んでいない設計図（段階18 までの形）。 */
+	public BlueprintComponent(int dataVersion, Identifier kind, Identifier palette, Genome genes, SiteSize site, String name, Optional<Author> author,
+			int generation, List<Parent> parents, boolean sample, List<BlueprintComponent> members) {
+		this(dataVersion, kind, palette, genes, site, name, author, generation, parents, sample, members, MaterialPicks.EMPTY);
+	}
 
 	/** 区画図でない設計図（段階12 より前の形）。 */
 	public BlueprintComponent(int dataVersion, Identifier kind, Identifier palette, Genome genes, SiteSize site, String name, Optional<Author> author,
@@ -111,7 +121,7 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 
 	/** 区画図の中の建物を入れかえたもの。 */
 	public BlueprintComponent withMembers(List<BlueprintComponent> newMembers) {
-		return new BlueprintComponent(dataVersion, kind, palette, genes, site, name, author, generation, parents, sample, newMembers);
+		return new BlueprintComponent(dataVersion, kind, palette, genes, site, name, author, generation, parents, sample, newMembers, materialPicks);
 	}
 
 	/** 机で作った（または野生の）設計図。 */
@@ -120,6 +130,11 @@ public record BlueprintComponent(int dataVersion, Identifier kind, Identifier pa
 	}
 
 	public BlueprintComponent withName(String newName) {
-		return new BlueprintComponent(dataVersion, kind, palette, genes, site, newName, author, generation, parents, sample, members);
+		return new BlueprintComponent(dataVersion, kind, palette, genes, site, newName, author, generation, parents, sample, members, materialPicks);
+	}
+
+	/** 選んだ材料を入れかえたもの（R84）。 */
+	public BlueprintComponent withMaterialPicks(MaterialPicks picks) {
+		return new BlueprintComponent(dataVersion, kind, palette, genes, site, name, author, generation, parents, sample, members, picks);
 	}
 }

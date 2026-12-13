@@ -265,7 +265,7 @@
 	"screen.ak_blueprints.marker.materials": "要る材料（残り / 全部）",
 	"screen.ak_blueprints.marker.material": "%s / %s",
 	"screen.ak_blueprints.marker.material.done": "✔ %s",
-	"screen.ak_blueprints.marker.scroll": "ホイールで続きを見る",
+	"screen.ak_blueprints.marker.scroll": "ホイールか右のバーで続きを見る",
 	"screen.ak_blueprints.marker.instant": "一度に建てる",
 	"screen.ak_blueprints.marker.opacity": "濃さ %s%%",
 	"screen.ak_blueprints.marker.opacity.tooltip": "半透明の形の濃さを変えます（この PC だけ。設定の ghost_opacity）",

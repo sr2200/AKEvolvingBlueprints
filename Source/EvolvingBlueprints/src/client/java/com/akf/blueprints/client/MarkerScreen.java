@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -38,12 +39,20 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	private static final int WARN = 0xFFFFC060;
 	/** 濃さの「−」「＋」と数の欄の幅。 */
 	private static final int OPACITY_W = 84;
+	/** 材料の一覧の右のスクロールバーの幅と、一覧との間。 */
+	private static final int BAR_W = 6;
+	private static final int BAR_GAP = 4;
+	private static final int BAR_TRACK = 0xFF303840;
+	private static final int BAR_THUMB = 0xFF8090A0;
+	private static final int BAR_THUMB_HOVER = 0xFFB0C0D0;
 
 	private Button allButton;
 	private Button downButton;
 	private Button upButton;
 	private Button instantButton;
 	private int scroll;
+	/** スクロールバーのつまみをドラッグしている時、つまみの上はしから押した所までの距離（していなければ -1）。 */
+	private int barGrab = -1;
 	private @Nullable MarkerView shown;
 
 	public MarkerScreen(MarkerMenu menu, Inventory inventory, Component title) {
@@ -60,6 +69,47 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 
 	private int listRows() {
 		return (H - LIST_TOP - ROW_H - 38) / LIST_ROW;
+	}
+
+	/** 材料の一覧で、いちばん下まで送った時の {@link #scroll}（入りきる時は 0）。 */
+	private int maxScroll() {
+		MarkerView v = menu.view();
+		if (v == null) return 0;
+		return Math.max(0, (v.materials().size() + COLUMNS - 1) / COLUMNS - listRows());
+	}
+
+	private int barX() {
+		return left() + W - 8 - BAR_W;
+	}
+
+	private int barTop() {
+		return top() + LIST_TOP + 6;
+	}
+
+	private int barHeight() {
+		return listRows() * LIST_ROW - 2;
+	}
+
+	private int thumbHeight() {
+		int total = listRows() + maxScroll();
+		return Math.max(10, barHeight() * listRows() / total);
+	}
+
+	private int thumbTop() {
+		int max = maxScroll();
+		return barTop() + (max == 0 ? 0 : (barHeight() - thumbHeight()) * scroll / max);
+	}
+
+	private boolean overBar(double mx, double my) {
+		return maxScroll() > 0 && mx >= barX() && mx < barX() + BAR_W && my >= barTop() && my < barTop() + barHeight();
+	}
+
+	/** つまみの上はしを thumbY に置いた時の {@link #scroll}（いちばん近い行）にする。 */
+	private void scrollToThumb(double thumbY) {
+		int max = maxScroll();
+		int range = barHeight() - thumbHeight();
+		if (max == 0 || range <= 0) return;
+		scroll = (int) Math.round(Math.max(0, Math.min(range, thumbY - barTop())) * max / range);
 	}
 
 	@Override
@@ -193,8 +243,10 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 		List<MarkerView.Material> list = v.materials();
 		int rows = listRows();
 		int per = rows * COLUMNS;
-		scroll = Math.max(0, Math.min(scroll, Math.max(0, (list.size() - per + COLUMNS - 1) / COLUMNS)));
-		int colW = (W - 16) / COLUMNS;
+		scroll = Math.max(0, Math.min(scroll, maxScroll()));
+		boolean bar = maxScroll() > 0;
+		// スクロールバーが出る時は、一覧をその分せまくする
+		int colW = (W - 16 - (bar ? BAR_W + BAR_GAP : 0)) / COLUMNS;
 		for (int i = 0; i < per; i++) {
 			int index = scroll * COLUMNS + i;
 			if (index >= list.size()) break;
@@ -209,6 +261,12 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 			if (item != null && mouseX >= cx && mouseX < cx + 16 && mouseY >= cy && mouseY < cy + 16) {
 				g.setTooltipForNextFrame(font, new ItemStack(item).getHoverName(), mouseX, mouseY);
 			}
+		}
+		if (bar) {
+			g.fill(barX(), barTop(), barX() + BAR_W, barTop() + barHeight(), BAR_TRACK);
+			int ty = thumbTop();
+			boolean hover = barGrab >= 0 || (mouseX >= barX() && mouseX < barX() + BAR_W && mouseY >= ty && mouseY < ty + thumbHeight());
+			g.fill(barX(), ty, barX() + BAR_W, ty + thumbHeight(), hover ? BAR_THUMB_HOVER : BAR_THUMB);
 		}
 		// 断った訳か、自動で建てるの進み具合（材料の一覧の下の1行。ボタンと重ならないように）
 		Component status = autoStatus(v.auto());
@@ -226,10 +284,43 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (scrollY != 0) {
-			scroll = Math.max(0, scroll - (int) Math.signum(scrollY));
+			scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(scrollY)));
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && overBar(event.x(), event.y())) {
+			// つまみを押せばそのままドラッグ。棒の空いた所を押せば、つまみの真ん中をそこへ動かしてからドラッグ
+			int ty = thumbTop();
+			if (event.y() < ty || event.y() >= ty + thumbHeight()) {
+				scrollToThumb(event.y() - thumbHeight() / 2.0);
+				ty = thumbTop();
+			}
+			barGrab = (int) event.y() - ty;
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (barGrab >= 0) {
+			scrollToThumb(event.y() - barGrab);
+			return true;
+		}
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (barGrab >= 0) {
+			barGrab = -1;
+			return true;
+		}
+		return super.mouseReleased(event);
 	}
 
 	@Override

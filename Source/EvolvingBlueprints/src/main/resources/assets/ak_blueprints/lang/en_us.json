@@ -265,7 +265,7 @@
 	"screen.ak_blueprints.marker.materials": "Materials (left / total)",
 	"screen.ak_blueprints.marker.material": "%s / %s",
 	"screen.ak_blueprints.marker.material.done": "✔ %s",
-	"screen.ak_blueprints.marker.scroll": "Scroll for more",
+	"screen.ak_blueprints.marker.scroll": "Scroll or drag the bar for more",
 	"screen.ak_blueprints.marker.instant": "Build at Once",
 	"screen.ak_blueprints.marker.opacity": "Ghost %s%%",
 	"screen.ak_blueprints.marker.opacity.tooltip": "How see-through the preview is (your screen only; the setting ghost_opacity)",

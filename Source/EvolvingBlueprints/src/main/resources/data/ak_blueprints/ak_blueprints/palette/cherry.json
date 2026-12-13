@@ -20,14 +20,19 @@
 			"ak_blueprints:calcite",
 			"ak_blueprints:polished_diorite",
 			"ak_blueprints:quartz",
-			"ak_blueprints:smooth_quartz"
+			"ak_blueprints:smooth_quartz",
+			"ak_blueprints:cherry_wood",
+			"ak_blueprints:pale_oak_wood"
 		],
 		"frame": [
 			"ak_blueprints:cherry",
-			"ak_blueprints:stripped_cherry",
+			"ak_blueprints:stripped_cherry_log",
 			"ak_blueprints:birch",
 			"ak_blueprints:dark_oak",
-			"ak_blueprints:oak"
+			"ak_blueprints:oak",
+			"ak_blueprints:cherry_log",
+			"ak_blueprints:pale_oak_log",
+			"ak_blueprints:stripped_pale_oak_log"
 		],
 		"roof_mat": [
 			"ak_blueprints:cherry",

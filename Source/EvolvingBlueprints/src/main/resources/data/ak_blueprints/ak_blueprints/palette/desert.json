@@ -25,11 +25,11 @@
 		],
 		"frame": [
 			"ak_blueprints:birch",
-			"ak_blueprints:stripped_birch",
+			"ak_blueprints:stripped_birch_log",
 			"ak_blueprints:jungle",
-			"ak_blueprints:stripped_jungle",
+			"ak_blueprints:stripped_jungle_log",
 			"ak_blueprints:acacia",
-			"ak_blueprints:stripped_acacia",
+			"ak_blueprints:stripped_acacia_log",
 			"ak_blueprints:sandstone"
 		],
 		"roof_mat": [

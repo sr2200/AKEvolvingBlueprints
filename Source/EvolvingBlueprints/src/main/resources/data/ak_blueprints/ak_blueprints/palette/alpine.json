@@ -53,12 +53,17 @@
 		"wall": [
 			"ak_blueprints:spruce",
 			"ak_blueprints:stripped_spruce",
-			"ak_blueprints:white_concrete"
+			"ak_blueprints:white_concrete",
+			"ak_blueprints:spruce_log",
+			"ak_blueprints:dark_oak_wood",
+			"ak_blueprints:stripped_dark_oak"
 		],
 		"frame": [
 			"ak_blueprints:dark_oak",
-			"ak_blueprints:stripped_dark_oak",
-			"ak_blueprints:spruce"
+			"ak_blueprints:stripped_dark_oak_log",
+			"ak_blueprints:spruce",
+			"ak_blueprints:spruce_log",
+			"ak_blueprints:dark_oak_log"
 		],
 		"roof_mat": [
 			"ak_blueprints:spruce",

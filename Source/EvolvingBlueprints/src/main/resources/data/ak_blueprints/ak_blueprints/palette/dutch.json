@@ -43,7 +43,7 @@
 		"frame": [
 			"ak_blueprints:dark_oak",
 			"ak_blueprints:spruce",
-			"ak_blueprints:stripped_dark_oak"
+			"ak_blueprints:stripped_dark_oak_log"
 		],
 		"roof_mat": [
 			"ak_blueprints:deepslate_tiles",

@@ -18,14 +18,17 @@
 			"ak_blueprints:mossy_cobblestone",
 			"ak_blueprints:stone_bricks",
 			"ak_blueprints:andesite",
-			"ak_blueprints:tuff_bricks"
+			"ak_blueprints:tuff_bricks",
+			"ak_blueprints:spruce_log",
+			"ak_blueprints:spruce_wood"
 		],
 		"frame": [
 			"ak_blueprints:spruce",
-			"ak_blueprints:stripped_spruce",
+			"ak_blueprints:stripped_spruce_log",
 			"ak_blueprints:dark_oak",
-			"ak_blueprints:stripped_dark_oak",
-			"ak_blueprints:oak"
+			"ak_blueprints:stripped_dark_oak_log",
+			"ak_blueprints:oak",
+			"ak_blueprints:spruce_log"
 		],
 		"roof_mat": [
 			"ak_blueprints:dark_oak",
@@ -77,7 +80,8 @@
 			"ak_blueprints:andesite",
 			"ak_blueprints:stone_bricks",
 			"ak_blueprints:tuff_bricks",
-			"ak_blueprints:spruce"
+			"ak_blueprints:spruce",
+			"ak_blueprints:spruce_log"
 		]
 	}
 }

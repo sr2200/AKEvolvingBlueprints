@@ -466,6 +466,16 @@
 - [x] R87：はじまりの様式（`palette/starter.json`・`decoration/starter.json`・言語ファイル）。T10 の様式の一覧に足した（2026-12-13）
 - [ ] ゲームの中で、はじまりの様式の見た目を確かめる
 
+## 段階20：材料の箱から自動で建てる・印の場所（R85・R86、design.md 2.24。0.4.0 で出す予定）
+
+2026-12-12 にユーザーが決めた。ブランチ `feature/r85-auto-build`。
+
+- [x] R85：`core/build/AutoBuild`（置く順）と T81（2026-12-12）
+- [x] R85：印の自動で建てる（箱を探す・材料を取る・壊して箱に入れる・まとめて置く・保存）。設定 `auto_build_speed`、`allow_instant_build` を外す。`MarkerView` と印の画面。T82（2026-12-12）
+- [x] R86：印の場所 `marker_position`。T83（2026-12-12）
+- [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md`・投稿の下書きに書く（2026-12-12）
+- [ ] ゲームの中で、自動で建てるのと印の場所を確かめる
+
 ## 段階21：机で要る材料を見る・使わない材料（R88・R89、design.md 2.25・2.26。0.4.0 で出す予定）
 
 2026-12-13 にユーザーが決めた。

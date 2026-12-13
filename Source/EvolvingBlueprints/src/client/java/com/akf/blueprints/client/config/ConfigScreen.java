@@ -63,7 +63,16 @@ public final class ConfigScreen {
 								ModConfig.MIN_COMPLETION_RATIO, ModConfig.MAX_COMPLETION_RATIO, 0.01))
 						.option(bool("keep_marker_after_complete", ModConfig.DEFAULT_KEEP_MARKER_AFTER_COMPLETE,
 								() -> e.keepMarkerAfterComplete, v -> e.keepMarkerAfterComplete = v))
-						.option(bool("allow_instant_build", ModConfig.DEFAULT_ALLOW_INSTANT_BUILD, () -> e.allowInstantBuild, v -> e.allowInstantBuild = v))
+						.option(doubleSlider("auto_build_speed", ModConfig.DEFAULT_AUTO_BUILD_SPEED, () -> e.autoBuildSpeed, v -> e.autoBuildSpeed = v,
+								ModConfig.MIN_AUTO_BUILD_SPEED, ModConfig.MAX_AUTO_BUILD_SPEED, 0.25))
+						.option(Option.<String>createBuilder()
+								.name(Component.translatable(KEY + "marker_position"))
+								.description(OptionDescription.of(Component.translatable(KEY + "marker_position.description")))
+								.binding(ModConfig.DEFAULT_MARKER_POSITION, () -> e.markerPosition, v -> e.markerPosition = v)
+								.controller(option -> CyclingListControllerBuilder.create(option)
+										.values(java.util.List.of(ModConfig.MARKER_FRONT_CENTER, ModConfig.MARKER_FRONT_LEFT))
+										.formatValue(v -> Component.translatable(KEY + "marker_position." + v)))
+								.build())
 						.build())
 				.category(ConfigCategory.createBuilder()
 						.name(Component.translatable(KEY + "category.book"))

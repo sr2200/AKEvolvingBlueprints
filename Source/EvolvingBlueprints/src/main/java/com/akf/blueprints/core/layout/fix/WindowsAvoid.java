@@ -10,6 +10,7 @@ import java.util.List;
 
 /**
  * 小屋：窓は角・扉・張り出し・煙突・はしご・くっつけた塔の壁に重ならない（R43、design.md 2.15。塔は R51、2.16）。
+ * 扉はすぐ横（左右1マス）にも窓を置かない（2026-12-12）。
  * 窓は列（同じ壁・同じ {@code along}）ごとに見る。列の中の1つでもふさがれたら、列の全部を同じだけ 1〜2 マスずらす。
  * ずらせなければ、ふさがれた階の窓だけ取る（その壁のその階の窓が無くなる時は、先に 3 マスまでずらしてみる）。
  */
@@ -82,11 +83,12 @@ public final class WindowsAvoid implements FixRule<HousePlan> {
 		return true;
 	}
 
-	/** {@code along} に置いた窓 {@code w} が、角・扉・張り出し・煙突・はしごに重なるか。 */
+	/** {@code along} に置いた窓 {@code w} が、角・扉（とそのすぐ横）・張り出し・煙突・はしごに重なるか。 */
 	static boolean blocked(HousePlan p, Window w, int along) {
 		int end = along + w.width - 1;
 		if (along < 1 || end > p.wallLength(w.wall) - 2) return true;
-		if (w.wall == Wall.FRONT && w.floor == 0 && p.doorAlong >= along && p.doorAlong <= end) return true;
+		// the door and the cell on each side of it (a pane right beside a door looks broken)
+		if (w.wall == Wall.FRONT && w.floor == 0 && p.doorAlong >= along - 1 && p.doorAlong <= end + 1) return true;
 		for (Wing wing : p.wings) {
 			if (HousePlan.wallOf(wing.side) == w.wall && end >= wing.offset && along <= wing.offset + wing.len - 1) return true;
 		}

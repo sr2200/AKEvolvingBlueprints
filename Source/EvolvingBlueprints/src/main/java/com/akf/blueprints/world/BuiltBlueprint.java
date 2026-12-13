@@ -2,6 +2,7 @@ package com.akf.blueprints.world;
 
 import com.akf.blueprints.core.build.MaterialCount;
 import com.akf.blueprints.core.layout.Layout;
+import com.akf.blueprints.core.layout.SealedLights;
 import com.akf.blueprints.core.layout.Site;
 import com.akf.blueprints.core.shared.gene.Genome;
 import com.akf.blueprints.core.shared.gene.KindSpec;
@@ -77,7 +78,7 @@ public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Si
 			layouts.add(b.map(BuiltBlueprint::layout).orElse(null));
 			resolvers.add(b.map(BuiltBlueprint::resolver).orElse(null));
 		}
-		Layout layout = village.build(genome, site, palette.lookup(), layouts);
+		Layout layout = SealedLights.apply(village.build(genome, site, palette.lookup(), layouts));
 		return new BuiltBlueprint(kind, palette, genome, site, layout, new VillageResolver(palette, layout.materials(), genome, resolvers));
 	}
 
@@ -86,7 +87,8 @@ public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Si
 		KindSpec spec = palette.specFor(kind.spec());
 		Genome genome = spec.normalize(genes, sample);
 		Site site = kind.clampSite(width, depth, height);
-		Layout layout = kind.builder().build(genome, site, palette.lookup());
+		// 閉じた空間（屋根裏など）に、敵が湧かないように明かりを足す（SealedLights）
+		Layout layout = SealedLights.apply(kind.builder().build(genome, site, palette.lookup()));
 		return new BuiltBlueprint(kind, palette, genome, site, layout, new PaletteResolver(palette, layout.materials(), genome));
 	}
 

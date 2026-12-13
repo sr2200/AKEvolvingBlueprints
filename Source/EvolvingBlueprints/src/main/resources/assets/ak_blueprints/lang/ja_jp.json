@@ -117,6 +117,7 @@
 	"palette.ak_blueprints.medieval": "中世",
 	"palette.ak_blueprints.steampunk": "スチームパンク",
 	"palette.ak_blueprints.modern": "現代",
+	"palette.ak_blueprints.starter": "はじまり",
 	"command.ak_blueprints.unknown_kind": "この設計図の種類が見つかりません：%s",
 	"command.ak_blueprints.no_palette": "材料の組が1つも読み込まれていません",
 	"command.ak_blueprints.no_blueprint": "設計図を利き手に持ってください",

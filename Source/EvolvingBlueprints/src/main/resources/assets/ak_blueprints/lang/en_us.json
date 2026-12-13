@@ -117,6 +117,7 @@
 	"palette.ak_blueprints.medieval": "Medieval",
 	"palette.ak_blueprints.steampunk": "Steampunk",
 	"palette.ak_blueprints.modern": "Modern",
+	"palette.ak_blueprints.starter": "Starter",
 	"command.ak_blueprints.unknown_kind": "This blueprint's kind was not found: %s",
 	"command.ak_blueprints.no_palette": "No palettes are loaded",
 	"command.ak_blueprints.no_blueprint": "Hold a blueprint in your main hand",

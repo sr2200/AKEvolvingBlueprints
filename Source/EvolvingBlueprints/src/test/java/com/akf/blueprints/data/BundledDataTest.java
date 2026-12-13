@@ -29,7 +29,7 @@ class BundledDataTest {
 	private static final Set<String> BIOME_PALETTES = Set.of("plains", "desert", "savanna", "snowy", "taiga", "jungle", "swamp", "cherry", "nether");
 	/** 様式の組（段階12、R62）。 */
 	private static final Set<String> STYLES = Set.of("japanese", "chinese", "southeast_asia", "italian", "dutch", "french", "english", "mediterranean",
-			"spanish", "nordic", "alpine", "russian", "turkish", "western_frontier", "medieval", "steampunk", "modern");
+			"spanish", "nordic", "alpine", "russian", "turkish", "western_frontier", "medieval", "steampunk", "modern", "starter");
 	private static final Set<String> PALETTES = java.util.stream.Stream.concat(BIOME_PALETTES.stream(), STYLES.stream()).collect(Collectors.toSet());
 
 	/** 和風の種類（段階12g、R59）。 */
@@ -65,7 +65,7 @@ class BundledDataTest {
 		assertEquals(13, defs.colors().size(), "13 色（R63）");
 		assertEquals(defs.materials().keySet().stream().map(Object::toString).collect(Collectors.toSet()), used);
 		Set<String> decorations = new java.util.HashSet<>(BIOME_PALETTES);
-		decorations.addAll(Set.of("japanese", "modern"));
+		decorations.addAll(Set.of("japanese", "modern", "starter"));
 		assertEquals(decorations, defs.decorations().keySet().stream().map(id -> id.getPath()).collect(Collectors.toSet()));
 		for (PaletteDef p : defs.palettes()) {
 			assertNotSame(DecorationDef.NONE, p.decoration(), p.id().toString());

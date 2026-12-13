@@ -9,6 +9,7 @@
 		"fabric-gametest": [
 			"com.akf.blueprints.test.ExampleServerGameTests",
 			"com.akf.blueprints.test.BlueprintServerTests",
+			"com.akf.blueprints.test.TradeServerTests",
 			"com.akf.blueprints.test.DeskServerTests",
 			"com.akf.blueprints.test.MarkerServerTests",
 			"com.akf.blueprints.test.BookServerTests"

@@ -1477,5 +1477,14 @@
 	"gene.ak_blueprints.garden_gazebo.plan.0": "八角",
 	"gene.ak_blueprints.garden_gazebo.plan.1": "角を落とした四角",
 	"gene.ak_blueprints.garden_gazebo.roof_shape.0": "とんがり",
-	"gene.ak_blueprints.garden_gazebo.roof_shape.1": "ドーム"
+	"gene.ak_blueprints.garden_gazebo.roof_shape.1": "ドーム",
+	"message.ak_blueprints.trade.no_architect": "設計図の見た目で建てられるのは、設計士の事務所のある村だけです",
+	"message.ak_blueprints.trade.unknown_kind": "この設計図の種類が見つからないので、建てられません",
+	"facility.ak_blueprints.architect": "設計士の事務所",
+	"facility.ak_blueprints.architect.effect": "見本の設計図を売り、育てた設計図の見た目でほかの建物を建てられるようになる",
+	"facility.ak_blueprints.architect.effect.0": "見本の設計図の品ぞろえ",
+	"facility.ak_blueprints.architect.branch.a": "製図室",
+	"facility.ak_blueprints.architect.branch.b": "建築組合",
+	"facility.ak_blueprints.architect.branch.a.desc": "見本の設計図の品ぞろえがよく増える",
+	"facility.ak_blueprints.architect.branch.b.desc": "品ぞろえは少し増え、この村で貯まる発展度が増える"
 }

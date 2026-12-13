@@ -2545,15 +2545,23 @@ R84 で材料を1つずつ選ばなくても、様式を1つ選ぶだけで、�
 | --- | --- | --- |
 | Mod Menu・YACL | 設定画面が使える | 設定ファイルを直接書きかえる |
 | Litematica（R33） | 書き出した `.litematic` をそのまま読み込める | 書き出しは使える（ファイルを作るだけ。Litematica のクラスは使わない） |
-| AK Trade Expansion（後で。[ideas.md](ideas.md) の I21、もとの R26） | 見本の設計図を商人が売る。村に「設計士の事務所」を建てられる | 何もしない |
+| AK Trade Expansion（R90〜R92、2026-12-13） | 見本の設計図を商人が売る。村に「設計士の事務所」を建てられる。その村では、村の建物を設計図の見た目で建てられる | 何もしない（連携のデータは読まれず、連携のクラスも読み込まない） |
 
-AK Trade Expansion との連携（ideas.md の I21、もとの R26）は、その設計書（`../AkTradeExpansionMod/docs/trade-mod-design.md`）を確かめて書いた：
+### 8.1 AK Trade Expansion との連携（R90〜R92）
 
-| 連携 | やり方 | 今の Trade Expansion でできるか |
-| --- | --- | --- |
-| 見本の設計図を商人が売る | 商品データ（D-2）の `components` に、決まった遺伝子の `ak_blueprints:blueprint` を書く。`fabric:load_conditions` 付きでこの Mod の jar に入れる | できる。設計図は1枚ずつ違う遺伝子を持つので、買い取りは一致しない。売るだけにする |
-| 村に「設計士の事務所」を建てる | N-12（ほかの Mod の建物）の定義（`kind` に `ak_blueprints:architect`）と構造物 NBT をこの Mod の jar に入れる。効果は `bonus`（例：`goods` で見本の設計図を品ぞろえに足す） | できる（Trade Expansion v0.98 の仕組み） |
-| 村の建物を、育てた設計図の見た目で建てる | 建物の構造物を設計図から作って差し替える | できない。Trade Expansion 側の作業が要る（相談が要る） |
+Trade Expansion の設計書（`../AkTradeExpansionMod/docs/trade-mod-design.md`）の N-12（ほかの Mod の建物）・N-13（ほかの Mod の見た目で建てる）・S-9（`FacilityLook`）を使う。Trade Expansion の公開 API（`com.akf.tradeexpansion.api`）だけを使う。
+
+| 連携 | やり方 |
+| --- | --- |
+| 見本の設計図を売る（R90） | 商品データ `data/ak_blueprints/ak_trade_expansion/goods/sample_<見本の ID>.json`（9つ）。`item` は `ak_blueprints:blueprint`、`components` に見本の付加情報（種類・材料の組・見本に書いた遺伝子だけ・敷地・名前の翻訳キー・`sample: true`）。書かない遺伝子は組み立てる時に種類の既定の値になるので、宝箱の見本と同じ家になる。買うだけ（`sell: false`。宝箱の見本は遺伝子を全部持つので、付加情報が一致しない）。値段は敷地の大きさから（540〜900c）、在庫は少なく（目標 2・上限 4・1日に 0.5） |
+| 設計士の事務所（R91） | 建物の定義 `data/ak_blueprints/ak_trade_expansion/facility/architect.json`（`kind` は `ak_blueprints:architect`、発展度 2,000、資材：紙 32・製図台 2・板材 48・ガラス板 16、効果 1つ、方向 b の副の効果は発展度）。効果は `bonus.goods`（見本の商品9つ）から `extra_goods` 3つを品ぞろえに足す。構造物 `data/ak_blueprints/structure/facility/<村の種類>/architect.nbt`（5つ。`tools/structures/genarchitect.js` で作る。9×8×7、北向き、看板は奥の真ん中。中に設計図の机2つ・製図台・書見台・本棚）。名前と説明は言語ファイルの `facility.ak_blueprints.architect`（`.effect`・`.effect.0`・`.branch.a`・`.branch.b` と `.desc`） |
+| 設計図の見た目で建てる（R92） | `compat/trade/TradeIntegration` が見た目 `ak_blueprints:blueprint` を登録する（`FacilityLook`）。`accepts`：設計図の付加情報がある品。`refuse`：市場に設計士の事務所が無い（`TradeExpansionApi.facilityLevel` が 0）・組み立てられない設計図（種類が無い）。`save`：設計図の付加情報（`BlueprintComponent.CODEC`）を `blueprint` に入れた NBT。`template`：組み立てて（`BuiltBlueprint.cached`）、`world/BlueprintStructure` で構造物にする |
+| 構造物にする（`BlueprintStructure`） | 組み立ては正面が南なので、180 度回して北向き（正面が `z = 0`）にする。`KEEP` の所は書かない、`AIR` は空気を書く。旗の模様はブロックエンティティの NBT。大きさは回した後の格子の大きさ。看板は入れない（Trade Expansion が中の正面に立てる） |
+| 入っているか | `compat/trade/TradeCompat` が `FabricLoader.isModLoaded("ak_trade_expansion")` を見て、入っている時だけ `TradeIntegration` を読み込む（メインの初期化で、サーバーとクライアントの両方）。`FacilityLook` の無い古い Trade Expansion なら、ログに出して飛ばす。データは `fabric:load_conditions`（`fabric:all_mods_loaded`）で、入っている時だけ読む |
+| ビルド | `compileOnly` で Trade Expansion の API の jar（`com.akf.tradeexpansion:ak_trade_expansion:<版>:api`）を使う。版は `gradle.properties` の `trade_expansion_version`。手元では Trade Expansion で `gradlew publishToMavenLocal` をして出す。CI（`build.yml`・`release.yml`）は、その版のタグの Trade Expansion の GitHub Release から `ak_trade_expansion-<版>-api.jar` を落とす。`-PtradeExpansion` を付けると、`runClient`・`runServer`・ゲーム内テストで Trade Expansion 本体も読み込む |
+
+- 設計図の大きさの上は Trade Expansion の設定 `development.lookMaxSize`（既定 32）。机の敷地の最大（`max_width`・`max_depth`、既定 15）より大きいので、ふつうは引っかからない。
+- 区画図（R55）も、組み立てられれば使える（机の一覧には出さない）。
 
 ## 9. テスト
 
@@ -2654,3 +2662,6 @@ AK Trade Expansion との連携（ideas.md の I21、もとの R26）は、そ�
 | T84 | 机で要る材料を見る（R88）：大きくした案の右に要る材料の欄が出て、立体と重ならない。材料の数の合計が「要るブロック」と同じ。入りきらない時は欄の上のホイールで送り、評価は変わらない（`DeskClientGameTest`。説明と欄はスクリーンショット `desk_card_materials`・`desk_zoom_materials` で見る） | ゲーム内 | R88 |
 | T85 | 使わない材料（R89）：候補から外れ、並びの数は変わらない。全部外す時は外さない。使う材料を選んだ所では使う材料が先。縁取りは屋根と柱の使わない材料で外れる。色の候補からも外れる。使う・使わないは片方だけ。保存の形と前の形が読める（`MaterialPicksTest`） | 単体 | R89 |
 | T86 | 使わない材料（R89）：机で選ぶと今の案から外れ、保存しても残り、設計図にも写る。正しくない所・材料・65 個目は断る。おまかせで外れる（`DeskStateTest`）。画面で赤の「×」が出て、案の床に出ない（`DeskClientGameTest`、`desk_material_avoid`） | 単体・ゲーム内 | R89 |
+| T87 | 設計図を構造物にする（R92）：小屋・塔と見本9つを構造物にして置くと、正面を北に向けて建てた設計図とすべて合う。大きさも同じ（`BlueprintServerTests`） | サーバー | R92 |
+| T88 | AK Trade Expansion の連携のデータ（R90・R91）：見本の商品が見本と1つずつそろい（種類・材料の組・敷地・名前が同じ、組み立てた遺伝子が同じ）、買うだけ。設計士の事務所の定義がその商品を全部売る。どれも Trade Expansion がある時だけ読まれる。名前の訳と5つの見た目の構造物がある（`TradeDataTest`） | 単体 | R90・R91 |
+| T89 | AK Trade Expansion との連携（R92）：見た目が設計図を受け付け（紙は受け付けない）、設計士の事務所の無い市場では断り、保存した NBT から同じ大きさの構造物ができる。Trade Expansion が入っている時だけ確かめる（`gradlew runGameTest -PtradeExpansion`。無ければ何もしないで通る。`TradeServerTests`） | サーバー | R92 |

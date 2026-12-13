@@ -1,0 +1,42 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "ak_trade_expansion"
+      ]
+    }
+  ],
+  "item": "ak_blueprints:blueprint",
+  "components": {
+    "ak_blueprints:blueprint": {
+      "data_version": 1,
+      "kind": "ak_blueprints:cottage",
+      "palette": "ak_blueprints:desert",
+      "genes": {
+        "width": 9,
+        "depth": 9,
+        "floors": 2,
+        "foundation": 1,
+        "roof_shape": 3,
+        "window_size": 1,
+        "planters": 1,
+        "lights": 1
+      },
+      "site": {
+        "width": 13,
+        "depth": 13,
+        "height": 16
+      },
+      "name": "sample.ak_blueprints.desert_courtyard",
+      "sample": true
+    }
+  },
+  "base_price": 570,
+  "elasticity": 8,
+  "target_stock": 2,
+  "max_stock": 4,
+  "restock_per_day": 0.5,
+  "buy": true,
+  "sell": false
+}

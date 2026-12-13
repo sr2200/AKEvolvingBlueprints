@@ -1,0 +1,42 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "ak_trade_expansion"
+      ]
+    }
+  ],
+  "item": "ak_blueprints:blueprint",
+  "components": {
+    "ak_blueprints:blueprint": {
+      "data_version": 1,
+      "kind": "ak_blueprints:tower",
+      "palette": "ak_blueprints:taiga",
+      "genes": {
+        "girth": 7,
+        "height": 24,
+        "balcony": 2,
+        "taper": 1,
+        "roof_shape": 1,
+        "foundation": 1,
+        "lights": 1,
+        "banner": 1
+      },
+      "site": {
+        "width": 11,
+        "depth": 11,
+        "height": 30
+      },
+      "name": "sample.ak_blueprints.taiga_watchtower",
+      "sample": true
+    }
+  },
+  "base_price": 540,
+  "elasticity": 8,
+  "target_stock": 2,
+  "max_stock": 4,
+  "restock_per_day": 0.5,
+  "buy": true,
+  "sell": false
+}

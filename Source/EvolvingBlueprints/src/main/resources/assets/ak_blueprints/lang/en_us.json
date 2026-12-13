@@ -1477,5 +1477,14 @@
 	"gene.ak_blueprints.garden_gazebo.plan.0": "Octagon",
 	"gene.ak_blueprints.garden_gazebo.plan.1": "Clipped square",
 	"gene.ak_blueprints.garden_gazebo.roof_shape.0": "Spire",
-	"gene.ak_blueprints.garden_gazebo.roof_shape.1": "Dome"
+	"gene.ak_blueprints.garden_gazebo.roof_shape.1": "Dome",
+	"message.ak_blueprints.trade.no_architect": "Only a village with an architect's office can build in a blueprint's look",
+	"message.ak_blueprints.trade.unknown_kind": "This blueprint's kind is unknown, so it cannot be built",
+	"facility.ak_blueprints.architect": "Architect's Office",
+	"facility.ak_blueprints.architect.effect": "Sells sample blueprints and lets the village's other buildings be built in the look of your blueprints",
+	"facility.ak_blueprints.architect.effect.0": "Sample blueprints on sale",
+	"facility.ak_blueprints.architect.branch.a": "Drawing Room",
+	"facility.ak_blueprints.architect.branch.b": "Builders' Guild",
+	"facility.ak_blueprints.architect.branch.a.desc": "Many more sample blueprints on sale",
+	"facility.ak_blueprints.architect.branch.b.desc": "A few more sample blueprints, and more development points gained in this village"
 }

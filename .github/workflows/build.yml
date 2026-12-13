@@ -39,6 +39,31 @@ jobs:
           distribution: 'microsoft'
       - name: setup gradle
         uses: gradle/actions/setup-gradle@v6
+      - name: download the AK Trade Expansion API into the local Maven repository
+        # The optional integration (Docs/design.md 8) compiles against AK Trade Expansion's API (compileOnly). It is in no
+        # public Maven: take ak_trade_expansion-<version>-api.jar from the GitHub Release of the tag v<version without +...>
+        # of AkTradeExpansionMod (gradle.properties trade_expansion_version). Attach it there before pushing here.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          te=$(sed -n 's/^trade_expansion_version=//p' gradle.properties | tr -d '\r')
+          tag="v${te%%+*}"
+          dir="$HOME/.m2/repository/com/akf/tradeexpansion/ak_trade_expansion/$te"
+          mkdir -p "$dir"
+          if ! gh release download "$tag" -R sr2200/AkTradeExpansionMod -p "ak_trade_expansion-$te-api.jar" -D "$dir"; then
+            echo "::error::The AK Trade Expansion release $tag has no ak_trade_expansion-$te-api.jar (attach it with gh release upload)"
+            exit 1
+          fi
+          # mavenLocal() skips a version whose main jar is missing: put the API jar under that name too (only :api is used)
+          cp "$dir/ak_trade_expansion-$te-api.jar" "$dir/ak_trade_expansion-$te.jar"
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<project xmlns="http://maven.apache.org/POM/4.0.0">' \
+            '  <modelVersion>4.0.0</modelVersion>' \
+            '  <groupId>com.akf.tradeexpansion</groupId>' \
+            '  <artifactId>ak_trade_expansion</artifactId>' \
+            "  <version>$te</version>" \
+            '</project>' > "$dir/ak_trade_expansion-$te.pom"
+          ls -l "$dir"
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build, unit tests and server game tests

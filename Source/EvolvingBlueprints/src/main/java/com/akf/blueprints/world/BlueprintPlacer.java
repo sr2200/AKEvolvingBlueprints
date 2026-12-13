@@ -5,7 +5,11 @@ import com.akf.blueprints.core.build.Progress;
 import com.akf.blueprints.core.layout.Layout;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import com.akf.blueprints.core.shared.grid.Rotation;
+import com.akf.blueprints.core.shared.grid.Cell;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentMap;
@@ -32,7 +36,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public final class BlueprintPlacer {
 	/** まわりに知らせずに置く（扉の半分だけが消えたり、はしご・松明が落ちたりしないように）。 */
-	private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+	public static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
 	private BlueprintPlacer() {
 	}
@@ -75,6 +79,35 @@ public final class BlueprintPlacer {
 			if (updated != state) level.setBlock(pos, updated, FLAGS);
 		}
 		return new Placed(count[0], grid.width(), grid.height(), grid.depth());
+	}
+
+	/**
+	 * 1つのマスを置く（自動で建てる、R85）。まわりに知らせずに置き、旗の模様も書く。置くブロックが無いマスは何もしない。
+	 *
+	 * @return 置いたか
+	 */
+	public static boolean placeOne(Level level, BlockPos pos, PaletteResolver resolver, Cell cell) {
+		BlockState state = resolver.state(cell);
+		if (state == null) return false;
+		level.setBlock(pos, state, FLAGS);
+		PaletteResolver.BannerLayer banner = resolver.banner(cell);
+		if (banner != null) applyBanner(level, pos, banner);
+		return true;
+	}
+
+	/** 置いたマスと、その横のマスのガラス板・フェンス・塀のつながりを、まわりを見て直す（自動で建てる、R85）。 */
+	public static void reconnect(Level level, Collection<BlockPos> placed) {
+		Set<BlockPos> around = new HashSet<>();
+		for (BlockPos pos : placed) {
+			around.add(pos);
+			for (Direction d : Direction.Plane.HORIZONTAL) around.add(pos.relative(d));
+		}
+		for (BlockPos pos : around) {
+			BlockState state = level.getBlockState(pos);
+			if (!(state.getBlock() instanceof CrossCollisionBlock) && !(state.getBlock() instanceof WallBlock)) continue;
+			BlockState updated = Block.updateFromNeighbourShapes(state, level, pos);
+			if (updated != state) level.setBlock(pos, updated, FLAGS);
+		}
 	}
 
 	/**

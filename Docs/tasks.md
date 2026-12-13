@@ -496,7 +496,7 @@
 - [x] R92：`world/BlueprintStructure`（設計図 → 構造物）、`compat/trade/TradeCompat`・`TradeIntegration`（`FacilityLook` の登録。事務所の無い市場では断る）
 - [x] T87（`BlueprintServerTests`）・T88（`TradeDataTest`）・T89（`TradeServerTests`、`-PtradeExpansion` の時だけ中身を確かめる）。2026-12-13 に `runGameTest` を Trade Expansion ありとなしで流し、どちらも 20 件通った
 - [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md`
-- [ ] Trade Expansion のこの仕組みの入った版を出して、`trade_expansion_version` をその版にする（今は手元の `0.5.1-dev.9+26.4`。CI はその版の GitHub Release の API の jar が無いと通らない）
+- [x] Trade Expansion のこの仕組みの入った版を出して、`trade_expansion_version` をその版にする（0.6.0、2026-12-13。CI はその版の GitHub Release の API の jar を使う）
 - [ ] ゲームの中で確かめる（`gradlew runClient -PtradeExpansion`）：事務所を建てる・見本の設計図を買う・設計図の見た目で倉庫などを建てる（看板の場所・扉の向き・大きい家）
 
 ## 段階16：Minecraft 26.4 に上げる（0.3.0 の前）

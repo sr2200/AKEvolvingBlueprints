@@ -15,6 +15,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 選んで育てる、建物の設計図の Mod
 
 - Minecraft Java Edition 26.4 / Fabric Loader 0.20.1 以上 / Fabric API 0.169.2+26.4 / Java 25
+- Gradle は JDK 25 で動かす。JDK の場所はリポジトリではなく、ユーザーの `~/.gradle/gradle.properties` の `org.gradle.java.home` に書く（PC ごとに違うため。2026-12-17 に `gradle.properties` から移した）
 - Mod ID：`ak_blueprints`、パッケージ：`com.akf.blueprints`、Maven グループ：`com.akf`
 - 作成日：2026-12-04（テンプレート `../_ModTemplate` の 26.3 版から作成）
 

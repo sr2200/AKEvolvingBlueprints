@@ -2,6 +2,7 @@ package com.akf.blueprints.test;
 
 import com.akf.blueprints.block.BuildMarkerBlockEntity;
 import com.akf.blueprints.config.ModConfig;
+import com.akf.blueprints.core.build.AutoBuild;
 import com.akf.blueprints.core.build.MaterialCount;
 import com.akf.blueprints.core.build.Progress;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
@@ -18,6 +19,7 @@ import com.akf.blueprints.registry.ModBlocks;
 import com.akf.blueprints.world.BlueprintPlacement;
 import com.akf.blueprints.world.BlueprintPlacer;
 import com.akf.blueprints.world.BuiltBlueprint;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -139,7 +141,7 @@ public class MarkerServerTests {
 	}
 
 	/**
-	 * T82：自動で建てる。材料の無いマスは飛ばして待ち、材料を入れると進み、違うブロックは壊して箱に入れ、全部の材料があれば完成する。
+	 * T82：自動で建てる。材料の無いマスは飛ばして待ち（その段より上には進まない）、材料を入れると進み、違うブロックは壊して箱に入れ、全部の材料があれば完成する。
 	 * 速さは試しのあいだだけ 200 にする（設定の上は 20 だが、フィールドを直に書くと収めない）。
 	 */
 	@GameTest(structure = SITE, maxTicks = 400)
@@ -151,16 +153,26 @@ public class MarkerServerTests {
 		BuiltBlueprint built = BuiltBlueprint.cached(bp, Definitions.current()).orElseThrow();
 		RoleGrid grid = built.rotated(BlueprintPlacer.rotationFor(Direction.SOUTH)).grid();
 		Map<String, Integer> required = MaterialCount.required(grid, built.resolver()::itemId);
-		String first = required.keySet().iterator().next();
 
 		// 敷地の角に違うブロック（壊すと金ブロックが落ちる）
 		BlockPos wrong = ORIGIN;
 		helper.setBlock(wrong, Blocks.GOLD_BLOCK);
-		// 箱（樽）：右・左・上・下。最初は、いちばん多い材料を 3 つだけ
+		// 材料の要るいちばん下の段と、その段でいちばん多い材料
+		List<AutoBuild.Step> initial = AutoBuild.steps(grid, built.resolver()::itemId, built.resolver()::blockId,
+				BlueprintPlacer.lookup(helper.getLevel(), helper.absolutePos(ORIGIN)));
+		int low = initial.stream().filter(st -> st.item() != null).mapToInt(AutoBuild.Step::y).min().orElseThrow();
+		Map<String, Integer> lowCount = new HashMap<>();
+		for (AutoBuild.Step st : initial) {
+			if (st.y() == low && st.item() != null) lowCount.merge(st.item(), 1, Integer::sum);
+		}
+		String first = lowCount.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
+		int given = Math.min(3, lowCount.get(first));
+		long upper = initial.stream().filter(st -> st.y() > low).count();
+		// 箱（樽）：右・左・上・下。最初は、下の段の材料を 3 つだけ
 		List<BlockPos> boxes = List.of(MARKER.east(), MARKER.west(), MARKER.above(), MARKER.below());
 		for (BlockPos b : boxes) helper.setBlock(b, Blocks.BARREL);
 		Container east = (Container) helper.getBlockEntity(MARKER.east(), BlockEntity.class);
-		east.setItem(0, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(first)), 3));
+		east.setItem(0, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(first)), given));
 
 		double oldSpeed = ModConfig.get().autoBuildSpeed;
 		ModConfig.get().autoBuildSpeed = 200;
@@ -171,7 +183,11 @@ public class MarkerServerTests {
 		helper.startSequence()
 				.thenExecuteAfter(30, () -> {
 					helper.assertTrue(east.getItem(0).isEmpty(), "materials were not taken from the chest");
-					helper.assertTrue(marker.matched() >= before + 3, "auto build did not place the materials");
+					helper.assertTrue(marker.matched() >= before + given, "auto build did not place the materials");
+					List<AutoBuild.Step> now = AutoBuild.steps(grid, built.resolver()::itemId, built.resolver()::blockId,
+							BlueprintPlacer.lookup(helper.getLevel(), helper.absolutePos(ORIGIN)));
+					helper.assertValueEqual(now.stream().filter(st -> st.y() > low).count(), upper,
+							"cells above the waiting layer changed (auto build must go bottom up)");
 					helper.assertTrue(marker.autoBuilding(), "auto build stopped while waiting for materials");
 					MarkerView view = marker.view(survival, null);
 					helper.assertTrue(view != null && view.auto().state() == MarkerView.AutoState.WAITING, "auto build is not waiting for materials");

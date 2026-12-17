@@ -317,8 +317,10 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		int used = 0;
 		String waiting = "";
 		List<BlockPos> placed = new ArrayList<>();
+		// 置けないマスがある段より上には進まない（下の段から建てる。design.md 2.24）
+		AutoBuild.LayerGate gate = new AutoBuild.LayerGate();
 		for (AutoBuild.Step s : steps) {
-			if (used >= allowed) break;
+			if (used >= allowed || !gate.allows(s)) break;
 			BlockPos pos = p.origin().offset(s.x(), s.y(), s.z());
 			if (s.kind() == AutoBuild.Kind.CLEAR) {
 				breakInto(server, pos, boxes);
@@ -326,10 +328,14 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 				continue;
 			}
 			if (s.needsBelow()) {
-				if (s.y() == 0 || !Progress.matches(grid.get(s.x(), s.y() - 1, s.z()), resolver::blockId, world.blockAt(s.x(), s.y() - 1, s.z()))) continue;
+				if (s.y() == 0 || !Progress.matches(grid.get(s.x(), s.y() - 1, s.z()), resolver::blockId, world.blockAt(s.x(), s.y() - 1, s.z()))) {
+					gate.skipped(s);
+					continue;
+				}
 			} else if (s.item() != null) {
 				if (!takeOne(boxes, s.item())) {
 					if (waiting.isEmpty()) waiting = s.item();
+					gate.skipped(s);
 					continue;
 				}
 				// 水バケツは、空のバケツを箱に返す（design.md 2.16、Q32）

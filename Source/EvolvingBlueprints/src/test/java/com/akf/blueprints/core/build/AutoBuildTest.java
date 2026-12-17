@@ -57,4 +57,19 @@ class AutoBuildTest {
 		RoleGrid g = new RoleGrid(2, 1, 2, BuildingRole.WALL);
 		assertTrue(AutoBuild.steps(g, ProgressTest.ITEM, ProgressTest.BLOCK, (x, y, z) -> "minecraft:oak_planks").isEmpty());
 	}
+
+	@Test
+	void gateStopsAboveSkippedLayer() {
+		RoleGrid g = new RoleGrid(2, 3, 1, BuildingRole.WALL);
+		List<AutoBuild.Step> steps = AutoBuild.steps(g, ProgressTest.ITEM, ProgressTest.BLOCK, (x, y, z) -> "minecraft:air");
+		AutoBuild.LayerGate gate = new AutoBuild.LayerGate();
+		assertTrue(gate.allows(steps.get(0)), "飛ばす前はどの段も扱う");
+		assertTrue(gate.allows(steps.get(4)));
+		gate.skipped(steps.get(2)); // 2段目（y=1）の西のマスを飛ばした
+		assertTrue(gate.allows(steps.get(3)), "同じ段の残りは続ける");
+		assertTrue(gate.allows(steps.get(0)));
+		assertFalse(gate.allows(steps.get(4)), "飛ばしたマスのある段より上は扱わない");
+		gate.skipped(steps.get(0));
+		assertFalse(gate.allows(steps.get(2)), "もっと下で飛ばせば、そこより上は扱わない");
+	}
 }

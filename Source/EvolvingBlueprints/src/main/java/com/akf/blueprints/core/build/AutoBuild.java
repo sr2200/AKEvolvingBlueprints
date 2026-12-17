@@ -11,6 +11,7 @@ import java.util.function.Function;
 /**
  * 材料の箱から自動で建てる時の、マスの順と置き方（R85、design.md 2.24）。
  * 合っていないマスを、下の段から（段の中は北から、西から）並べる。合っているマスと残す所（{@code KEEP}）は入れない。
+ * 置けずに飛ばしたマスがある段より上には進まない（{@link LayerGate}）。
  */
 public final class AutoBuild {
 	private AutoBuild() {
@@ -57,5 +58,23 @@ public final class AutoBuild {
 			out.add(new Step(x, y, z, cell, Kind.PLACE, item, !empty, item == null && cell.role() == BuildingRole.DOOR_UPPER));
 		});
 		return out;
+	}
+
+	/**
+	 * 下の段から順に建てるための関所。置けずに飛ばしたマス（材料が無い・下が合っていない）がある段より上の段のマスは、
+	 * その段がそろうまで扱わない（同じ段の残りのマスは続ける）。{@link #steps} の順（下の段から）で使う。
+	 */
+	public static final class LayerGate {
+		private int blockedY = Integer.MAX_VALUE;
+
+		/** このマスを扱ってよいか（飛ばしたマスのある段より上なら false）。 */
+		public boolean allows(Step step) {
+			return step.y() <= blockedY;
+		}
+
+		/** このマスを置けずに飛ばした。 */
+		public void skipped(Step step) {
+			blockedY = Math.min(blockedY, step.y());
+		}
 	}
 }

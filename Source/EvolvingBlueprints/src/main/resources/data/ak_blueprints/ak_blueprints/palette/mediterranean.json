@@ -1,6 +1,10 @@
 {
 	"group": "europe",
-	"colors": ["white", "blue", "light_blue"],
+	"colors": [
+		"white",
+		"blue",
+		"light_blue"
+	],
 	"order": 4,
 	"decoration": "ak_blueprints:desert",
 	"weights": {
@@ -21,6 +25,11 @@
 			"window_shape": [
 				1,
 				1
+			],
+			"roof_cap": [
+				2,
+				2,
+				2
 			]
 		},
 		"ak_blueprints:tower": {

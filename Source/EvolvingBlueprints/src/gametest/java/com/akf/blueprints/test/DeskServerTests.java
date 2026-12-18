@@ -6,6 +6,7 @@ import com.akf.blueprints.desk.DeskState;
 import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintItem;
 import com.akf.blueprints.menu.DeskMenu;
+import com.akf.blueprints.net.DeskImportC2S;
 import com.akf.blueprints.recipe.BlueprintCopyRecipe;
 import com.akf.blueprints.registry.ModBlocks;
 import com.akf.blueprints.registry.ModItems;
@@ -98,6 +99,41 @@ public class DeskServerTests {
 		helper.assertValueEqual(copy.current(), state.current(), "saved desk");
 
 		player.closeContainer();
+		helper.succeed();
+	}
+
+	/**
+	 * T109：取り込んだ案を入れる（{@code DeskImportC2S}、design.md 2.29）。開いていない机・違うメニューの番号は効かない。
+	 * 範囲の外の遺伝子・敷地は収め、生まれは「取り込み」、世代は 0、紙は要らない。
+	 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void deskImportClamps(GameTestHelper helper) {
+		helper.setBlock(DESK, ModBlocks.DRAFTING_DESK);
+		DraftingDeskBlockEntity desk = helper.getBlockEntity(DESK, DraftingDeskBlockEntity.class);
+		ServerPlayer player = player(helper, GameType.SURVIVAL);
+		desk.open(player);
+		int id = player.containerMenu.containerId;
+		DeskState state = desk.state();
+		var kind = state.current().kind();
+		var palette = state.current().palette();
+		var wild = com.akf.blueprints.core.shared.gene.Genome.of(java.util.Map.of("width", 9999, "floors", -9));
+		// 違うメニューの番号は効かない
+		new DeskImportC2S(id + 1, kind, palette, 9, 9, 12, java.util.List.of(wild), java.util.List.of(50), "x").handle(player);
+		helper.assertTrue(state.current().origin(0) != com.akf.blueprints.core.evolve.Origin.IMPORTED, "imported through a wrong menu");
+		new DeskImportC2S(id, kind, palette, 9999, 1, 9999, java.util.List.of(wild), java.util.List.of(50), "my house").handle(player);
+		helper.assertValueEqual(state.current().origin(0), com.akf.blueprints.core.evolve.Origin.IMPORTED, "origin");
+		helper.assertValueEqual(state.current().generation(), 0, "generation");
+		var spec = com.akf.blueprints.data.Definitions.current().palette(palette).orElseThrow()
+				.specFor(com.akf.blueprints.data.Definitions.current().kind(kind).orElseThrow().spec());
+		helper.assertValueEqual(state.current().candidates().getFirst().get("width", 0), spec.gene("width").orElseThrow().max(), "width is clamped");
+		var max = DeskRules.maxSite(com.akf.blueprints.data.Definitions.current().kind(kind).orElseThrow());
+		helper.assertTrue(state.site().width() <= max.width() && state.site().height() <= max.height(), "site is clamped");
+		helper.assertValueEqual(paper(player), 0, "paper");
+		player.closeContainer();
+		// 閉じた後は効かない
+		var before = state.current();
+		new DeskImportC2S(id, kind, palette, 9, 9, 12, java.util.List.of(spec.defaults()), java.util.List.of(90), "late").handle(player);
+		helper.assertValueEqual(state.current(), before, "imported after closing");
 		helper.succeed();
 	}
 

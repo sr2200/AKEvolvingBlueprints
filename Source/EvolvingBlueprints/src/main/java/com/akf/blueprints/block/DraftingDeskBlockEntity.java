@@ -136,6 +136,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 				yield id == null ? Optional.of(Notice.NO_KIND) : state.setPalette(defs, id);
 			}
 			case "color" -> state.setColor(defs, text, a); // 色を選ぶ（R63）：text は色の遺伝子、a は番号（0 はおまかせ）
+			case "shape" -> state.setShape(defs, text, a); // 「形」のタブ（R103・R106）：text は列、a は番号（-1 はおまかせ）
 			case "pick" -> { // 使う材料（R84）：text は「所 材料の ID」、a は 1 で選ぶ・0 で外す
 				String[] parts = text.split(" ", 2);
 				Identifier id = parts.length == 2 ? Identifier.tryParse(parts[1]) : null;
@@ -158,6 +159,15 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 		setChanged();
 		DeskState.Snapshot now = state.current();
 		if (now != null && now.generation() >= ModAdvancements.GENERATION_GOAL) ModAdvancements.award(player, ModAdvancements.TENTH_GENERATION);
+		send(player, notice.map(Notice::key).orElse(null));
+	}
+
+	/** 取り込んだ建物の近い案を入れる（R108〜R110、design.md 2.29）。種類が無い・隠した種類なら断る。 */
+	public void importCandidates(ServerPlayer player, com.akf.blueprints.net.DeskImportC2S p) {
+		ensureStarted();
+		Optional<Notice> notice = state.importCandidates(Definitions.current(), p.kind(), p.palette(), p.width(), p.depth(), p.height(), p.genomes(),
+				p.file(), random());
+		setChanged();
 		send(player, notice.map(Notice::key).orElse(null));
 	}
 
@@ -284,7 +294,7 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 				s.wildSlot(), s.selected().stream().filter(i -> i != DeskRules.INPUT_SLOT || !input.isEmpty()).toList(), List.copyOf(state.locks()),
 				state.change().id(), state.canGoBack(), input.copy(), paperCost(player), notice == null ? "" : notice, s.parent().orElse(null), s.origins(),
 				state.fixedColors(), state.secondParent().orElse(null), members.stream().map(ItemStack::copy).toList(), s.ratingList(), s.themes(),
-				state.materialPicks());
+				state.materialPicks(), state.fixedShape());
 	}
 
 	private void send(ServerPlayer player, @Nullable String notice) {

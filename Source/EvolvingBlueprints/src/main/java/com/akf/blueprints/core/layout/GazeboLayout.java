@@ -31,7 +31,7 @@ public final class GazeboLayout implements LayoutBuilder, Attachable {
 			GeneSpec.of("post_height", "shape", 2, 4, 3),
 			GeneSpec.of("floor_raise", "shape", 0, 1, 0),
 			new GeneSpec("roof_shape", "roof", 0, 3, 0, true),
-			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
+			GeneSpec.of("roof_pitch", "roof", 0, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			GeneSpec.of("eaves", "roof", 0, 1, 1)),
 			SmallKit.materials("frame", "roof_mat", "floor", "base_mat", "trim_mat"),
@@ -94,7 +94,7 @@ public final class GazeboLayout implements LayoutBuilder, Attachable {
 			raise = gene(g, "floor_raise", 0, 0, 1);
 			railing = g.get("railing", 1) > 0;
 			roofShape = gene(g, "roof_shape", 0, 0, PERGOLA);
-			pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
+			pitch = gene(g, "roof_pitch", 1, 0, MAX_PITCH);
 			roofTrim = g.get("roof_trim", 0) > 0;
 			eaves = gene(g, "eaves", 1, 0, 1);
 			benches = g.get("benches", 0) > 0;

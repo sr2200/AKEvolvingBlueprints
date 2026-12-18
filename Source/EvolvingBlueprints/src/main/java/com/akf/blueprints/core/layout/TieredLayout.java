@@ -32,7 +32,7 @@ public final class TieredLayout implements LayoutBuilder {
 			GeneSpec.of("tier_height", "shape", 3, 6, 4),
 			GeneSpec.of("stone_base", "shape", 0, 6, 0),
 			new GeneSpec("tier_roof", "roof", 0, 2, 0, true),
-			GeneSpec.of("roof_pitch", "roof", 1, MAX_PITCH, 1),
+			GeneSpec.of("roof_pitch", "roof", 0, MAX_PITCH, 1),
 			GeneSpec.of("eaves", "roof", 1, 2, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			GeneSpec.of("window_gap", "openings", 2, 4, 2)),
@@ -86,7 +86,7 @@ public final class TieredLayout implements LayoutBuilder {
 			tierHeight = gene(g, "tier_height", 4, 3, 8);
 			stoneBase = gene(g, "stone_base", 0, 0, 8);
 			roofShape = Math.floorMod(g.get("tier_roof", 0), 3);
-			pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
+			pitch = gene(g, "roof_pitch", 1, 0, MAX_PITCH);
 			eaves = gene(g, "eaves", 1, 0, 2);
 			roofTrim = g.get("roof_trim", 0) > 0;
 			windowGap = gene(g, "window_gap", 2, 2, 4);
@@ -132,7 +132,7 @@ public final class TieredLayout implements LayoutBuilder {
 			if (t == tiers - 1) return Roof.levels(topShape(), rw, rw, pitch, true);
 			int[][] lv = Roof.levels(RoofShape.HIP, rw, rw, pitch, true);
 			int in = eaves + shrink, next = side(t + 1);
-			for (int i = 0; i < rw; i++) for (int j = 0; j < rw; j++) if (i >= in && i < in + next && j >= in && j < in + next) lv[i][j] = -1;
+			for (int i = 0; i < rw; i++) for (int j = 0; j < rw; j++) if (i >= in && i < in + next && j >= in && j < in + next) lv[i][j] = Roof.NONE;
 			return lv;
 		}
 

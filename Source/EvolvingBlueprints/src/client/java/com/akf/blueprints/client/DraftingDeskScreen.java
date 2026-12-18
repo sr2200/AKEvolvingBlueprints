@@ -89,6 +89,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private final java.util.Map<String, Integer> pendingFixed = new java.util.HashMap<>();
 	/** 見た目の小窓で「使う材料」のタブを開いているか（R84）。 */
 	private boolean materialTab;
+	/** 「形」のタブ（R106）を見ているか。 */
+	private boolean shapeTab;
+	private Button importButton;
+	/** 「形」のタブで選んだ物（列 → 番号。-1 はおまかせ）。「決める」で変えた列だけ送る。 */
+	private final java.util.Map<String, Integer> pendingShape = new java.util.HashMap<>();
 	/** 使う材料の小窓で選んでいる材料（「決める」まで送らない。R84）。 */
 	private com.akf.blueprints.data.MaterialPicks pendingPicks = com.akf.blueprints.data.MaterialPicks.EMPTY;
 	/** 使う材料の小窓で開いている所（{@link com.akf.blueprints.data.MaterialPicks#PARTS}）と、材料の一覧のページ。 */
@@ -237,7 +242,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 	/** 下の2段目の、名前の欄の右の端（区画図の見出しをその右に描く）。 */
 	private int zoomHintRight() {
-		return nameBox.getX() + nameBox.getWidth();
+		return importButton != null ? importButton.getX() + importButton.getWidth() : nameBox.getX() + nameBox.getWidth();
 	}
 
 	/** 区画図の建物の枠1つの幅。 */
@@ -372,6 +377,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		nameBox.setMaxLength(DeskRules.NAME_LIMIT);
 		nameBox.setHint(Component.translatable("screen.ak_blueprints.desk.name.hint").withStyle(ChatFormatting.DARK_GRAY));
 		addRenderableWidget(nameBox);
+		// 取り込む（R108、design.md 2.29）：Litematica の設計図から始める
+		Component importText = Component.translatable("screen.ak_blueprints.desk.import");
+		importButton = addRenderableWidget(Button.builder(importText, b -> openImport())
+				.bounds(nameBox.getX() + nameBox.getWidth() + 4, y2, fit(importText, 50), ROW_H)
+				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.import.tooltip"))).build());
 		// 大きくした案の「設計図にする」「書き出す」（R81。場所は refresh で、欄の右下に置く）
 		makeButton = addRenderableWidget(Button.builder(Component.empty(), b -> make())
 				.bounds(0, 0, fit(Component.translatable("screen.ak_blueprints.desk.make", DeskRules.paperCost()), 100), SELECT_H)
@@ -402,6 +412,13 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 
 	private void send(String action, String text, int a, int b, int c) {
 		ClientPlayNetworking.send(new DeskActionC2S(menu.containerId, action, text, a, b, c));
+	}
+
+	/** 取り込む画面を開く（R108）。閉じると、この画面に戻る。 */
+	private void openImport() {
+		DeskView v = menu.view();
+		if (v == null) return;
+		minecraft.gui.setScreen(new ImportScreen(this, menu.containerId, v.kind(), v.palette()));
 	}
 
 	/** 大きくした案を設計図にする（R81）。 */
@@ -575,7 +592,10 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		pendingFixed.clear();
 		for (String gene : com.akf.blueprints.desk.DeskState.FIXABLE_GENES) pendingFixed.put(gene, v.fixed(gene, autoValue(gene)));
 		pendingPicks = v.materialPicks();
+		pendingShape.clear();
+		for (String column : com.akf.blueprints.desk.ShapeColumns.COLUMNS) pendingShape.put(column, v.shape(column));
 		materialTab = false;
+		shapeTab = false;
 		pickPage = 0;
 		openColorList();
 	}
@@ -595,6 +615,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		if (kind.isEmpty()) return;
 		if (materialTab) {
 			openMaterialTab(v, defs);
+			addOkBack();
+			return;
+		}
+		if (shapeTab) {
+			openShapeTab(v, kind.get().spec());
 			addOkBack();
 			return;
 		}
@@ -668,17 +693,91 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	}
 
 	/**
-	 * 見た目の小窓の下の段：左にタブ（色・屋根／使う材料。R84）、真ん中に「決める」「戻る」（R67。タブと重なる時はタブの右）。小窓を開いた印も立てる。
+	 * 「形」のタブ（R103・R106・R107、design.md 2.28）：列は平面の形・階の数・大きさ・張り出しの数・煙突・ポーチ。
+	 * 種類にその遺伝子が無い・値が1つしか無い列は「この種類では選べない」。平面の形を選んでいる時は、張り出しの数は押せない。
+	 * 押すと {@link #pendingShape} が変わるだけで、「決める」で変えた列だけ送る。
+	 */
+	private void openShapeTab(DeskView v, com.akf.blueprints.core.shared.gene.KindSpec spec) {
+		List<String> columns = com.akf.blueprints.desk.ShapeColumns.COLUMNS;
+		int headerY = CARDS_TOP + 4;
+		int top = headerY + font.lineHeight + 4;
+		int bottom = cardsBottom() - ROW_H - 8;
+		int fitRows = Math.max(1, (bottom - top) / (ROW_H + 2));
+		List<List<Integer>> valuesOf = new ArrayList<>();
+		int[] subs = new int[columns.size()];
+		int units = 0;
+		for (int c = 0; c < columns.size(); c++) {
+			List<Integer> values = new ArrayList<>(com.akf.blueprints.desk.ShapeColumns.values(spec, columns.get(c)));
+			if (values.isEmpty()) values.add(Integer.MIN_VALUE); // 押せないボタン「この種類では選べない」
+			else values.addFirst(-1);
+			valuesOf.add(values);
+			int perColumn = Math.max(1, Math.min(values.size(), fitRows));
+			subs[c] = (values.size() + perColumn - 1) / perColumn;
+			units += subs[c];
+		}
+		int unitW = (width - 2 * M - (columns.size() - 1) * M) / Math.max(1, units);
+		int nextX = M;
+		boolean planChosen = pendingShape.getOrDefault(com.akf.blueprints.desk.ShapeColumns.PLAN_SHAPE, -1) >= 0;
+		for (int c = 0; c < columns.size(); c++) {
+			String column = columns.get(c);
+			int x = nextX;
+			nextX += subs[c] * unitW + M;
+			kindListHeaders.add(new Object[] {"screen.ak_blueprints.desk.shape." + column, x, headerY});
+			List<Integer> values = valuesOf.get(c);
+			int perColumn = (values.size() + subs[c] - 1) / subs[c];
+			if (values.size() == 1 && values.getFirst() == Integer.MIN_VALUE) {
+				Component none = Component.translatable("screen.ak_blueprints.desk.color.none");
+				Button b = addRenderableWidget(Button.builder(none, x2 -> {}).bounds(x + 4, top, unitW - 8, ROW_H).tooltip(Tooltip.create(none)).build());
+				b.active = false;
+				kindListButtons.add(b);
+				continue;
+			}
+			boolean locked = planChosen && column.equals(com.akf.blueprints.desk.ShapeColumns.WING_COUNT);
+			int chosen = pendingShape.getOrDefault(column, -1);
+			for (int i = 0; i < values.size(); i++) {
+				int value = values.get(i);
+				int bx = x + (i / perColumn) * unitW, by = top + (i % perColumn) * (ROW_H + 2);
+				Component name = shapeName(column, value);
+				Component label = value == chosen && !locked ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
+				Button b = addRenderableWidget(Button.builder(label, btn -> {
+					pendingShape.put(column, value);
+					if (column.equals(com.akf.blueprints.desk.ShapeColumns.PLAN_SHAPE) && value >= 0) pendingShape.put(com.akf.blueprints.desk.ShapeColumns.WING_COUNT, -1);
+					openColorList();
+				}).bounds(bx + 4, by, unitW - 8, ROW_H)
+						.tooltip(Tooltip.create(locked ? Component.translatable("screen.ak_blueprints.desk.shape.wing_count.locked") : name)).build());
+				b.active = !locked;
+				kindListButtons.add(b);
+			}
+		}
+	}
+
+	/** 「形」のタブの値の名前。 */
+	static Component shapeName(String column, int value) {
+		if (value < 0) return Component.translatable("color.ak_blueprints.auto");
+		if (column.equals(com.akf.blueprints.desk.ShapeColumns.PLAN_SHAPE)) return Component.translatable("gui.ak_blueprints.plan_shape." + value);
+		if (column.equals(com.akf.blueprints.desk.ShapeColumns.FLOORS)) return Component.translatable("screen.ak_blueprints.desk.shape.floors.value", value);
+		return Component.translatable("screen.ak_blueprints.desk.shape." + column + "." + value);
+	}
+
+	/**
+	 * 見た目の小窓の下の段：左にタブ（色・屋根／形／使う材料。R84・R106）、真ん中に「決める」「戻る」（R67。タブと重なる時はタブの右）。小窓を開いた印も立てる。
 	 */
 	private void addOkBack() {
 		int by = cardsBottom() - ROW_H - 4;
 		int tabX = M + 4;
-		for (boolean mat : new boolean[] {false, true}) {
-			Component name = Component.translatable(mat ? "screen.ak_blueprints.desk.look.materials" : "screen.ak_blueprints.desk.look.colors");
-			Component label = mat == materialTab ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
+		for (int tab = 0; tab < 3; tab++) {
+			int t = tab;
+			Component name = Component.translatable(switch (tab) {
+				case 1 -> "screen.ak_blueprints.desk.look.shape";
+				case 2 -> "screen.ak_blueprints.desk.look.materials";
+				default -> "screen.ak_blueprints.desk.look.colors";
+			});
+			boolean on = tab == 2 ? materialTab : tab == 1 ? shapeTab : !materialTab && !shapeTab;
+			Component label = on ? Component.literal("● ").append(name).withStyle(ChatFormatting.YELLOW) : name;
 			int w = fit(label, 60);
 			kindListButtons.add(addRenderableWidget(Button.builder(label, b -> {
-				materialTab = mat;
+				materialTab = t == 2;
+				shapeTab = t == 1;
 				openColorList();
 			}).bounds(tabX, by, w, ROW_H).build()));
 			tabX += w + 4;
@@ -803,6 +902,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			pendingFixed.forEach((gene, value) -> {
 				if (v.fixed(gene, autoValue(gene)) != value) send("color", gene, value, 0, 0);
 			});
+			// 「形」のタブ（R106）：左の列から。平面の形を外す時は先に外す（張り出しの数を選べるように）
+			for (String column : com.akf.blueprints.desk.ShapeColumns.COLUMNS) {
+				int want = pendingShape.getOrDefault(column, -1);
+				if (v.shape(column) != want) send("shape", column, want, 0, 0);
+			}
 			// 使う材料（R84）と使わない材料（R89）：外す物を先に送る（16・256 までの数え方のため）
 			for (String part : com.akf.blueprints.data.MaterialPicks.PARTS) {
 				List<Identifier> now = v.materialPicks().get(part), want = pendingPicks.get(part);
@@ -1217,6 +1321,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		out.addAll(minusButtons);
 		out.addAll(plusButtons);
 		out.add(nextButton);
+		out.add(importButton);
 		out.add(rejectButton);
 		out.add(clearButton);
 		out.add(backButton);
@@ -1333,7 +1438,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		}
 		// 名前の欄の右：大きくすると設計図にできるという案内（R81）。大きくしている時は出さない
 		if (zoomedCandidate(v) < 0 && !kindListOpen) {
-			int hx = nameBox.getX() + nameBox.getWidth() + 6;
+			int hx = importButton.getX() + importButton.getWidth() + 6;
 			int right = village(v) ? memberX0() - 4 - font.width(Component.translatable("screen.ak_blueprints.desk.members")) - 6 : width - M;
 			if (right - hx > 20) {
 				String hint = font.plainSubstrByWidth(Component.translatable("screen.ak_blueprints.desk.zoom_hint").getString(), right - hx);

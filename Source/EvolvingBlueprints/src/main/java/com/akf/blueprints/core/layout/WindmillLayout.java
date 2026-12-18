@@ -26,7 +26,7 @@ public final class WindmillLayout implements LayoutBuilder {
 			GeneSpec.of("taper", "shape", 0, 2, 1),
 			GeneSpec.of("foundation", "shape", 0, 2, 0),
 			new GeneSpec("roof_shape", "roof", 0, 2, 0, true),
-			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
+			GeneSpec.of("roof_pitch", "roof", 0, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			GeneSpec.of("slit_gap", "openings", 2, 5, 3)),
 			SmallKit.materials(BuildingPlan.BUILDING_MATERIAL_GENES.toArray(String[]::new)),

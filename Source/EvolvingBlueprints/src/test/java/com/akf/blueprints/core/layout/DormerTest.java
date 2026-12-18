@@ -77,6 +77,7 @@ class DormerTest {
 			if (!problems.isEmpty()) fail("#" + i + " " + site + " " + g + " fixes=" + l.fixes() + "\n" + problems + "\n" + GridDump.dump(l.grid()));
 			if (count(l.grid()) > 0) with++;
 		}
-		assertTrue(with >= total / 20, "ドーマーの付いた小屋 " + with);
+		// 2026-12-18（段階23）：丸い屋根（ドーマーを付けない）と屋根の上限が増えたので、1/20 から 1/25 にした
+		assertTrue(with >= total / 25, "ドーマーの付いた小屋 " + with);
 	}
 }

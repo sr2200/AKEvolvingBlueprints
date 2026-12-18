@@ -30,8 +30,9 @@ public final class BarnLayout implements LayoutBuilder {
 			GeneSpec.of("loft", "shape", 0, 2, 1),
 			new GeneSpec("lean_to", "shape", 0, 3, 0, true),
 			GeneSpec.of("foundation", "shape", 0, 1, 0),
-			new GeneSpec("roof_shape", "roof", 0, 2, 1, true),
-			GeneSpec.of("roof_pitch", "roof", 1, 2, 1),
+			// 3 かまぼこ屋根（R104、2026-12-18）は後ろに足した
+			new GeneSpec("roof_shape", "roof", 0, 3, 1, true, List.of(1, 1, 1, 3)),
+			GeneSpec.of("roof_pitch", "roof", 0, 2, 1),
 			new GeneSpec("eaves", "roof", 0, 2, 1, false, List.of(1, 3, 3)),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			new GeneSpec("big_door", "openings", 0, 2, 0, true),
@@ -96,9 +97,10 @@ public final class BarnLayout implements LayoutBuilder {
 		m.put("window_size", 0);
 		m.put("window_sill", 1);
 		for (String off : List.of("dormers", "porch", "chimney", "jetty", "planters", "window_boxes", "shutters", "banner", "detail")) m.put(off, 0);
-		m.put("roof_shape", switch (Math.floorMod(g.get("roof_shape", 1), 3)) {
+		m.put("roof_shape", switch (Math.floorMod(g.get("roof_shape", 1), 4)) {
 			case 1 -> 4;
 			case 2 -> 5;
+			case 3 -> 11;
 			default -> 0;
 		});
 		int lean = Math.floorMod(g.get("lean_to", 0), 4);

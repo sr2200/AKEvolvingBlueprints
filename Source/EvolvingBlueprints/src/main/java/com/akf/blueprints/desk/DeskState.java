@@ -207,9 +207,10 @@ public final class DeskState {
 	 *
 	 * @param fixedColors 机で選んだ色（色の遺伝子の名前 → 番号。R63）。突然変異で変えない
 	 * @param materialPicks 机で選んだ材料（R84）
+	 * @param fixedShape 「形」のタブで選んだ物（列 → 番号。R103・R106。{@link ShapeColumns}）
 	 */
 	public record Saved(Snapshot current, BlueprintComponent.SiteSize siteLimit, List<String> locks, String change, List<Snapshot> history,
-			List<Parent> lineage, Map<String, Integer> fixedColors, MaterialPicks materialPicks) {
+			List<Parent> lineage, Map<String, Integer> fixedColors, MaterialPicks materialPicks, Map<String, Integer> fixedShape) {
 		public static final MapCodec<Saved> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 				Snapshot.CODEC.fieldOf("current").forGetter(Saved::current),
 				BlueprintComponent.SiteSize.CODEC.fieldOf("site_limit").forGetter(Saved::siteLimit),
@@ -218,12 +219,20 @@ public final class DeskState {
 				Snapshot.CODEC.listOf().optionalFieldOf("history", List.of()).forGetter(Saved::history),
 				Parent.CODEC.listOf().optionalFieldOf("lineage", List.of()).forGetter(Saved::lineage),
 				Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("fixed_colors", Map.of()).forGetter(Saved::fixedColors),
-				MaterialPicks.CODEC.optionalFieldOf("material_picks", MaterialPicks.EMPTY).forGetter(Saved::materialPicks)
+				MaterialPicks.CODEC.optionalFieldOf("material_picks", MaterialPicks.EMPTY).forGetter(Saved::materialPicks),
+				Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("fixed_shape", Map.of()).forGetter(Saved::fixedShape)
 		).apply(i, Saved::new));
 
 		public Saved {
 			fixedColors = Map.copyOf(fixedColors);
 			materialPicks = materialPicks == null ? MaterialPicks.EMPTY : materialPicks;
+			fixedShape = fixedShape == null ? Map.of() : Map.copyOf(fixedShape);
+		}
+
+		/** 「形」のタブで選んでいない形（段階23 まで）。 */
+		public Saved(Snapshot current, BlueprintComponent.SiteSize siteLimit, List<String> locks, String change, List<Snapshot> history,
+				List<Parent> lineage, Map<String, Integer> fixedColors, MaterialPicks materialPicks) {
+			this(current, siteLimit, locks, change, history, lineage, fixedColors, materialPicks, Map.of());
 		}
 
 		/** 材料を選んでいない形（段階18 まで）。 */
@@ -251,9 +260,10 @@ public final class DeskState {
 	 * 新しい案は、選んだ色にし（R63）、壁と柱・梁・縁取りを違う材料に、メインの色と差し色を違う色にする（R44）。
 	 */
 	private NextGeneration next(Resolved r, Site site) {
-		Map<String, Integer> fixed = Map.copyOf(fixedColors);
+		Map<String, Integer> fixed = Map.copyOf(fixedColors), shape = Map.copyOf(fixedShape);
 		return new NextGeneration(DeskRules.settings(), new LayoutAppearance(r.kind().builder(), site, r.palette().lookup()),
-				(kind, genome, locked) -> DistinctRoles.apply(kind, withColors(kind, genome, fixed), r.palette().lookup(), locked, fixed.keySet()),
+				(kind, genome, locked) -> DistinctRoles.apply(kind, withColors(kind, ShapeColumns.apply(kind, genome, shape), fixed), r.palette().lookup(), locked,
+						fixed.keySet()),
 				Graft.of(r.kind().builder()));
 	}
 
@@ -279,6 +289,8 @@ public final class DeskState {
 
 	/** 机で選んだ色と屋根の形（遺伝子の名前 → 値。R63・R72）。おまかせは入れない。保存の名前は前の版と同じ {@code fixed_colors}。 */
 	private final Map<String, Integer> fixedColors = new TreeMap<>();
+	/** 「形」のタブで選んだ物（列 → 番号。R103・R106。{@link ShapeColumns}）。おまかせは入れない。 */
+	private final Map<String, Integer> fixedShape = new TreeMap<>();
 	/** 机で選んだ材料（R84）。種類・材料の組を変えても残す。 */
 	private MaterialPicks materialPicks = MaterialPicks.EMPTY;
 
@@ -303,6 +315,17 @@ public final class DeskState {
 	/** 机で選んだ色（色の遺伝子の名前 → 番号）。 */
 	public Map<String, Integer> fixedColors() {
 		return Map.copyOf(fixedColors);
+	}
+
+	/** 「形」のタブで選んだ物（列 → 番号）。 */
+	public Map<String, Integer> fixedShape() {
+		return Map.copyOf(fixedShape);
+	}
+
+	/** 新しい案の範囲：敷地に合わせ（fit_site）、さらに「形」のタブで選んだ範囲に狭めた一覧（R107）。 */
+	private KindSpec shaped(KindDef kind, KindSpec spec, Site site) {
+		KindSpec fitted = kind.fitToSite(spec, site);
+		return fitted.withRanges(ShapeColumns.ranges(fitted, fixedShape));
 	}
 
 	/** 机で選んだ材料（R84）。 */
@@ -354,7 +377,7 @@ public final class DeskState {
 	public void start(KindDef kind, PaletteDef palette, RandomGenerator random) {
 		Resolved r = Resolved.of(kind, palette);
 		site = DeskRules.clampSite(kind, kind.defaultSite().width(), kind.defaultSite().depth(), kind.defaultSite().height());
-		Generation g = next(r, site).first(r.kind().fitToSite(r.spec(), site), random);
+		Generation g = next(r, site).first(shaped(r.kind(), r.spec(), site), random);
 		current = snapshot(r, 0, g);
 		history.clear();
 		lineage = List.of();
@@ -469,11 +492,11 @@ public final class DeskState {
 				if (k.isEmpty() || p.isEmpty()) return Optional.of(Notice.INPUT_UNKNOWN_KIND);
 				KindSpec spec = target.palette().specFor(k.get().spec());
 				Genome g = remapMaterials(input.genes(), p.get(), target.palette());
-				parents.add(new Candidate(k.get().fitToSite(spec, nextSite), spec.normalize(g, input.sample())));
+				parents.add(new Candidate(shaped(k.get(), spec, nextSite), spec.normalize(g, input.sample())));
 			} else {
 				KindSpec spec = target.palette().specFor(r.kind().spec());
 				Genome g = remapMaterials(current.candidates().get(slot), r.palette(), target.palette());
-				parents.add(new Candidate(r.kind().fitToSite(spec, nextSite), spec.normalize(g, false)));
+				parents.add(new Candidate(shaped(r.kind(), spec, nextSite), spec.normalize(g, false)));
 			}
 		}
 		// 評価を付けた案（＋の案は並べた順。R78）と、好みの記録（R79）
@@ -590,6 +613,7 @@ public final class DeskState {
 		// 止めるの印と、決めた屋根の形・色を外す（R66。屋根の形の番号の意味は種類ごとに違う。色はおまかせを初めの値とする）。最初の世代に使わないよう、作る前に
 		locks.clear();
 		fixedColors.clear();
+		fixedShape.clear();
 		start(kind.get(), palette.get(), random);
 		return Optional.empty();
 	}
@@ -654,6 +678,31 @@ public final class DeskState {
 	}
 
 	/**
+	 * 「形」のタブで選ぶ（R103・R106・R107、design.md 2.28）：列 {@code column} を番号 {@code value} にし、今の世代の全部の案と親の遺伝子を、
+	 * その範囲に収める。それからは新しい案もその範囲の中で作る。負の値（おまかせ）なら外す（案はそのまま）。選べない番号は何もしない。
+	 */
+	public Optional<Notice> setShape(Definitions defs, String column, int value) {
+		if (!ShapeColumns.isColumn(column)) return Optional.empty();
+		Optional<Resolved> desk = resolve(defs);
+		if (desk.isEmpty()) return Optional.of(Notice.NO_KIND);
+		if (value < 0) {
+			fixedShape.remove(column);
+			return Optional.empty();
+		}
+		KindSpec spec = desk.get().spec();
+		if (!ShapeColumns.values(spec, column).contains(value)) return Optional.empty();
+		// 平面の形を選んでいる時は、張り出しの数は選べない（平面の形が決める）
+		if (column.equals(ShapeColumns.WING_COUNT) && fixedShape.containsKey(ShapeColumns.PLAN_SHAPE)) return Optional.empty();
+		fixedShape.put(column, value);
+		if (column.equals(ShapeColumns.PLAN_SHAPE)) fixedShape.remove(ShapeColumns.WING_COUNT);
+		KindSpec narrowed = shaped(desk.get().kind(), spec, site);
+		Map<String, Integer> shape = Map.copyOf(fixedShape);
+		java.util.function.UnaryOperator<Genome> set = g -> ShapeColumns.apply(narrowed, spec.normalize(g, false), shape);
+		current = current.withGenes(current.palette(), current.candidates().stream().map(set).toList(), current.parent().map(set));
+		return Optional.empty();
+	}
+
+	/**
 	 * 使う材料を1つ選ぶ・外す（R84、design.md 2.23）。{@code part} は {@link MaterialPicks#PARTS}。材料の一式に無い・ガラスなら何もしない。
 	 * 1つの所に {@link MaterialPicks#LIMIT} を超えて選ぶ時は断る。変えたら今の世代の案と親に、材料の役割（R44）を当て直す。
 	 */
@@ -696,6 +745,42 @@ public final class DeskState {
 		return Optional.empty();
 	}
 
+	/**
+	 * 取り込んだ建物の近い案を、今の世代にする（R108〜R110、design.md 2.29「机に入れる」）。遺伝子は種類と材料の組の範囲に収め、敷地は上限に収める。
+	 * 同じ種類なら、今の世代を「戻る」の記録に残す。違う種類なら、種類を変えた時と同じく記録・止める印・決めた色と形を消す（Q77）。
+	 * 世代は 0、親は無し、生まれは全部「取り込み」。親の記録には、ファイルの名前を入れる。案の数が机の数より少なければ、{@link #fitCount} で足す。
+	 *
+	 * @param genomes 近い順の遺伝子（1つ以上）
+	 * @param file    ファイルの名前（{@link DeskRules#NAME_LIMIT} 文字まで）
+	 */
+	public Optional<Notice> importCandidates(Definitions defs, Identifier kindId, Identifier paletteId, int width, int depth, int height, List<Genome> genomes,
+			String file, RandomGenerator random) {
+		Optional<KindDef> kind = defs.kind(kindId);
+		if (kind.isEmpty() || kind.get().hidden() || genomes.isEmpty()) return Optional.of(Notice.NO_KIND);
+		Optional<PaletteDef> palette = defs.palette(paletteId, materialPicks).or(() -> defs.paletteOrFallback(
+				current == null ? Definitions.FALLBACK_PALETTE : current.palette(), materialPicks));
+		if (palette.isEmpty()) return Optional.of(Notice.NO_KIND);
+		Resolved r = Resolved.of(kind.get(), palette.get());
+		if (current != null && current.kind().equals(kindId)) {
+			history.push(current);
+		} else {
+			history.clear();
+			locks.clear();
+			fixedColors.clear();
+			fixedShape.clear();
+		}
+		site = DeskRules.clampSite(kind.get(), width, depth, height);
+		List<Genome> candidates = genomes.stream().limit(DeskRules.MAX_COUNT).map(g -> r.spec().normalize(g, false)).toList();
+		List<String> origins = candidates.stream().map(g -> Origin.IMPORTED.id()).toList();
+		current = new Snapshot(kind.get().id(), palette.get().id(), 0, candidates, Optional.empty(), -1, List.of(), origins, List.of(), List.of(),
+				Preference.EMPTY);
+		String name = file == null ? "" : file.strip();
+		if (name.length() > DeskRules.NAME_LIMIT) name = name.substring(0, DeskRules.NAME_LIMIT);
+		lineage = List.of(new Parent(name + ".litematic", ""));
+		fitCount(defs, random);
+		return Optional.empty();
+	}
+
 	/** 敷地の上限を変える（種類の範囲に収める）。遺伝子は変えない。 */
 	public void setSite(Definitions defs, int width, int depth, int height) {
 		resolve(defs).ifPresent(r -> site = DeskRules.clampSite(r.kind(), width, depth, height));
@@ -729,7 +814,7 @@ public final class DeskState {
 	public Optional<Saved> save() {
 		if (current == null) return Optional.empty();
 		return Optional.of(new Saved(current, BlueprintComponent.SiteSize.of(site), List.copyOf(locks), change.id(), history.entries(), lineage,
-				fixedColors, materialPicks));
+				fixedColors, materialPicks, fixedShape));
 	}
 
 	public void load(Saved saved) {
@@ -746,6 +831,10 @@ public final class DeskState {
 			if (MaterialGenes.COLOR_GENES.contains(gene) ? v > 0 : gene.equals(ROOF_SHAPE) && v >= 0) fixedColors.put(gene, v);
 		});
 		materialPicks = saved.materialPicks();
+		fixedShape.clear();
+		saved.fixedShape().forEach((column, v) -> {
+			if (ShapeColumns.isColumn(column) && v >= 0) fixedShape.put(column, v);
+		});
 	}
 
 	// ---- 中で使う ----
@@ -754,7 +843,7 @@ public final class DeskState {
 	 * 今の世代を、core の世代の形にする（種類は今の材料の組に合わせ、範囲の上を敷地に合わせた一覧。遺伝子は狭める前の範囲に収める）。
 	 */
 	private Generation generation(Resolved r, Site site) {
-		KindSpec fitted = r.kind().fitToSite(r.spec(), site);
+		KindSpec fitted = shaped(r.kind(), r.spec(), site);
 		List<Candidate> cs = current.candidates().stream().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).toList();
 		Candidate parent = current.parent().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).orElse(null);
 		int wild = current.wildSlot() < cs.size() ? current.wildSlot() : -1;

@@ -25,7 +25,7 @@ public final class WatermillLayout implements LayoutBuilder {
 			GeneSpec.of("floor_height", "shape", 3, 5, 3),
 			new GeneSpec("foundation", "shape", 0, 2, 0, false, List.of(1, 2, 2)),
 			new GeneSpec("roof_shape", "roof", 0, 8, 0, true),
-			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
+			GeneSpec.of("roof_pitch", "roof", 0, 3, 1),
 			new GeneSpec("eaves", "roof", 0, 2, 1, false, List.of(1, 3, 3)),
 			new GeneSpec("ridge_dir", "roof", 0, 1, 0, true),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),

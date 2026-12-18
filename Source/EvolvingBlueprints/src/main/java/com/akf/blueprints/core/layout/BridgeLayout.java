@@ -30,7 +30,7 @@ public final class BridgeLayout implements LayoutBuilder {
 			new GeneSpec("ramps", "shape", 0, 1, 0, true),
 			new GeneSpec("railing", "shape", 0, 2, 1, true),
 			new GeneSpec("roof_shape", "roof", 0, 2, 0, true),
-			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
+			GeneSpec.of("roof_pitch", "roof", 0, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0)),
 			SmallKit.materials("wall", "frame", "roof_mat", "floor", "accent", "base_mat", "trim_mat", "wall_mix_mat"),
 			List.of(GeneSpec.of("lights", "decoration", 0, 2, 1),
@@ -82,7 +82,7 @@ public final class BridgeLayout implements LayoutBuilder {
 				case 2 -> RoofShape.FLAT;
 				default -> null;
 			};
-			pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
+			pitch = gene(g, "roof_pitch", 1, 0, MAX_PITCH);
 			roofTrim = g.get("roof_trim", 0) > 0;
 			lights = gene(g, "lights", 1, 0, 2);
 			banner = g.get("banner", 0) > 0;

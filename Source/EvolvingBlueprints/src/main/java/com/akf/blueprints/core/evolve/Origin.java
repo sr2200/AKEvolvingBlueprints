@@ -15,6 +15,8 @@ public enum Origin {
 	CROSSED,
 	/** 野生の案（全部を新しく選んだ）。 */
 	WILD,
+	/** Litematica の設計図から取り込んだ（R108、design.md 2.29）。親は無い。 */
+	IMPORTED,
 	/** 分からない（前の版の机）。説明を出さない。 */
 	UNKNOWN;
 

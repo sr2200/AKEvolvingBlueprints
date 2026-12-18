@@ -1,6 +1,10 @@
 {
 	"group": "europe",
-	"colors": ["brown", "white", "red"],
+	"colors": [
+		"brown",
+		"white",
+		"red"
+	],
 	"order": 7,
 	"decoration": "ak_blueprints:taiga",
 	"weights": {
@@ -15,6 +19,7 @@
 				2
 			],
 			"roof_pitch": [
+				2,
 				0,
 				2,
 				2
@@ -41,6 +46,11 @@
 				1,
 				2,
 				2
+			],
+			"gable_eaves": [
+				2,
+				1,
+				3
 			]
 		}
 	},

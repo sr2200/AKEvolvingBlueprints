@@ -1,6 +1,11 @@
 {
 	"group": "asia",
-	"colors": ["white", "brown", "black", "gray"],
+	"colors": [
+		"white",
+		"brown",
+		"black",
+		"gray"
+	],
 	"order": 0,
 	"decoration": "ak_blueprints:japanese",
 	"weights": {
@@ -42,6 +47,16 @@
 				2,
 				0,
 				1
+			],
+			"roof_cap": [
+				2,
+				2,
+				1
+			],
+			"gable_eaves": [
+				2,
+				1,
+				3
 			]
 		},
 		"ak_blueprints:tower": {

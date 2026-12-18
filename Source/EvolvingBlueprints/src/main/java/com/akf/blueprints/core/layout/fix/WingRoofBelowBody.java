@@ -2,6 +2,7 @@ package com.akf.blueprints.core.layout.fix;
 
 import com.akf.blueprints.core.layout.HousePlan;
 import com.akf.blueprints.core.layout.HousePlan.Wing;
+import com.akf.blueprints.core.layout.Roof;
 import com.akf.blueprints.core.shared.fix.FixRule;
 
 /**
@@ -20,7 +21,7 @@ public final class WingRoofBelowBody implements FixRule<HousePlan> {
 		p.wingRoofCap = cap;
 		boolean changed = false;
 		for (Wing w : p.wings) {
-			if (!w.full && (w.ext - 1) / Math.max(1, p.pitch) > cap) changed = true;
+			if (!w.full && Roof.steps(w.ext - 1, p.pitch) > cap) changed = true;
 		}
 		return changed;
 	}

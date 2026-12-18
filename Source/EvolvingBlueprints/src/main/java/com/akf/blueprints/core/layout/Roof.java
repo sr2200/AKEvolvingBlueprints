@@ -9,43 +9,64 @@ import java.util.List;
 
 /**
  * 屋根を作る。屋根の広さ（長方形）のマスごとに「何段目か」を決め（高さの表）、それを階段・ハーフブロック・全部のブロックにする。
- * 長方形の添え字は {@code [i][j]}（i が x、j が z）。段が -1 のマスは屋根が無い（いくつかの屋根を重ねた表。R53）。
+ * 長方形の添え字は {@code [i][j]}（i が x、j が z）。段が {@link #NONE} のマスは屋根が無い（いくつかの屋根を重ねた表。R53）。
  */
 public final class Roof {
 	private Roof() {
 	}
 
+	/** 高さの表の、屋根の無いマス（いくつかの屋根を重ねた表の外。R53）。棟をずらした屋根（R96）は負の段を使うので、-1 ではなくこの値。 */
+	public static final int NONE = -1000;
+
+	/** 棟をずらした屋根（R96）の、長い側の軒の段の下（壁の上より 2段まで下りる）。 */
+	public static final int MIN_SHIFTED = -2;
+
 	/**
 	 * 屋根の形の高さの表。
 	 *
-	 * @param pitch       傾き（1段上がるのに何マス進むか。とんがりと腰折れの下は、もっと急）
+	 * @param pitch       傾き（1段上がるのに何マス進むか。0 は急：1マスで2段。R93。とんがりと腰折れの下は、もっと急）
 	 * @param ridgeAlongX 棟が x の向き（切妻・腰折れ・片流れ）。片流れは false なら西が高い、true なら北が高い
 	 */
 	public static int[][] levels(RoofShape shape, int rw, int rd, int pitch, boolean ridgeAlongX) {
-		int p = Math.max(1, pitch);
+		return levels(shape, rw, rd, pitch, ridgeAlongX, 0, false);
+	}
+
+	/**
+	 * {@link #levels(RoofShape, int, int, int, boolean)} に、棟をずらす量と、ドームの高さを傾きで変えるかを足したもの。
+	 *
+	 * @param shift   棟を、棟と直角の向きの添え字の大きい方へずらすマスの数（負なら小さい方へ。R96）。切妻・段の破風・反り屋根だけ。
+	 *                短い側は今の傾きのまま、長い側も同じ傾きで下ろし、{@link #MIN_SHIFTED} より下は止める
+	 * @param arcDome ドームの高さを傾きで変える（R105。小屋の作りの建物）。塔などは false（今のまま）
+	 */
+	public static int[][] levels(RoofShape shape, int rw, int rd, int pitch, boolean ridgeAlongX, int shift, boolean arcDome) {
+		int p = Math.max(0, pitch);
 		int alongLen = ridgeAlongX ? rw : rd, acrossLen = ridgeAlongX ? rd : rw;
 		// のこぎり屋根は、棟の向きが短ければ片流れ
 		if (shape == RoofShape.SAWTOOTH && alongLen < 2 * SAW_TOOTH) shape = RoofShape.SHED;
 		// 入母屋：棟のはしから k マス入った所で切妻になる
 		int k = Math.max(1, ((acrossLen + 1) / 2 + 1) / 2);
 		int r = Math.min(rw, rd) / 2;
+		int arc = arcDivisor(pitch);
 		int[][] lv = new int[rw][rd];
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
 				int dx = Math.min(i, rw - 1 - i), dz = Math.min(j, rd - 1 - j);
 				int across = ridgeAlongX ? dz : dx, along = ridgeAlongX ? dx : dz;
+				int shifted = shifted(ridgeAlongX ? j : i, acrossLen, shift);
 				lv[i][j] = switch (shape) {
-					case GABLE, STEP_GABLE -> across / p;
-					case HIP -> Math.min(dx, dz) / p;
-					case SHED -> (ridgeAlongX ? rd - 1 - j : rw - 1 - i) / p;
+					case GABLE, STEP_GABLE -> shift == 0 ? steps(across, p) : Math.max(MIN_SHIFTED, steps(shifted, p));
+					case HIP -> steps(Math.min(dx, dz), p);
+					case SHED -> steps(ridgeAlongX ? rd - 1 - j : rw - 1 - i, p);
 					case FLAT, FALSE_FRONT -> 0;
-					case GAMBREL -> gambrel(across, (acrossLen + 1) / 2, p);
-					case SPIRE -> 2 * Math.min(dx, dz) / p;
-					case HIP_GABLE -> (along >= k ? across : Math.min(across, along)) / p;
-					case MANSARD -> gambrel(Math.min(dx, dz), (Math.min(rw, rd) + 1) / 2, p);
-					case SAWTOOTH -> ((ridgeAlongX ? i : j) % SAW_TOOTH) / p;
-					case CURVED -> Math.max(0, across - 1) / p;
-					case DOME -> dome(r, Math.min(dx, dz));
+					case GAMBREL -> gambrel(across, (acrossLen + 1) / 2, Math.max(1, p));
+					case SPIRE -> p == 0 ? 3 * Math.min(dx, dz) : 2 * Math.min(dx, dz) / p;
+					case HIP_GABLE -> steps(along >= k ? across : Math.min(across, along), p);
+					case MANSARD -> gambrel(Math.min(dx, dz), (Math.min(rw, rd) + 1) / 2, Math.max(1, p));
+					case SAWTOOTH -> steps((ridgeAlongX ? i : j) % SAW_TOOTH, p);
+					case CURVED -> shift == 0 ? steps(Math.max(0, across - 1), p)
+							: Math.max(MIN_SHIFTED, steps(shifted >= 1 ? shifted - 1 : shifted, p));
+					case DOME -> arcDome ? ellipse(rw, rd, i, j, arc) : ellipse(rw, rd, i, j, 1);
+					case VAULT -> vault(acrossLen, across, arc);
 					case ONION -> {
 						// ドームのてっぺんの近くを、とがらせて高くする
 						int m = Math.min(dx, dz), d = dome(r, m);
@@ -57,10 +78,50 @@ public final class Roof {
 		return lv;
 	}
 
+	/**
+	 * ふちからの距離 {@code d} のマスの段（R93）：傾き 0 は 1マスで2段（急）、1 以上は {@code pitch} マスで1段。
+	 * 距離が負（棟をずらした屋根の長い側。R96）なら、負の段（切り捨て）。
+	 */
+	public static int steps(int d, int pitch) {
+		return pitch <= 0 ? 2 * d : Math.floorDiv(d, pitch);
+	}
+
+	/** 丸い屋根（かまぼこ屋根・建物のドーム。R104・R105）の高さを割る数：傾き 0・1 は 1（半円）、2 は 2（半分の高さ）、3 は 3。 */
+	static int arcDivisor(int pitch) {
+		return Math.max(1, pitch);
+	}
+
+	/**
+	 * 棟をずらした屋根の、ふちからの距離（R96）。{@code a} は棟と直角の向きの添え字。ずらした先の側は今の距離、反対の側は 2 × ずらす量だけ短くする
+	 * （反対の側は同じ傾きのまま長くなり、軒が下りる）。
+	 */
+	private static int shifted(int a, int len, int shift) {
+		if (shift > 0) return Math.min(len - 1 - a, a - 2 * shift);
+		return Math.min(a, len - 1 - a + 2 * shift);
+	}
+
 	/** ドームの段：ふちから {@code m} マス入ったマス（半径 {@code r}）。 */
 	private static int dome(int r, int m) {
 		int c = Math.max(0, r - m);
 		return (int) Math.sqrt((double) (r * r - c * c)); // 整数の平方根（r は小さいので double で足りる）
+	}
+
+	/**
+	 * 楕円のドーム（R105）：x と z を別々の半径（幅 ÷ 2・奥行き ÷ 2）で割り、大きい方を楕円の距離にする。高さは小さい辺 ÷ 2 を {@code div} で割ったもの。
+	 * 正方形なら {@link #dome(int, int)}（四角のふちからの距離）と同じ段になる（塔などの見た目は変わらない）。
+	 */
+	private static int ellipse(int rw, int rd, int i, int j, int div) {
+		int rx = rw / 2, rz = rd / 2, h = Math.min(rx, rz);
+		if (h <= 0) return 0;
+		int cx = Math.max(0, rx - Math.min(i, rw - 1 - i)), cz = Math.max(0, rz - Math.min(j, rd - 1 - j));
+		double t = Math.max(h * cx / (double) rx, h * cz / (double) rz);
+		return (int) (Math.sqrt(Math.max(0, h * h - t * t)) / div);
+	}
+
+	/** かまぼこ屋根の段（R104）：切り口を円に。棟と直角の辺 {@code len}、ふちからの距離 {@code across}。高さは半径を {@code div} で割ったもの。 */
+	private static int vault(int len, int across, int div) {
+		int r = len / 2, c = Math.max(0, r - across);
+		return (int) (Math.sqrt((double) (r * r - c * c)) / div);
 	}
 
 	/** のこぎり屋根の1つの歯の長さ。 */
@@ -85,7 +146,6 @@ public final class Roof {
 
 	/** 片側だけ高い屋根（張り出しの屋根）。{@code high} の側が高い。段は {@code cap} まで。 */
 	public static int[][] leanTo(int rw, int rd, Dir high, int pitch, int cap) {
-		int p = Math.max(1, pitch);
 		int[][] lv = new int[rw][rd];
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
@@ -95,7 +155,7 @@ public final class Roof {
 					case SOUTH -> j;
 					case NORTH -> rd - 1 - j;
 				};
-				lv[i][j] = Math.max(0, Math.min(d / p, cap));
+				lv[i][j] = Math.max(0, Math.min(steps(d, pitch), cap));
 			}
 		}
 		return lv;
@@ -121,14 +181,14 @@ public final class Roof {
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
 				int level = lv[i][j];
-				if (level < 0) continue; // 屋根の無いマス（重ねた屋根の外。R53）
+				if (level == NONE) continue; // 屋根の無いマス（重ねた屋根の外。R53）
 				int x = rx0 + i, z = rz0 + j;
 				g.set(x, baseY + level, z, cell(lv, i, j, max));
 				int low = level;
 				Dir lower = Dir.NORTH;
 				for (Dir d : Dir.values()) {
 					int ni = i + d.dx(), nj = j + d.dz();
-					if (ni >= 0 && nj >= 0 && ni < rw && nj < rd && lv[ni][nj] >= 0 && lv[ni][nj] < low) {
+					if (ni >= 0 && nj >= 0 && ni < rw && nj < rd && lv[ni][nj] != NONE && lv[ni][nj] < low) {
 						low = lv[ni][nj];
 						lower = d;
 					}
@@ -149,7 +209,7 @@ public final class Roof {
 		int rw = lv.length, rd = lv[0].length, n = 0;
 		for (int i = 0; i < rw; i++) {
 			for (int j = 0; j < rd; j++) {
-				if (lv[i][j] < 0 || !rim(lv, i, j)) continue;
+				if (lv[i][j] == NONE || !rim(lv, i, j)) continue;
 				int x = rx0 + i, y = baseY + lv[i][j], z = rz0 + j;
 				if (!g.inBounds(x, y, z)) continue;
 				Cell c = g.get(x, y, z);
@@ -216,11 +276,11 @@ public final class Roof {
 		return d.dx() != 0;
 	}
 
-	/** 屋根のふちのマスか（表のいちばん外か、横の隣に屋根の無いマス（-1）がある）。 */
+	/** 屋根のふちのマスか（表のいちばん外か、横の隣に屋根の無いマス（{@link #NONE}）がある）。 */
 	private static boolean rim(int[][] lv, int i, int j) {
 		int rw = lv.length, rd = lv[0].length;
 		if (i == 0 || j == 0 || i == rw - 1 || j == rd - 1) return true;
-		return lv[i - 1][j] < 0 || lv[i + 1][j] < 0 || lv[i][j - 1] < 0 || lv[i][j + 1] < 0;
+		return lv[i - 1][j] == NONE || lv[i + 1][j] == NONE || lv[i][j - 1] == NONE || lv[i][j + 1] == NONE;
 	}
 
 	static boolean open(RoleGrid g, int x, int y, int z) {

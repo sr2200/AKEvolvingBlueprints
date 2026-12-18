@@ -36,6 +36,10 @@ public final class Describe {
 	public static List<Component> lines(String kindPath, KindSpec spec, Origin origin, Genome parent, Genome candidate, Predicate<Change> visible,
 			Predicate<String> hasKey, BiFunction<String, Integer, Component> materialName) {
 		List<Component> out = new ArrayList<>();
+		if (origin == Origin.IMPORTED) { // 取り込んだ案（R108）は親が無い
+			out.add(Component.translatable(PREFIX + "imported"));
+			return out;
+		}
 		if (parent == null) return out; // 最初の世代（とそこからの「どれもいや」）は出さない
 		switch (origin) {
 			case UNKNOWN -> {

@@ -32,7 +32,7 @@ public final class WatchtowerLayout implements LayoutBuilder, Attachable {
 			new GeneSpec("walls", "shape", 0, 2, 0, true),
 			GeneSpec.of("foundation", "shape", 0, 1, 0),
 			new GeneSpec("roof_shape", "roof", 0, 3, 1, true),
-			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
+			GeneSpec.of("roof_pitch", "roof", 0, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			new GeneSpec("eaves", "roof", 0, 2, 1, false, List.of(1, 3, 3))),
 			SmallKit.materials("wall", "frame", "roof_mat", "floor", "glass", "base_mat", "trim_mat", "wall_mix_mat"),
@@ -99,7 +99,7 @@ public final class WatchtowerLayout implements LayoutBuilder, Attachable {
 				case 3 -> RoofShape.FLAT;
 				default -> null;
 			};
-			pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
+			pitch = gene(g, "roof_pitch", 1, 0, MAX_PITCH);
 			roofTrim = g.get("roof_trim", 0) > 0;
 			eaves = gene(g, "eaves", 1, 0, 2);
 			lights = g.get("lights", 0) > 0;

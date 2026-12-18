@@ -13,7 +13,7 @@ import java.util.function.Function;
 
 /**
  * 段階12g で足した、使い回しの種類（{@link PresetLayout}。design.md 2.17「新しい種類」）。手順の名前は種類の ID と同じ。
- * 小屋の値の番号：屋根 0 切妻・1 寄棟・2 片流れ・3 平ら・4 腰折れ・5 入母屋・6 マンサード・7 のこぎり・8 反り・9 段の破風・10 看板壁。
+ * 小屋の値の番号：屋根 0 切妻・1 寄棟・2 片流れ・3 平ら・4 腰折れ・5 入母屋・6 マンサード・7 のこぎり・8 反り・9 段の破風・10 看板壁・11 かまぼこ・12 ドーム。
  */
 public final class Presets {
 	private Presets() {
@@ -23,9 +23,17 @@ public final class Presets {
 	static PresetLayout.Builder cottage(String id) {
 		return PresetLayout.of(id, Layouts.COTTAGE)
 				.weights("roof_shape").weights("chimney") // 小屋のらしさ（R75）の出やすさは受け継がない
-				.fix("wing_count", 0).drop("wing1_side", "wing2_side", "wing1_size", "wing2_size")
+				.fix("wing_count", 0).drop("wing1_side", "wing2_side", "wing1_size", "wing2_size", "wing1_pos", "wing2_pos", "wing1_reach", "wing2_reach")
 				.fix("attach_kind", 0)
 				.fix("bay_window", 0);
+	}
+
+	/**
+	 * 和風の種類の元（R93〜R97 のらしさ、design.md 2.27）：急な屋根と付け根を上げた屋根は出にくく、屋根の上限と深い妻側の出は出やすい。
+	 * 丸い屋根（R104・R105）は選ばない（{@code roof_shape} に 11・12 を入れない）。
+	 */
+	static PresetLayout.Builder japanese(String id) {
+		return cottage(id).weights("roof_pitch", 1, 4, 4, 4).weights("roof_cap", 2, 2, 1).weights("gable_eaves", 2, 1, 3).weights("knee_wall", 8, 1, 1);
 	}
 
 	/** 役割を置きかえる（同じ向き・角の形のまま）。 */
@@ -44,7 +52,7 @@ public final class Presets {
 	// ---- 和風（R59） ----
 
 	/** 蔵：小さく、壁が厚く、窓が少ない。腰壁がある。 */
-	public static final PresetLayout STOREHOUSE = cottage("storehouse")
+	public static final PresetLayout STOREHOUSE = japanese("storehouse")
 			.range("width", 5, 11, 7).range("depth", 5, 11, 7).range("floors", 1, 2, 2)
 			.fix("plan", 0).fix("jetty", 0).fix("engawa", 0)
 			.choose("roof_shape", 0, 0, 1, 5).fix("dormers", 0)
@@ -54,7 +62,7 @@ public final class Presets {
 			.build();
 
 	/** 町家：間口が狭く奥に長い。棟は通りに平行、軒が深い。のれん（旗）。 */
-	public static final PresetLayout MACHIYA = cottage("machiya")
+	public static final PresetLayout MACHIYA = japanese("machiya")
 			.range("width", 5, 9, 7).range("depth", 9, 21, 13).range("floors", 1, 2, 2)
 			.fix("plan", 0).fix("engawa", 0)
 			.choose("roof_shape", 0, 0, 8).fix("ridge_dir", 1).range("eaves", 1, 2, 2).fix("dormers", 0)
@@ -63,7 +71,7 @@ public final class Presets {
 			.build();
 
 	/** 茅葺きの農家：急な屋根を干し草で葺く。土間（縁側）。 */
-	public static final PresetLayout FARMHOUSE_THATCHED = cottage("farmhouse_thatched")
+	public static final PresetLayout FARMHOUSE_THATCHED = japanese("farmhouse_thatched")
 			.range("width", 9, 15, 11).range("depth", 7, 11, 9).fix("floors", 1)
 			.fix("plan", 0).fix("jetty", 0)
 			.choose("roof_shape", 0, 5, 1, 0).fix("roof_pitch", 1).range("eaves", 1, 2, 2).fix("dormers", 0).fix("roof_trim", 0)
@@ -76,7 +84,7 @@ public final class Presets {
 			.build();
 
 	/** 茶室：とても小さな平屋。 */
-	public static final PresetLayout TEA_HOUSE = cottage("tea_house")
+	public static final PresetLayout TEA_HOUSE = japanese("tea_house")
 			.range("width", 5, 7, 5).range("depth", 5, 7, 5).fix("floors", 1)
 			.fix("plan", 0).fix("jetty", 0)
 			.choose("roof_shape", 0, 1, 5, 0).range("eaves", 1, 2, 1).fix("dormers", 0)
@@ -86,7 +94,7 @@ public final class Presets {
 			.build();
 
 	/** 宿：2〜3階、縁側、のれん。 */
-	public static final PresetLayout INN = cottage("inn")
+	public static final PresetLayout INN = japanese("inn")
 			.range("width", 11, 21, 13).range("depth", 9, 15, 11).range("floors", 2, 3, 2)
 			.fix("plan", 0)
 			.choose("roof_shape", 0, 5, 1, 8).range("eaves", 1, 2, 2).fix("dormers", 0)
@@ -95,7 +103,7 @@ public final class Presets {
 			.build();
 
 	/** 寺：大きな本堂。入母屋・反り屋根、深い軒、高い土台、縁側。ロの字（回廊）も。 */
-	public static final PresetLayout TEMPLE = cottage("temple")
+	public static final PresetLayout TEMPLE = japanese("temple")
 			.range("width", 13, 25, 15).range("depth", 11, 21, 13).range("floors", 1, 2, 1)
 			.fix("jetty", 0)
 			.choose("roof_shape", 0, 5, 1, 8).range("eaves", 1, 2, 2).fix("dormers", 0)
@@ -104,7 +112,7 @@ public final class Presets {
 			.build();
 
 	/** 神社：拝殿。切妻・反り屋根・入母屋、高い土台、縁側。 */
-	public static final PresetLayout SHRINE = cottage("shrine")
+	public static final PresetLayout SHRINE = japanese("shrine")
 			.range("width", 7, 13, 9).range("depth", 7, 13, 9).fix("floors", 1)
 			.fix("plan", 0).fix("jetty", 0)
 			.choose("roof_shape", 1, 0, 8, 5).range("eaves", 1, 2, 2).fix("dormers", 0)
@@ -296,7 +304,7 @@ public final class Presets {
 	public static final PresetLayout CHURCH = cottage("church")
 			.range("width", 7, 11, 9).range("depth", 11, 21, 15).fix("floors", 1).range("floor_height", 4, 5, 5)
 			.fix("plan", 0).fix("jetty", 0).fix("engawa", 0)
-			.choose("roof_shape", 0, 0, 9).fix("ridge_dir", 0).fix("dormers", 0)
+			.choose("roof_shape", 0, 0, 9, 11, 12).weights("roof_shape", 3, 3, 1, 2).fix("ridge_dir", 0).fix("dormers", 0)
 			.fix("window_shape", 1).range("window_size", 1, 2, 2)
 			.fix("porch", 0).fix("chimney", 0).fix("window_boxes", 0).fix("shutters", 0).fix("banner", 0)
 			.fix("attach_kind", 1).keep("attach_place", "attach_size", "attach_height", "attach_style", "attach_roof")
@@ -324,7 +332,7 @@ public final class Presets {
 	public static final PresetLayout TAVERN = cottage("tavern")
 			.range("width", 9, 15, 11).range("depth", 9, 13, 9).range("floors", 2, 3, 2)
 			.fix("plan", 0).range("jetty", 0, 1, 1).fix("engawa", 0)
-			.choose("roof_shape", 0, 0, 5, 4).range("chimney", 1, 3, 1)
+			.choose("roof_shape", 0, 0, 5, 4, 11, 12).weights("roof_shape", 3, 3, 3, 1, 1).range("chimney", 1, 3, 1)
 			.finish(Presets::signByDoor)
 			.build();
 
@@ -332,7 +340,7 @@ public final class Presets {
 	public static final PresetLayout SMITHY = cottage("smithy")
 			.range("width", 7, 13, 9).range("depth", 7, 11, 9).fix("floors", 1)
 			.fix("plan", 0).fix("jetty", 0).fix("engawa", 0)
-			.choose("roof_shape", 0, 0, 2, 1).range("chimney", 1, 3, 3).range("porch", 1, 2, 2)
+			.choose("roof_shape", 0, 0, 2, 1, 11, 12).weights("roof_shape", 3, 3, 3, 1, 1).range("chimney", 1, 3, 3).range("porch", 1, 2, 2)
 			.fix("window_boxes", 0).fix("banner", 0)
 			.finish(Presets::furnaceInside).finish(Presets::signByDoor)
 			.build();
@@ -341,7 +349,7 @@ public final class Presets {
 	public static final PresetLayout BAKERY = cottage("bakery")
 			.range("width", 7, 13, 9).range("depth", 7, 11, 9).range("floors", 1, 2, 1)
 			.fix("plan", 0).fix("engawa", 0)
-			.choose("roof_shape", 0, 0, 1, 5).range("chimney", 1, 3, 2).range("window_size", 1, 2, 2)
+			.choose("roof_shape", 0, 0, 1, 5, 11, 12).weights("roof_shape", 3, 3, 3, 1, 1).range("chimney", 1, 3, 2).range("window_size", 1, 2, 2)
 			.range("window_boxes", 0, 1, 1)
 			.finish(Presets::furnaceInside).finish(Presets::signByDoor)
 			.build();
@@ -350,7 +358,7 @@ public final class Presets {
 	public static final PresetLayout MARKET_HALL = cottage("market_hall")
 			.range("width", 11, 19, 13).range("depth", 9, 15, 11).fix("floors", 2).range("floor_height", 3, 4, 4)
 			.fix("plan", 0).fix("jetty", 0).fix("engawa", 0)
-			.choose("roof_shape", 0, 0, 1, 5).fix("porch", 0).fix("chimney", 0).fix("planters", 0).fix("window_boxes", 0)
+			.choose("roof_shape", 0, 0, 1, 5, 11, 12).weights("roof_shape", 3, 3, 3, 1, 1).fix("porch", 0).fix("chimney", 0).fix("planters", 0).fix("window_boxes", 0)
 			.fix("lower_wall", 0).fix("wall_depth", 0)
 			.finish(Presets::openGroundFloor)
 			.build();
@@ -562,7 +570,7 @@ public final class Presets {
 
 	/** 現代の家の元：平らな屋根・煙突なし・よろい戸なし。 */
 	private static PresetLayout.Builder modern(String id) {
-		return cottage(id).fix("plan", 0).fix("engawa", 0).fix("dormers", 0).fix("chimney", 0).fix("shutters", 0).fix("window_boxes", 0)
+		return cottage(id).weights("roof_pitch", 1, 4, 4, 4).fix("plan", 0).fix("engawa", 0).fix("dormers", 0).fix("chimney", 0).fix("shutters", 0).fix("window_boxes", 0)
 				.fix("window_shape", 0).fix("lower_wall", 0);
 	}
 
@@ -582,7 +590,7 @@ public final class Presets {
 	/** アパート：横に長い 2〜3階。窓が並ぶ。 */
 	public static final PresetLayout APARTMENT = modern("apartment")
 			.range("width", 11, 19, 13).range("depth", 7, 11, 9).range("floors", 2, 3, 3)
-			.choose("roof_shape", 0, 3, 0).range("window_gap", 2, 3, 2).fix("window_size", 1).fix("jetty", 0).fix("porch", 0)
+			.choose("roof_shape", 0, 3, 0, 11, 12).weights("roof_shape", 3, 3, 1, 1).range("window_gap", 2, 3, 2).fix("window_size", 1).fix("jetty", 0).fix("porch", 0)
 			.build();
 
 	/** マンション：4階建て、平らな屋根、大きな窓、明かり。 */
@@ -601,21 +609,21 @@ public final class Presets {
 	/** お店：平屋、正面は全面ガラス、扉の横に看板。 */
 	public static final PresetLayout SHOP = modern("shop")
 			.range("width", 7, 11, 7).range("depth", 5, 9, 7).fix("floors", 1)
-			.choose("roof_shape", 0, 3, 0, 1).fix("window_size", 2).fix("jetty", 0).range("porch", 0, 1, 1)
+			.choose("roof_shape", 0, 3, 0, 1, 11, 12).weights("roof_shape", 3, 3, 3, 1, 1).fix("window_size", 2).fix("jetty", 0).range("porch", 0, 1, 1)
 			.finish(Presets::signByDoor).finish(glassWalls(java.util.EnumSet.of(Face.FRONT), true, false))
 			.build();
 
 	/** 駅：高い床（ホーム）の上に、柱と屋根。ベンチと明かり。 */
 	public static final PresetLayout STATION = PresetLayout.of("station", Layouts.GAZEBO)
 			.fix("plan", 0).range("size", 9, 13, 11).range("post_height", 3, 4, 3).fix("floor_raise", 1)
-			.fix("roof_shape", 0).fix("railing", 0).fix("benches", 1).fix("lights", 1)
+			.choose("roof_shape", 0, 0, 2).weights("roof_shape", 3, 2).fix("railing", 0).fix("benches", 1).fix("lights", 1)
 			.minSite(new Site(9, 9, 7))
 			.build();
 
 	/** 学校：横に長い 2階建て。窓の列。正面の上に時計。 */
 	public static final PresetLayout SCHOOL = modern("school")
 			.range("width", 15, 25, 19).range("depth", 9, 13, 11).fix("floors", 2)
-			.choose("roof_shape", 1, 0, 1, 3).range("window_gap", 2, 3, 2).range("window_size", 1, 2, 1).fix("jetty", 0)
+			.choose("roof_shape", 1, 0, 1, 3, 11, 12).weights("roof_shape", 3, 3, 3, 1, 2).range("window_gap", 2, 3, 2).range("window_size", 1, 2, 1).fix("jetty", 0)
 			.range("porch", 0, 1, 1)
 			.finish(Presets::clockAboveDoor)
 			.build();
@@ -623,13 +631,13 @@ public final class Presets {
 	/** ガレージ：納屋の作りで、大きな入口。屋根裏・馬房・干し草なし。 */
 	public static final PresetLayout GARAGE = PresetLayout.of("garage", Layouts.BARN)
 			.range("width", 7, 11, 9).range("depth", 9, 13, 9).range("wall_height", 4, 5, 4).fix("loft", 0).fix("lean_to", 0)
-			.choose("roof_shape", 0, 0, 2).choose("big_door", 0, 0, 2).fix("stalls", 0).fix("hay", 0).fix("pens", 0).fix("lower_wall", 0)
+			.choose("roof_shape", 0, 0, 2, 3).weights("roof_shape", 1, 1, 3).choose("big_door", 0, 0, 2).fix("stalls", 0).fix("hay", 0).fix("pens", 0).fix("lower_wall", 0)
 			.build();
 
 	/** 温室：平屋、壁は全面ガラス、中に畑。 */
 	public static final PresetLayout GREENHOUSE = modern("greenhouse")
 			.range("width", 7, 13, 9).range("depth", 7, 13, 11).fix("floors", 1).fix("floor_height", 4)
-			.choose("roof_shape", 0, 0, 1).fix("window_size", 2).fix("jetty", 0).fix("porch", 0).fix("planters", 0).fix("lights", 0)
+			.choose("roof_shape", 0, 0, 1, 11).weights("roof_shape", 1, 1, 3).fix("window_size", 2).fix("jetty", 0).fix("porch", 0).fix("planters", 0).fix("lights", 0)
 			.fix("banner", 0).fix("wall_depth", 0)
 			.finish(glassWalls(ALL_FACES, true, true)).finish(Presets::cropsInside)
 			.build();

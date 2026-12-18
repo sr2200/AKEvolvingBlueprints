@@ -102,4 +102,24 @@ class GeneTest {
 		assertTrue(roof.swap());
 		assertSame(SPEC, SPEC.withMax(Map.of()));
 	}
+
+	/** T104：範囲を狭める（R107）。出やすさは値ごとに残し、重ならない範囲は近い端の値1つにする。 */
+	@Test
+	void withRangesNarrowsAndKeepsWeights() {
+		KindSpec spec = new KindSpec("k", List.of(new GeneSpec("floors", "shape", 1, 4, 1, false, List.of(5, 3, 2, 1)), GeneSpec.of("width", "shape", 5, 15, 7)));
+		KindSpec two = spec.withRanges(Map.of("floors", new int[] {2, 3}));
+		GeneSpec f = two.gene("floors").orElseThrow();
+		assertEquals(2, f.min());
+		assertEquals(3, f.max());
+		assertEquals(3, f.weight(2), "出やすさは値ごとに残す");
+		assertEquals(2, f.weight(3));
+		assertEquals(2, f.defaultValue(), "既定は範囲に収める");
+		assertEquals(4, spec.withRanges(Map.of("floors", new int[] {6, 7})).gene("floors").orElseThrow().min(), "上より上なら上の値1つ");
+		assertEquals(4, spec.withRanges(Map.of("floors", new int[] {6, 7})).gene("floors").orElseThrow().max());
+		assertEquals(1, spec.withRanges(Map.of("floors", new int[] {-3, 0})).gene("floors").orElseThrow().max(), "下より下なら下の値1つ");
+		assertSame(spec.gene("width").orElseThrow(), spec.withRanges(Map.of("floors", new int[] {2, 2})).gene("width").orElseThrow(), "無い遺伝子はそのまま");
+		assertSame(spec, spec.withRanges(Map.of()));
+		SplittableRandom r = new SplittableRandom(1);
+		for (int i = 0; i < 100; i++) assertTrue(f.pick(r) >= 2 && f.pick(r) <= 3);
+	}
 }

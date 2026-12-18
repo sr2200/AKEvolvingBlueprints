@@ -286,6 +286,35 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.runOnClient(c -> call(c.gui.screen(), "closeKindList"));
 			context.waitTicks(2);
 
+			// 「形」のタブ（R103・R106、T101・T105）：平面の形を L字、階の数を 2階にして「決める」。平面の形を選ぶと張り出しの数は押せない
+			context.runOnClient(c -> {
+				call(c.gui.screen(), "toggleColorList");
+				setField(c.gui.screen(), "shapeTab", true);
+				call(c.gui.screen(), "openColorList");
+				press(c.gui.screen(), Component.translatable("gui.ak_blueprints.plan_shape.1").getString());
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.shape.floors.value", 2).getString());
+				boolean lockedWings = c.gui.screen().children().stream().anyMatch(w -> w instanceof Button b && !b.active
+						&& b.getMessage().getString().equals(Component.translatable("screen.ak_blueprints.desk.shape.wing_count.1").getString()));
+				if (!lockedWings) throw new AssertionError("the wing count column should be locked by the plan shape");
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("desk_shape_tab");
+			context.runOnClient(c -> press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.color.ok").getString()));
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().shape("floors") == 2
+					&& m.view().shape("plan_shape") == 1, 100);
+			context.runOnClient(c -> {
+				DeskView v = ((DeskMenu) c.player.containerMenu).view();
+				for (var g : v.candidates()) {
+					if (g.get("floors", 0) != 2) throw new AssertionError("floors were not applied: " + g);
+					if (g.get("wing_count", 0) != 1 || g.get("wing1_side", 0) > 1) throw new AssertionError("the L shape was not applied: " + g);
+				}
+			});
+			context.runOnClient(c -> {
+				ClientPlayNetworking.send(new DeskActionC2S(id, "shape", "plan_shape", -1, 0, 0));
+				ClientPlayNetworking.send(new DeskActionC2S(id, "shape", "floors", -1, 0, 0));
+			});
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().shape("floors") < 0, 100);
+
 			// 要る材料（R88、T84）：案に乗せると説明に多い順に5つまで、大きくすると右に全部の一覧。一覧はホイールで送る
 			double[] over = context.computeOnClient(c -> {
 				Screen screen = c.gui.screen();

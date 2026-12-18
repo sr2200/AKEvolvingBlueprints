@@ -36,11 +36,12 @@ import org.jspecify.annotations.Nullable;
  * @param ratings    枠ごとの評価（−2〜+2。R78）
  * @param themes     枠ごとのテーマ（変えたまとまり。テーマの枠でなければ空の文字。R76）
  * @param materialPicks 机で選んだ材料（R84）
+ * @param fixedShape 「形」のタブで選んだ物（列 → 番号。R103・R106。{@link ShapeColumns}）
  */
 public record DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation, List<Genome> candidates, int wildSlot,
 		List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost, String notice, @Nullable Genome parent,
 		List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members, List<Integer> ratings, List<String> themes,
-		com.akf.blueprints.data.MaterialPicks materialPicks) {
+		com.akf.blueprints.data.MaterialPicks materialPicks, Map<String, Integer> fixedShape) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, DeskView> STREAM_CODEC = StreamCodec.of(DeskView::write, DeskView::read);
 
 	public DeskView {
@@ -53,6 +54,21 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		ratings = ratings == null ? List.of() : List.copyOf(ratings);
 		themes = themes == null ? List.of() : List.copyOf(themes);
 		materialPicks = materialPicks == null ? com.akf.blueprints.data.MaterialPicks.EMPTY : materialPicks;
+		fixedShape = fixedShape == null ? Map.of() : Map.copyOf(fixedShape);
+	}
+
+	/** 「形」のタブで選んでいない形（段階23 まで）。 */
+	public DeskView(Identifier kind, Identifier palette, int width, int depth, int height, int maxWidth, int maxDepth, int maxHeight, int generation,
+			List<Genome> candidates, int wildSlot, List<Integer> selected, List<String> locks, String change, boolean canBack, ItemStack input, int paperCost,
+			String notice, @Nullable Genome parent, List<String> origins, Map<String, Integer> fixedColors, @Nullable Genome secondParent, List<ItemStack> members,
+			List<Integer> ratings, List<String> themes, com.akf.blueprints.data.MaterialPicks materialPicks) {
+		this(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input,
+				paperCost, notice, parent, origins, fixedColors, secondParent, members, ratings, themes, materialPicks, Map.of());
+	}
+
+	/** 「形」のタブの列で選んだ番号（おまかせなら -1）。 */
+	public int shape(String column) {
+		return fixedShape.getOrDefault(column, -1);
 	}
 
 	/** 材料を選んでいない形（段階18 まで）。 */
@@ -174,6 +190,11 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		v.themes.forEach(t -> buf.writeUtf(t, 64));
 		writePicks(buf, v.materialPicks.picks());
 		writePicks(buf, v.materialPicks.avoid()); // 使わない材料（R89）
+		buf.writeVarInt(v.fixedShape.size());
+		v.fixedShape.forEach((column, value) -> {
+			buf.writeUtf(column, 32);
+			buf.writeVarInt(value);
+		});
 	}
 
 	private static void writePicks(RegistryFriendlyByteBuf buf, Map<String, List<Identifier>> picks) {
@@ -258,7 +279,10 @@ public record DeskView(Identifier kind, Identifier palette, int width, int depth
 		for (int i = 0; i < tc; i++) themes.add(buf.readUtf(64));
 		Map<String, List<Identifier>> picks = readPicks(buf, com.akf.blueprints.data.MaterialPicks.LIMIT);
 		Map<String, List<Identifier>> avoid = readPicks(buf, com.akf.blueprints.data.MaterialPicks.AVOID_LIMIT);
+		int sc = Math.min(ShapeColumns.COLUMNS.size(), buf.readVarInt());
+		Map<String, Integer> shape = new TreeMap<>();
+		for (int i = 0; i < sc; i++) shape.put(buf.readUtf(32), buf.readVarInt());
 		return new DeskView(kind, palette, width, depth, height, maxWidth, maxDepth, maxHeight, generation, candidates, wildSlot, selected, locks, change, canBack, input, paperCost, notice,
-				parent, origins, fixed, second, members, ratings, themes, new com.akf.blueprints.data.MaterialPicks(picks, avoid));
+				parent, origins, fixed, second, members, ratings, themes, new com.akf.blueprints.data.MaterialPicks(picks, avoid), shape);
 	}
 }

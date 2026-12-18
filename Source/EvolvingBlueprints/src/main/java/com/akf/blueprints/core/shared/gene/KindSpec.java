@@ -90,6 +90,31 @@ public final class KindSpec {
 	}
 
 	/**
+	 * いくつかの遺伝子の範囲を {@code ranges}（名前 → {下, 上}）に狭めた一覧（同じ ID。R106・R107）。今の範囲と重ならない時は、
+	 * 近い端の値1つにする。出やすさは値ごとに残す。既定の値は新しい範囲に収める。{@code ranges} に無い遺伝子・一覧に無い遺伝子はそのまま。
+	 */
+	public KindSpec withRanges(Map<String, int[]> ranges) {
+		if (ranges.isEmpty()) return this;
+		List<GeneSpec> out = new ArrayList<>();
+		for (GeneSpec g : genes) {
+			int[] r = ranges.get(g.name());
+			if (r == null) {
+				out.add(g);
+				continue;
+			}
+			int lo = Math.max(g.min(), Math.min(g.max(), r[0])), hi = Math.max(g.min(), Math.min(g.max(), r[1]));
+			if (r[0] > g.max()) lo = hi = g.max();
+			if (r[1] < g.min()) lo = hi = g.min();
+			if (hi < lo) hi = lo;
+			List<Integer> w = new ArrayList<>();
+			if (!g.weights().isEmpty()) for (int v = lo; v <= hi; v++) w.add(g.weight(v));
+			if (!w.isEmpty() && w.stream().allMatch(x -> x == 0)) w = List.of();
+			out.add(new GeneSpec(g.name(), g.group(), lo, hi, Math.max(lo, Math.min(hi, g.defaultValue())), g.swap(), w, g.activeIf(), g.impact()));
+		}
+		return new KindSpec(id, out);
+	}
+
+	/**
 	 * いくつかの遺伝子の出やすさを代えた一覧（同じ ID）。{@code weights} に無い遺伝子・一覧に無い遺伝子はそのまま。
 	 * 様式（材料の組）の出やすさに使う（R62）。
 	 */

@@ -35,7 +35,7 @@ public final class GateLayout implements LayoutBuilder {
 			GeneSpec.of("tower_height", "shape", 0, 3, 1).withActiveIf(new GeneSpec.ActiveIf("towers", 1)),
 			GeneSpec.of("wall_wing", "shape", 0, 4, 0),
 			new GeneSpec("roof_shape", "roof", 0, 2, 0, true),
-			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
+			GeneSpec.of("roof_pitch", "roof", 0, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0),
 			new GeneSpec("arch", "openings", 0, 1, 1, true),
 			GeneSpec.of("doors", "openings", 0, 1, 0),
@@ -93,7 +93,7 @@ public final class GateLayout implements LayoutBuilder {
 			towerHeight = gene(g, "tower_height", 1, 0, Site.MAX_HEIGHT / STORY);
 			wing = gene(g, "wall_wing", 0, 0, Site.MAX_SIDE);
 			roof = Math.floorMod(g.get("roof_shape", 0), 3);
-			pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
+			pitch = gene(g, "roof_pitch", 1, 0, MAX_PITCH);
 			roofTrim = g.get("roof_trim", 0) > 0;
 			arch = Math.floorMod(g.get("arch", 1), 2) == 1;
 			doors = g.get("doors", 0) > 0;

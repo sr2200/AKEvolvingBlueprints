@@ -68,7 +68,7 @@ public final class TowerPlan extends BuildingPlan {
 			case 4 -> RoofShape.ONION;
 			default -> RoofShape.SPIRE;
 		};
-		p.pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
+		p.pitch = gene(g, "roof_pitch", 1, 0, MAX_PITCH);
 		p.doorFace = Math.floorMod(g.get("door_pos", 0), 4);
 		p.slitGap = gene(g, "slit_gap", 3, 2, 8);
 		p.planters = g.get("planters", 0) != 0;

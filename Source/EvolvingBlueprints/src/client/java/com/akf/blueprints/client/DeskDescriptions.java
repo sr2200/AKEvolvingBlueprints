@@ -88,6 +88,11 @@ final class DeskDescriptions {
 			boolean fromSecond = second != null && v.origin(i) == com.akf.blueprints.core.evolve.Origin.MUTATED_SECOND;
 			List<Component> lines = new ArrayList<>(Describe.lines(ctx.kindPath(), ctx.spec(), v.origin(i), fromSecond ? second : parent, v.candidates().get(i),
 					fromSecond ? visibleSecond : visible, language::has, ctx.materialName()));
+			// 取り込んだ案（R108）：似ている度を覚えていれば出す
+			if (v.origin(i) == com.akf.blueprints.core.evolve.Origin.IMPORTED) {
+				LitematicImport.similarity(ctx.spec().normalize(v.candidates().get(i), false))
+						.ifPresent(p -> lines.add(Component.translatable(Describe.PREFIX + "imported.similar", p)));
+			}
 			// テーマの枠（R76）：1行目に「屋根を変えた」
 			if (!v.theme(i).isEmpty() && !lines.isEmpty()) lines.addFirst(Describe.theme(v.theme(i)));
 			out.add(lines);

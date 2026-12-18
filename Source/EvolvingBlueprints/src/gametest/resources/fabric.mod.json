@@ -20,6 +20,7 @@
 			"com.akf.blueprints.test.DeskClientGameTest",
 			"com.akf.blueprints.test.BuildClientGameTest",
 			"com.akf.blueprints.test.ExportClientGameTest",
+			"com.akf.blueprints.test.ImportClientGameTest",
 			"com.akf.blueprints.test.probe.RenderProbeTest"
 		]
 	},

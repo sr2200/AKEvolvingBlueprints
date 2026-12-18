@@ -26,7 +26,7 @@ public final class WellLayout implements LayoutBuilder, Attachable {
 			GeneSpec.of("rim_height", "shape", 1, 3, 1),
 			GeneSpec.of("foundation", "shape", 0, 1, 0),
 			new GeneSpec("roof_shape", "roof", 0, 3, 1, true),
-			GeneSpec.of("roof_pitch", "roof", 1, 3, 1),
+			GeneSpec.of("roof_pitch", "roof", 0, 3, 1),
 			GeneSpec.of("roof_trim", "roof", 0, 1, 0)),
 			SmallKit.materials("wall", "frame", "roof_mat", "base_mat", "trim_mat", "wall_mix_mat"),
 			List.of(GeneSpec.of("windlass", "decoration", 0, 1, 1),
@@ -91,7 +91,7 @@ public final class WellLayout implements LayoutBuilder, Attachable {
 				case 3 -> RoofShape.FLAT;
 				default -> null;
 			};
-			pitch = gene(g, "roof_pitch", 1, 1, MAX_PITCH);
+			pitch = gene(g, "roof_pitch", 1, 0, MAX_PITCH);
 			roofTrim = g.get("roof_trim", 0) > 0;
 			windlass = g.get("windlass", 1) > 0;
 			lights = g.get("lights", 0) > 0;

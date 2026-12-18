@@ -679,4 +679,137 @@ class DeskStateTest {
 		desk.setAvoid(defs, "wall", first, false);
 		assertTrue(desk.materialPicks().isEmpty());
 	}
+
+	// ---- T101・T104 「形」のタブ（R103・R106・R107） ----
+
+	/** T104：階の数を選ぶと、全部の案と親がその階の数になり、後の世代でも変わらない。幅は変わりうる。保存しても残る。おまかせで外れる。 */
+	@Test
+	void chosenFloorsStickButWidthStillMoves() {
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		assertEquals(Optional.empty(), desk.setShape(defs, ShapeColumns.FLOORS, 2));
+		for (Genome g : desk.current().candidates()) assertEquals(2, g.get("floors", 0));
+		assertEquals(2, desk.current().parent().orElseThrow().get("floors", 0));
+		java.util.Set<Integer> widths = new java.util.HashSet<>();
+		for (int round = 0; round < 12; round++) {
+			desk.select(round % 4, false);
+			desk.select((round + 1) % 4, false);
+			desk.next(defs, null, random);
+			desk.reject(defs, random);
+			for (Genome g : desk.current().candidates()) {
+				assertEquals(2, g.get("floors", 0), "掛け合わせ・突然変異・野生の案でも変えない");
+				widths.add(g.get("width", 0));
+			}
+		}
+		assertTrue(widths.size() > 1, "幅は変わりうる");
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow();
+		DeskState loaded = new DeskState();
+		loaded.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(java.util.Map.of("floors", 2), loaded.fixedShape());
+		loaded.setShape(defs, ShapeColumns.FLOORS, -1);
+		assertTrue(loaded.fixedShape().isEmpty(), "おまかせで外れる");
+	}
+
+	/** T104：大きさ・煙突・ポーチは範囲の中。種類を変えると外れる。前の版の保存データ（fixed_shape が無い）も読める。 */
+	@Test
+	void sizeChimneyAndPorchStayInTheirRanges() {
+		desk.setShape(defs, ShapeColumns.SIZE, 0);
+		desk.setShape(defs, ShapeColumns.CHIMNEY, 0);
+		desk.setShape(defs, ShapeColumns.PORCH, 1);
+		var spec = kind(COTTAGE).fitToSite(kind(COTTAGE).spec(), desk.site());
+		int wMin = spec.gene("width").orElseThrow().min(), wMax = spec.gene("width").orElseThrow().max();
+		int third = Math.max(1, (wMax - wMin + 1 + 2) / 3);
+		for (int round = 0; round < 6; round++) {
+			desk.select(0, false);
+			desk.next(defs, null, random);
+			for (Genome g : desk.current().candidates()) {
+				assertTrue(g.get("width", 0) < wMin + third, "小さい：下の3分の1");
+				assertEquals(0, g.get("chimney", 0));
+				assertTrue(g.get("porch", 0) >= 1);
+			}
+		}
+		assertEquals(Optional.empty(), desk.setKind(defs, TOWER, random));
+		assertTrue(desk.fixedShape().isEmpty(), "種類を変えると外れる");
+		var json = DeskState.Saved.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, desk.save().orElseThrow()).getOrThrow().getAsJsonObject();
+		json.remove("fixed_shape");
+		DeskState old = new DeskState();
+		old.load(DeskState.Saved.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertTrue(old.fixedShape().isEmpty());
+	}
+
+	/** T104：敷地を低くすると、選んだ階の数は範囲の端に寄る。学校のように値が1つの列は選べない。 */
+	@Test
+	void lowSiteMovesFloorsToTheEdgeAndFixedColumnsAreOff() {
+		desk.setSite(defs, 15, 15, 8);
+		desk.setShape(defs, ShapeColumns.FLOORS, 4);
+		var fitted = kind(COTTAGE).fitToSite(kind(COTTAGE).spec(), desk.site());
+		int top = fitted.gene("floors").orElseThrow().max();
+		assertTrue(top < 4);
+		for (Genome g : desk.current().candidates()) assertEquals(top, g.get("floors", 0));
+		assertTrue(ShapeColumns.values(defs.kind(Identifier.fromNamespaceAndPath("ak_blueprints", "school")).orElseThrow().spec(), ShapeColumns.FLOORS).isEmpty());
+		assertTrue(ShapeColumns.values(kind(TOWER).spec(), ShapeColumns.PLAN_SHAPE).isEmpty(), "張り出しの無い種類");
+	}
+
+	/** T101：平面の形を選ぶと、形ごとに遺伝子が表のとおりにそろい、新しい案でも変わらない。張り出しの数は選べなくなる。 */
+	@Test
+	void planShapesSetTheWingGenes() {
+		desk.setSite(defs, 25, 25, 20);
+		java.util.Map<Integer, java.util.function.Predicate<Genome>> expect = java.util.Map.of(
+				ShapeColumns.BOX, g -> g.get("wing_count", 0) == 0 && g.get("plan", 0) == 0,
+				ShapeColumns.L, g -> g.get("wing_count", 0) == 1 && g.get("wing1_side", 0) <= 1 && g.get("wing1_pos", 0) >= 1 && g.get("wing1_height", 0) >= 1,
+				ShapeColumns.T, g -> g.get("wing_count", 0) == 1 && g.get("wing1_side", 0) == 2 && g.get("wing1_pos", 0) == 0,
+				ShapeColumns.U, g -> g.get("wing_count", 0) == 2 && g.get("wing1_pos", 0) == 1 && g.get("wing2_pos", 0) == 2 && g.get("wing2_side", 0) == 2
+						&& g.get("wing1_height", 0) == g.get("wing2_height", 0),
+				ShapeColumns.CROSS, g -> g.get("wing_count", 0) == 2 && g.get("wing1_side", 0) == 0 && g.get("wing2_side", 0) == 1,
+				ShapeColumns.COURT, g -> g.get("plan", 0) == 1,
+				ShapeColumns.FRONT_L, g -> g.get("wing_count", 0) == 1 && g.get("wing1_side", 0) == 3 && g.get("wing1_pos", 0) >= 1);
+		for (var e : expect.entrySet()) {
+			assertEquals(Optional.empty(), desk.setShape(defs, ShapeColumns.PLAN_SHAPE, e.getKey()));
+			for (Genome g : desk.current().candidates()) assertTrue(e.getValue().test(g), "形 " + e.getKey() + " " + g);
+			desk.select(0, false);
+			desk.select(1, false);
+			desk.next(defs, null, random);
+			desk.reject(defs, random);
+			for (Genome g : desk.current().candidates()) assertTrue(e.getValue().test(g), "新しい案でも 形 " + e.getKey() + " " + g);
+		}
+		desk.setShape(defs, ShapeColumns.WING_COUNT, 2);
+		assertFalse(desk.fixedShape().containsKey(ShapeColumns.WING_COUNT), "平面の形を選んでいる時は張り出しの数を選べない");
+	}
+
+	// ---- T109 取り込み（R108〜R110、design.md 2.29） ----
+
+	@Test
+	void importPutsClampedCandidatesWithoutParent() {
+		Genome wild = Genome.of(java.util.Map.of("width", 999, "floors", -5, "no_such_gene", 3));
+		assertTrue(desk.importCandidates(defs, COTTAGE, PLAINS, 500, 3, 999, List.of(wild, desk.current().candidates().get(1)), "my house", random).isEmpty());
+		DeskState.Snapshot s = desk.current();
+		assertEquals(0, s.generation());
+		assertTrue(s.parent().isEmpty(), "親は無い");
+		assertEquals(DeskRules.settings().count(), s.candidates().size(), "机の案の数にそろえる");
+		assertEquals(com.akf.blueprints.core.evolve.Origin.IMPORTED, s.origin(0));
+		assertEquals(com.akf.blueprints.core.evolve.Origin.IMPORTED, s.origin(1));
+		var spec = palette(PLAINS).specFor(kind(COTTAGE).spec());
+		assertEquals(spec.gene("width").orElseThrow().max(), s.candidates().get(0).get("width", 0), "範囲に収める");
+		assertEquals(spec.gene("floors").orElseThrow().min(), s.candidates().get(0).get("floors", 0));
+		assertFalse(s.candidates().get(0).has("no_such_gene"));
+		assertEquals(DeskRules.clampSite(kind(COTTAGE), 500, 3, 999), desk.site(), "敷地も上限に収める");
+		assertEquals("my house.litematic", desk.lineage().getFirst().name());
+		assertTrue(desk.canGoBack(), "同じ種類なら前の世代に戻れる（Q77）");
+	}
+
+	@Test
+	void importOfAnotherKindClearsHistory() {
+		desk.select(0, false);
+		desk.next(defs, null, random);
+		assertTrue(desk.canGoBack());
+		Genome g = palette(PLAINS).specFor(kind(TOWER).spec()).defaults();
+		assertTrue(desk.importCandidates(defs, TOWER, PLAINS, 9, 9, 20, List.of(g), "tower", random).isEmpty());
+		assertEquals(TOWER, desk.current().kind());
+		assertFalse(desk.canGoBack(), "違う種類なら記録は消える");
+		// 無い種類・隠した種類は断る
+		assertTrue(desk.importCandidates(defs, Identifier.fromNamespaceAndPath("ak_blueprints", "nothing"), PLAINS, 9, 9, 20, List.of(g), "x", random).isPresent());
+		defs.kinds().stream().filter(KindDef::hidden).findFirst().ifPresent(hidden ->
+				assertTrue(desk.importCandidates(defs, hidden.id(), PLAINS, 9, 9, 20, List.of(g), "x", random).isPresent(), hidden.id().toString()));
+		assertEquals(TOWER, desk.current().kind());
+	}
 }

@@ -214,7 +214,7 @@
 	"screen.ak_blueprints.desk.clear.tooltip": "この世代の案に付けた評価を全部外します",
 	"screen.ak_blueprints.desk.back": "戻る",
 	"screen.ak_blueprints.desk.back.tooltip": "1つ前の世代の案に戻ります",
-	"screen.ak_blueprints.desk.first": "最初へ",
+	"screen.ak_blueprints.desk.first": "1からやり直す",
 	"screen.ak_blueprints.desk.first.tooltip": "最初の世代に一度に戻ります（机が覚えている中でいちばん前）",
 	"screen.ak_blueprints.desk.first.ask": "最初の世代に戻しますか？それより後の記録は消えます",
 	"screen.ak_blueprints.desk.first.confirm": "戻す",

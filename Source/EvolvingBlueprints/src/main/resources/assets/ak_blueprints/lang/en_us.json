@@ -214,7 +214,7 @@
 	"screen.ak_blueprints.desk.clear.tooltip": "Removes every rating on these designs",
 	"screen.ak_blueprints.desk.back": "Back",
 	"screen.ak_blueprints.desk.back.tooltip": "Returns to the previous designs",
-	"screen.ak_blueprints.desk.first": "First",
+	"screen.ak_blueprints.desk.first": "Start over",
 	"screen.ak_blueprints.desk.first.tooltip": "Returns to the first generation in one go (the oldest one the desk remembers)",
 	"screen.ak_blueprints.desk.first.ask": "Go back to the first generation? The later history will be cleared",
 	"screen.ak_blueprints.desk.first.confirm": "Go back",

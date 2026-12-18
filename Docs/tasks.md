@@ -598,7 +598,7 @@
 - [x] 案の説明の言語ファイル（`en_us.json`・`ja_jp.json`）
 - [x] 前の版の設計図（足した遺伝子が無い）が、同じ格子になるのを確かめる（T93・T95）
 - [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md` に書く
-- [ ] クライアントのゲーム内テスト `runClientGameTest runClientGameTestMinimal` を手元で動かす（屋根の形の一覧が長くなったため）
+- [x] クライアントのゲーム内テスト `runClientGameTest runClientGameTestMinimal` を手元で動かす（屋根の形の一覧が長くなったため）（2026-12-18。通った）
 - [ ] ゲームの中で、急な屋根・台形の屋根・妻側の出・ずらした棟・付け根を上げた屋根・かまぼこ屋根・建物のドームの見た目を確かめる。Q65〜Q68・Q73 を決める
 
 ## 段階24：家の平面の形を広げる（R98〜R103・R106・R107、design.md 2.28。版は未定、0.4.0 の後）
@@ -635,7 +635,7 @@
 - [x] 言語ファイル（案の説明・小窓の名前）
 - [x] 前の版の設計図（足した遺伝子が無い）が、同じ格子になるのを確かめる
 - [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md` に書く
-- [ ] クライアントのゲーム内テスト `runClientGameTest runClientGameTestMinimal` を手元で動かす（画面を変えたため）
+- [x] クライアントのゲーム内テスト `runClientGameTest runClientGameTestMinimal` を手元で動かす（画面を変えたため）（2026-12-18。通った）
 - [ ] ゲームの中で、L字・T字・コの字・十字・正面L字・高さの違う棟の見た目と、机で形・階の数・大きさなどを選ぶのを確かめる。Q69〜Q72・Q74 を決める
 
 ## 段階25：Litematica の設計図から始める（R108〜R110、design.md 2.29。版は未定、段階24 の後）
@@ -664,12 +664,12 @@
 - [x] 画面：「取り込む」ボタン・ファイルの一覧・種類を選ぶ（Q75）・探している間の進み具合と「やめる」・断る訳。裏の糸で探す（`LitematicImport`）
 - [x] 案の説明に似ている度（`desc.ak_blueprints.origin.imported`）
 - [x] 言語ファイル（`en_us.json`・`ja_jp.json`）
-- [x] T109（`ImportClientGameTest`・サーバーのテスト `deskImportClamps`）（サーバーは通った。クライアントは書いたが、まだ動かしていない）
+- [x] T109（`ImportClientGameTest`・サーバーのテスト `deskImportClamps`）（2026-12-18。どちらも通った）
 
 ### 25e 仕上げ
 
 - [x] README・`src/dist/README.txt`・`CHANGES.md`・`CHANGES-short.md` に書く（作れないこと：元と同じ形にはならない・中や丸い形は写らない、も書く）
-- [ ] クライアントのゲーム内テスト `runClientGameTest runClientGameTestMinimal` を手元で動かす（画面を変えたため）
+- [x] クライアントのゲーム内テスト `runClientGameTest runClientGameTestMinimal` を手元で動かす（画面を変えたため）（2026-12-18。通った）
 - [ ] ゲームの中で、自分で建てた家・村の家・見本を Litematica で取って取り込み、似ている度と見た目を確かめる。大きい建物で遅すぎないか。Q75〜Q79 を決める
 
 ## 0.4.0 の公開

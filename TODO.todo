@@ -60,7 +60,7 @@ AK Evolving Blueprints:
     ✔ 24b：正面に出る棟（wing*_side 3）・棟の高さ（wing*_height 2・3）を作る（R101・R102） @作業 @done(26-12-18 19:33)
     ✔ 24c：机の「見た目」の小窓に「形」のタブを足し、平面の形・階の数・大きさ・張り出しの数・煙突・ポーチを選べるようにする（R103・R106・R107） @作業 @done(26-12-18 19:33)
     ✔ 24d：種類のデータ・言語ファイル・README・変更履歴 @作業 @done(26-12-18 19:33)
-    ☐ 段階24 のクライアントのゲーム内テスト（gradlew runClientGameTest runClientGameTestMinimal）を手元で動かす（「形」のタブを足した。DeskClientGameTest に足したケースが通るか、小さい GUI で6列がはみ出さないか） @テスト
+    ✔ 段階24 のクライアントのゲーム内テスト（gradlew runClientGameTest runClientGameTestMinimal）を手元で動かす（「形」のタブを足した。DeskClientGameTest に足したケースが通るか、小さい GUI で6列がはみ出さないか）。通った。英語では「Courtyard」が幅に入らず、ボタンの文字が流れる（ツールチップに全文） @テスト @done(26-12-18 20:35)
     ☐ 段階24 をゲームの中で確かめる：L字・T字・コの字・十字・正面L字・1階低い／高い棟の見た目、出の長い棟、正面の棟の扉、机で形・階の数・大きさを選ぶ。Q69〜Q72・Q74 を決める @テスト
     ☐ 平面の形を選んで、敷地に入らず箱になった案の説明に「敷地に入らないので箱にした」と出す（R103。まだ作っていない） @作業
     ☐ 出が 7 以上の棟の中に、明かり・中の柱も置くか（R99。今は横の壁の窓だけ） @spec
@@ -73,7 +73,7 @@ AK Evolving Blueprints:
     ✔ 25c：材料の組と材料を当てる（MaterialGuess。T108） @作業 @done(26-12-18 20:20)
     ✔ 25d：机の「取り込む」画面・DeskImportC2S・案の説明の似ている度（T109） @作業 @done(26-12-18 20:20)
     ☐ 25e：README・変更履歴・クライアントのゲーム内テスト。ゲームの中で取り込んで確かめ、Q75〜Q79 を決める @作業
-    ☐ 25：クライアントのゲーム内テスト ImportClientGameTest（と画面を変えたので DeskClientGameTest）を runClientGameTest・runClientGameTestMinimal で動かす @作業
+    ✔ 25：クライアントのゲーム内テスト ImportClientGameTest（と画面を変えたので DeskClientGameTest）を runClientGameTest・runClientGameTestMinimal で動かす。テストの待ち方と、材料の組の当て方（合う数が同じなら、その組らしい材料の組）を直して通った @作業 @done(26-12-18 20:35)
     ☐ 25：ゲームの中で取り込みの画面を見る（いちばん小さい GUI で文字がはみ出さないか・一覧のページ送り・やめる） @作業
     ☐ 25：小屋で張り出しの多い家の当たり具合を上げる（T106 は平均 90%。張り出しの代わりに広い本体で似せてしまう） @作業
     ☐ 25：材料の組の候補に無いブロックの材料の遺伝子を、材料の一式の並びで近い物にする（今は見つけた案の値のまま。design.md 2.29） @作業

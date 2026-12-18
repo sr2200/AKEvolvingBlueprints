@@ -367,7 +367,7 @@
 	"message.ak_blueprints.export.description": "AK Evolving Blueprints: %s, generation %s",
 	"describe.ak_blueprints.kept": "Same as before",
 	"describe.ak_blueprints.wild": "A fresh design",
-	"describe.ak_blueprints.imported": "Made from an imported building",
+	"describe.ak_blueprints.imported": "Imported building",
 	"describe.ak_blueprints.imported.similar": "%s%% like the imported building",
 	"describe.ak_blueprints.crossed": "Crossed the two picks",
 	"describe.ak_blueprints.theme": "Changed: %s",

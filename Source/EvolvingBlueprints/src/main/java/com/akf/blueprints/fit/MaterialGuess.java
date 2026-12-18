@@ -28,7 +28,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * 取り込んだ建物の材料を当てる（R110、design.md 2.29「材料」）。見つけた遺伝子で組み立てた役割の格子と、取り込んだブロックを重ね、
- * 材料の遺伝子ごと（壁・柱・屋根・床・土台・ガラス）にいちばん多いブロックを数える。そのブロックを持つ材料がいちばん多く合う材料の組を選び、
+ * 材料の遺伝子ごと（壁・柱・屋根・床・土台・ガラス）にいちばん多いブロックを数える。そのブロックを持つ材料がいちばん多く合う材料の組を選び
+ * （同じ数なら、合った材料が並びの前のほうにある組）、
  * 材料の遺伝子をその材料の番号にする。壁と差し色が羊毛・テラコッタ・コンクリートなら、色の遺伝子（R63）にも当てる。
  */
 public final class MaterialGuess {
@@ -111,17 +112,25 @@ public final class MaterialGuess {
 		mainColor.ifPresent(c -> colorGenes.put(MaterialGenes.MAIN_COLOR, c));
 		accentColor.ifPresent(c -> colorGenes.put(MaterialGenes.ACCENT_COLOR, c));
 		Genome colorGenome = Genome.of(colorGenes);
+		// 合う数が多い組。同じなら、合ったブロックが並びの前のほう（その組らしい材料）にある組。それも同じなら今の組、次に ID の順（読み込みの順によらない）
 		PaletteDef best = null;
-		int bestHits = -1;
+		int bestHits = -1, bestRank = Integer.MAX_VALUE;
 		for (PaletteDef p : palettes) {
-			int hits = 0;
+			int hits = 0, rank = 0;
 			PaletteDef colored = colorGenes.isEmpty() ? p : p.colored(colorGenome);
 			for (Map.Entry<String, Block> e : blocks.entrySet()) {
-				if (index(p, e.getKey(), e.getValue()) >= 0 || index(colored, e.getKey(), e.getValue()) >= 0) hits++;
+				int i = index(p, e.getKey(), e.getValue());
+				if (i < 0) i = index(colored, e.getKey(), e.getValue());
+				if (i < 0) continue;
+				hits++;
+				rank += i;
 			}
-			if (hits > bestHits || hits == bestHits && p.id().equals(current)) {
+			boolean better = hits > bestHits || hits == bestHits && (rank < bestRank
+					|| rank == bestRank && (p.id().equals(current) || !best.id().equals(current) && p.id().toString().compareTo(best.id().toString()) < 0));
+			if (better) {
 				best = p;
 				bestHits = hits;
+				bestRank = rank;
 			}
 		}
 		Map<String, Integer> genes = new LinkedHashMap<>();

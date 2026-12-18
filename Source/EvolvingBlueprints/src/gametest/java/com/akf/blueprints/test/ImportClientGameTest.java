@@ -72,6 +72,9 @@ public class ImportClientGameTest implements FabricClientGameTest {
 			});
 			context.waitFor(c -> c.gui.screen() instanceof DraftingDeskScreen && c.player.containerMenu instanceof DeskMenu m && m.view() != null, 100);
 
+			// 画面が届いた状態を反映して、ボタンが押せるようになるまで待つ
+			String importText = net.minecraft.network.chat.Component.translatable("screen.ak_blueprints.desk.import").getString();
+			context.waitFor(c -> find(c.gui.screen(), importText) != null, 100);
 			// 「取り込む」で画面を開き、ファイルと小屋を選んで探す
 			context.runOnClient(c -> press(c.gui.screen(), net.minecraft.network.chat.Component.translatable("screen.ak_blueprints.desk.import").getString()));
 			context.waitFor(c -> c.gui.screen() instanceof ImportScreen, 20);
@@ -95,8 +98,11 @@ public class ImportClientGameTest implements FabricClientGameTest {
 				var spec = ClientDefinitions.current().paletteOrFallback(v.palette()).orElseThrow().specFor(ClientDefinitions.current().kind(cottage).orElseThrow().spec());
 				Optional<Integer> similar = LitematicImport.similarity(spec.normalize(v.candidates().getFirst(), false));
 				if (similar.isEmpty() || similar.get() < 90) throw new AssertionError("similarity: " + similar);
-				if (!v.palette().equals(taiga)) throw new AssertionError("palette: " + v.palette());
+				// 雪原の組は、この家の材料がどれも並びの最初でタイガと同じなので、どちらでもよい（MaterialGuessTest）
+				if (!v.palette().equals(taiga) && !v.palette().equals(Identifier.fromNamespaceAndPath("ak_blueprints", "snowy"))) throw new AssertionError("palette: " + v.palette());
 			});
+			// 画面のボタンの文字は次の tick で変わるので、1つ待ってから撮る
+			context.waitTick();
 			context.takeScreenshot("import_result");
 		} finally {
 			try {
@@ -107,10 +113,16 @@ public class ImportClientGameTest implements FabricClientGameTest {
 		}
 	}
 
-	private static void press(net.minecraft.client.gui.screens.Screen screen, String text) {
-		Button button = screen.children().stream()
+	private static Button find(net.minecraft.client.gui.screens.Screen screen, String text) {
+		if (screen == null) return null;
+		return screen.children().stream()
 				.filter(w -> w instanceof Button b && b.isVisible() && b.active && b.getMessage().getString().equals(text)).map(w -> (Button) w)
-				.findFirst().orElseThrow(() -> new AssertionError("no button: " + text));
+				.findFirst().orElse(null);
+	}
+
+	private static void press(net.minecraft.client.gui.screens.Screen screen, String text) {
+		Button button = find(screen, text);
+		if (button == null) throw new AssertionError("no button: " + text);
 		button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
 	}
 }

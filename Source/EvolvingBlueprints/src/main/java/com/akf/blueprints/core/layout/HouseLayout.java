@@ -235,13 +235,15 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		if (court != null) court(g, p, court);
 		for (Wing w : p.wings) wing(g, p, w);
 
-		// 階段・はしご
+		// 階段・はしご。上り口（東の壁の内側の1マス）を空けて、その西から上がる。
+		// いちばん上の段は2階の床と同じ高さ（床の代わり）にし、上りも下りもジャンプしないで済むようにする
 		if (p.stairs) {
 			int y1 = p.floorY(1);
-			for (int i = 0; i < h; i++) {
-				g.set(x1 - 1 - i, f + 1 + i, z0 + 1, Cell.of(STAIR, Dir.WEST));
+			for (int i = 0; i <= h; i++) {
+				int sx = x1 - 2 - i;
+				g.set(sx, f + 1 + i, z0 + 1, Cell.of(STAIR, Dir.WEST));
 				int stand = f + 2 + i;
-				if (y1 >= stand && y1 <= stand + 2) g.set(x1 - 1 - i, y1, z0 + 1, AIR);
+				if (i < h && y1 >= stand && y1 <= stand + 2) g.set(sx, y1, z0 + 1, AIR);
 			}
 		}
 		for (int t = 0; t < p.floors - 1; t++) {

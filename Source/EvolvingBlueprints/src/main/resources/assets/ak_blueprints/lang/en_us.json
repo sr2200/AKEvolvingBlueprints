@@ -301,6 +301,7 @@
 	"screen.ak_blueprints.book.add_built": "Add Held Blueprint",
 	"screen.ak_blueprints.book.add_built.tooltip": "Add a blueprint to your built list: the one in your hand, on your cursor, or in the desk slot. Adding the same one again counts up",
 	"screen.ak_blueprints.book.count": "%s / %s",
+	"screen.ak_blueprints.book.scroll": "Scroll for more",
 	"screen.ak_blueprints.book.notice.no_blueprint": "Hold a blueprint, or put one in the desk slot",
 	"screen.ak_blueprints.book.notice.added": "Added to favorites",
 	"screen.ak_blueprints.book.notice.already": "Already in your favorites",

@@ -40,9 +40,9 @@ public final class FloorAccess implements FixRule<HousePlan> {
 		return w.side == Side.LEFT && ladder ? Math.max(lo, 2) : lo;
 	}
 
-	/** 出入口を置ける範囲の上。奥の張り出しは、階段の下を避ける。 */
+	/** 出入口を置ける範囲の上。奥の張り出しは、階段の下と上り口を避ける。 */
 	private static int hi(HousePlan p, Wing w) {
 		int hi = Math.min(p.sideLength(w.side) - 2, w.offset + w.len - 2);
-		return w.side == Side.BACK && p.stairs ? Math.min(hi, p.width - 2 - p.floorHeight) : hi;
+		return w.side == Side.BACK && p.stairs ? Math.min(hi, p.width - 4 - p.floorHeight) : hi;
 	}
 }

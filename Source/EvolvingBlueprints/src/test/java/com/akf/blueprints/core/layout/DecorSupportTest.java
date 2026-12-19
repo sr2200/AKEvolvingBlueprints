@@ -26,6 +26,52 @@ class DecorSupportTest {
 		assertEquals(BuildingRole.AIR, g.role(2, 1, 2), "空気の前の旗は取る");
 	}
 
+	/** はしごの後ろの窓は壁にする（窓はガラス板で、はしごを支えられない）。見本「平原の納屋」の東のはしごで見つけた。 */
+	@Test
+	void windowBehindALadderBecomesWall() {
+		RoleGrid g = new RoleGrid(3, 3, 3, BuildingRole.AIR);
+		g.set(1, 1, 0, Cell.of(BuildingRole.WINDOW, Dir.NORTH));
+		g.set(1, 1, 1, Cell.of(BuildingRole.LADDER, Dir.SOUTH));
+		assertEquals(0, DecorSupport.prune(g));
+		assertEquals(BuildingRole.WALL, g.role(1, 1, 0));
+		assertEquals(BuildingRole.LADDER, g.role(1, 1, 1), "はしごは残す");
+
+		Layout barn = Layouts.BARN.build(SmallKindsTest.with(Layouts.BARN, "width", 11, "depth", 13, "wall_height", 5, "loft", 2, "lean_to", 1,
+				"roof_shape", 1, "big_door", 1, "loft_door", 1, "stalls", 2, "hay", 2, "lower_wall", 1, "lights", 1), new Site(15, 15, 16));
+		assertEquals("", unsupportedLadders(barn.grid()), "平原の納屋");
+	}
+
+	/** どの種類でも、はしごの後ろは窓にならない（乱数の遺伝子）。 */
+	@Test
+	void noKindPutsAWindowBehindALadder() {
+		SplittableRandom r = new SplittableRandom(88);
+		for (LayoutBuilder b : Layouts.all()) {
+			for (int i = 0; i < 300; i++) {
+				Genome genome = LayoutChecksTest.randomGenome(b.defaultSpec(), r);
+				Layout l = b.build(genome, LayoutChecksTest.randomSite(b, r));
+				assertEquals("", unsupportedLadders(l.grid()), b.id() + " " + genome);
+			}
+		}
+	}
+
+	private static String unsupportedLadders(RoleGrid g) {
+		StringBuilder sb = new StringBuilder();
+		for (int x = 0; x < g.width(); x++) {
+			for (int y = 0; y < g.height(); y++) {
+				for (int z = 0; z < g.depth(); z++) {
+					Cell c = g.get(x, y, z);
+					if (c == null || c.role() != BuildingRole.LADDER) continue;
+					Dir back = c.facing().opposite();
+					int bx = x + back.dx(), bz = z + back.dz();
+					if (!g.inBounds(bx, y, bz)) continue;
+					var behind = g.role(bx, y, bz);
+					if (behind == BuildingRole.WINDOW || behind == BuildingRole.WINDOW_FRAME) sb.append(x).append(',').append(y).append(',').append(z).append(' ');
+				}
+			}
+		}
+		return sb.toString();
+	}
+
 	/** T59：作物は耕した土の上だけ、鐘は上がはり付ける役割の所だけ。看板も壁にはり付く（段階12f）。 */
 	@Test
 	void cropsNeedFarmlandAndBellsNeedACeiling() {

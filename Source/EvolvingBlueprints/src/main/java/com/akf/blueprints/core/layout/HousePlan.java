@@ -923,9 +923,12 @@ public final class HousePlan extends BuildingPlan {
 		};
 	}
 
-	/** 階段が入る広さか（奥の壁に沿って、階の高さ＋踏み場）。 */
+	/**
+	 * 階段が入る広さか（奥の壁に沿って、上り口＋段の数（階の高さ＋1）＋両はしの壁）。
+	 * 3階より上があれば、2階のはしご（西の壁の奥の隅）の下に段がかからないよう、もう1マス要る。
+	 */
 	public boolean stairsFit() {
-		return floors >= 2 && width >= floorHeight + 3;
+		return floors >= 2 && width >= floorHeight + (floors >= 3 ? 5 : 4);
 	}
 
 	/** 階 {@code floor} に、はしごがあるか（はしごは西の壁の奥の隅）。 */

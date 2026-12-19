@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  */
 public class BookScreen extends Screen {
 	private static final int W = 300;
-	private static final int H = 220;
+	private static final int H = 232;
 	private static final int ROW_H = 16;
 	private static final int LIST_TOP = 50;
 	private static final int LIST_ROW = 20;
@@ -207,7 +207,8 @@ public class BookScreen extends Screen {
 			Component count = Component.translatable("screen.ak_blueprints.book.count", view.favorites().size(), view.favoriteLimit());
 			g.text(font, count, x0 + W - 8 - font.width(count), y0 + H - 8 - 12, MUTED);
 		}
-		if (n > ROWS) g.text(font, Component.translatable("screen.ak_blueprints.marker.scroll"), x0 + 8, y0 + H - 8 - ROW_H - 12, MUTED);
+		// 続きの案内は、一覧のいちばん下の行と下の段のボタンの間（行の2段目の文字と重ならない）
+		if (n > ROWS) g.text(font, Component.translatable("screen.ak_blueprints.book.scroll"), x0 + 8, y0 + LIST_TOP + ROWS * LIST_ROW + 2, MUTED);
 		if (!view.notice().isEmpty()) {
 			g.text(font, Component.translatable(view.notice()), x0 + 8, y0 + LIST_TOP - 10, 0xFFFFD070);
 		}

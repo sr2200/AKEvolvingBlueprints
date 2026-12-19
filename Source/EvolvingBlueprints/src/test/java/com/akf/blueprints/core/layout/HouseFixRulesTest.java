@@ -186,7 +186,7 @@ class HouseFixRulesTest {
 		w.opening = 7;
 		new FloorAccess().apply(back);
 		assertTrue(back.stairs);
-		assertTrue(w.opening <= back.width - 2 - back.floorHeight, "奥の張り出しの出入口は階段の下を避ける");
+		assertTrue(w.opening <= back.width - 4 - back.floorHeight, "奥の張り出しの出入口は階段の下を避ける");
 	}
 
 	@Test

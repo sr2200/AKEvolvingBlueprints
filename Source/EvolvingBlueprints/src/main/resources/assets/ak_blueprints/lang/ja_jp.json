@@ -301,6 +301,7 @@
 	"screen.ak_blueprints.book.add_built": "持っている設計図を載せる",
 	"screen.ak_blueprints.book.add_built.tooltip": "建てた設計図として載せます（手に持った設計図・マウスで持っている設計図・机の枠の設計図）。同じ設計図なら回数が増えます",
 	"screen.ak_blueprints.book.count": "%s / %s",
+	"screen.ak_blueprints.book.scroll": "ホイールで続きを見る",
 	"screen.ak_blueprints.book.notice.no_blueprint": "設計図を手に持つか、机の枠に入れてください",
 	"screen.ak_blueprints.book.notice.added": "お気に入りに入れました",
 	"screen.ak_blueprints.book.notice.already": "もうお気に入りに入っています",

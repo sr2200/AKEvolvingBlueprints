@@ -11,6 +11,7 @@ import java.util.Set;
 /**
  * 壁にはり付く飾り（明かり・旗・看板）・作物・鐘を、はり付ける壁が無い所から取る（design.md 2.3「壁に付ける飾り」）。
  * 明かり（壁の松明）と旗（壁の旗）は、後ろ（向きと反対）が全部のブロックでないと、バニラでは置けない・落ちる。
+ * はしごも同じなので、はしごの後ろの窓（ガラス板）は壁にする（はしごは上り下りに要るので取らない）。
  */
 public final class DecorSupport {
 	/** はり付く飾り。 */
@@ -39,6 +40,10 @@ public final class DecorSupport {
 						removed++;
 						continue;
 					}
+					if (r == BuildingRole.LADDER) {
+						backLadder(g, x, y, z, cell.facing());
+						continue;
+					}
 					if (!HANGING.contains(r)) continue;
 					if (supported(g, x, y, z, cell.facing())) continue;
 					g.set(x, y, z, BuildingRole.AIR);
@@ -47,6 +52,16 @@ public final class DecorSupport {
 			}
 		}
 		return removed;
+	}
+
+	/** はしごの後ろが窓なら壁にする（窓はガラス板で、はしごを支えられない）。 */
+	private static void backLadder(RoleGrid g, int x, int y, int z, Dir facing) {
+		if (facing == null) return;
+		Dir back = facing.opposite();
+		int bx = x + back.dx(), bz = z + back.dz();
+		if (!g.inBounds(bx, y, bz)) return;
+		Role behind = g.role(bx, y, bz);
+		if (behind == BuildingRole.WINDOW || behind == BuildingRole.WINDOW_FRAME) g.set(bx, y, bz, BuildingRole.WALL);
 	}
 
 	/** 向き {@code facing}（外）の飾りの後ろが、はり付ける役割か。 */

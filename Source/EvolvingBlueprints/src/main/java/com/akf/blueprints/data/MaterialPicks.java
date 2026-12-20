@@ -137,6 +137,30 @@ public record MaterialPicks(Map<String, List<Identifier>> picks, Map<String, Lis
 		return new MaterialPicks(m, a);
 	}
 
+	/** 1つの所での材料の状態：選ばない・使う・使わない（R113）。 */
+	public static final int NONE = 0, USE = 1, AVOID = 2;
+
+	/** その所での材料の状態（{@link #NONE}・{@link #USE}・{@link #AVOID}）。 */
+	public int stateOf(String part, Identifier material) {
+		return get(part).contains(material) ? USE : avoided(part).contains(material) ? AVOID : NONE;
+	}
+
+	/**
+	 * 1つの所の材料をまとめて同じ状態にする（範囲で選ぶ。R113）。並びの順に当て、使うが {@link #LIMIT}・
+	 * 使わないが {@link #AVOID_LIMIT} になったら、残りはそのままにする。
+	 */
+	public MaterialPicks withState(String part, List<Identifier> materials, int state) {
+		MaterialPicks p = this;
+		for (Identifier id : materials) {
+			p = switch (state) {
+				case USE -> p.with(part, id, true);
+				case AVOID -> p.withAvoid(part, id, true);
+				default -> p.with(part, id, false).withAvoid(part, id, false);
+			};
+		}
+		return p;
+	}
+
 	/** 1つの所の選び（使う・使わない）を全部外す（おまかせ）。 */
 	public MaterialPicks cleared(String part) {
 		if (!picks.containsKey(part) && !avoid.containsKey(part)) return this;

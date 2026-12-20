@@ -17,6 +17,24 @@ class MaterialPicksTest {
 	}
 
 	@Test
+	void withStateSetsRangeAndStopsAtUseLimit() {
+		java.util.List<Identifier> ids = new java.util.ArrayList<>();
+		for (int i = 0; i < 20; i++) ids.add(id(i));
+		MaterialPicks avoided = MaterialPicks.EMPTY.withState("roof", ids, MaterialPicks.AVOID);
+		assertEquals(20, avoided.avoided("roof").size());
+		assertTrue(avoided.get("wall").isEmpty() && avoided.avoided("wall").isEmpty(), "other parts are untouched");
+		MaterialPicks used = avoided.withState("roof", ids, MaterialPicks.USE);
+		assertEquals(MaterialPicks.LIMIT, used.get("roof").size(), "use stops at the limit");
+		assertEquals(ids.subList(0, MaterialPicks.LIMIT), used.get("roof"), "taken in order");
+		assertEquals(ids.subList(MaterialPicks.LIMIT, 20), used.avoided("roof"), "the rest keep their state");
+		assertEquals(MaterialPicks.USE, used.stateOf("roof", id(0)));
+		assertEquals(MaterialPicks.AVOID, used.stateOf("roof", id(19)));
+		MaterialPicks none = used.withState("roof", ids, MaterialPicks.NONE);
+		assertTrue(none.get("roof").isEmpty() && none.avoided("roof").isEmpty());
+		assertEquals(MaterialPicks.NONE, none.stateOf("roof", id(0)));
+	}
+
+	@Test
 	void avoidStopsAtLimitAndUsedCanStillBeRemoved() {
 		MaterialPicks p = MaterialPicks.EMPTY.with("wall", id(-1), true);
 		for (int i = 0; i < MaterialPicks.AVOID_LIMIT; i++) p = p.withAvoid("wall", id(i), true);

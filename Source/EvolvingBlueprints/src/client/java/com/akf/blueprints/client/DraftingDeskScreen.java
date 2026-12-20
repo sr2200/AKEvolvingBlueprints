@@ -103,6 +103,13 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	private final List<Object[]> pickIcons = new ArrayList<>();
 	/** 材料の一覧の1マスの大きさ。 */
 	private static final int PICK_CELL = 20;
+	/** 選べる材料の並び（全部のページ）と、今のページの一覧の左上・列の数・1マス目の番号・マスの数。ドラッグ・Shift で範囲を選ぶため（R113）。 */
+	private List<Identifier> pickIds = List.of();
+	private int pickGridX, pickGridY, pickCols, pickFirst, pickCount;
+	/** 材料の一覧をドラッグしている間の、押したマス・今のマス（{@link #pickIds} の番号。-1 はしていない）と、範囲に当てる状態。 */
+	private int pickDragStart = -1, pickDragEnd = -1, pickDragState;
+	/** Shift＋クリックの起点：最後に押した（ドラッグした）マス（{@link #pickIds} の番号）。 */
+	private int pickAnchor = -1;
 	/** 比べる表示の「戻る」（R68）。 */
 	private @Nullable Button compareBack;
 	/** 敷地の数の欄の幅。 */
@@ -836,6 +843,16 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		}).bounds(x, y, fit(autoText, 40), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.pick.auto.tooltip"))).build());
 		auto.active = !pendingPicks.get(pickPart).isEmpty() || !pendingPicks.avoided(pickPart).isEmpty();
 		kindListButtons.add(auto);
+		// 全部外す（R113）：壁・屋根・柱・床の選びをまとめて外す
+		x += auto.getWidth() + 2;
+		Component clearText = Component.translatable("screen.ak_blueprints.desk.pick.clear_all");
+		Button clearAll = addRenderableWidget(Button.builder(clearText, b -> {
+			pendingPicks = com.akf.blueprints.data.MaterialPicks.EMPTY;
+			pickAnchor = -1;
+			openColorList();
+		}).bounds(x, y, fit(clearText, 40), ROW_H).tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.desk.pick.clear_all.tooltip"))).build());
+		clearAll.active = !pendingPicks.isEmpty();
+		kindListButtons.add(clearAll);
 
 		// 材料の一覧（入りきらなければページに分ける）
 		List<com.akf.blueprints.data.MaterialDef> all = pickableMaterials(defs);
@@ -868,6 +885,12 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		boolean full = chosen.size() >= com.akf.blueprints.data.MaterialPicks.LIMIT;
 		boolean avoidFull = avoided.size() >= com.akf.blueprints.data.MaterialPicks.AVOID_LIMIT;
 		int x0 = M + 4 + (width - 2 * M - 8 - cols * PICK_CELL) / 2;
+		pickIds = all.stream().map(com.akf.blueprints.data.MaterialDef::id).toList();
+		pickGridX = x0;
+		pickGridY = gridTop;
+		pickCols = cols;
+		pickFirst = pickPage * perPage;
+		pickCount = Math.max(0, Math.min(perPage, all.size() - pickFirst));
 		for (int i = pickPage * perPage, k = 0; i < all.size() && k < perPage; i++, k++) {
 			com.akf.blueprints.data.MaterialDef m = all.get(i);
 			Identifier id = m.id();
@@ -883,6 +906,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 					: "screen.ak_blueprints.desk.pick.state.none").withStyle(ChatFormatting.GRAY));
 			tip = tip.copy().append("\n").append(Component.translatable("screen.ak_blueprints.desk.pick.next." + next).withStyle(ChatFormatting.DARK_GRAY));
 			if (!on && !off && full) tip = tip.copy().append("\n").append(Component.translatable("screen.ak_blueprints.desk.pick.full", com.akf.blueprints.data.MaterialPicks.LIMIT).withStyle(ChatFormatting.GRAY));
+			tip = tip.copy().append("\n").append(Component.translatable("screen.ak_blueprints.desk.pick.range.hint").withStyle(ChatFormatting.DARK_GRAY));
 			Button b = addRenderableWidget(Button.builder(Component.empty(), btn -> {
 				pendingPicks = on ? (avoidFull ? pendingPicks.with(pickPart, id, false) : pendingPicks.withAvoid(pickPart, id, true))
 						: off ? pendingPicks.withAvoid(pickPart, id, false)
@@ -891,8 +915,75 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			}).bounds(bx, by, PICK_CELL - 2, PICK_CELL - 2).tooltip(Tooltip.create(tip)).build());
 			b.active = on || off || !full || !avoidFull;
 			kindListButtons.add(b);
-			pickIcons.add(new Object[] {bx + 1, by + 1, new net.minecraft.world.item.ItemStack(m.getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK).asItem()), on ? 1 : off ? 2 : 0});
+			pickIcons.add(new Object[] {bx + 1, by + 1, new net.minecraft.world.item.ItemStack(m.getOrBlock(com.akf.blueprints.data.MaterialDef.Shape.BLOCK).asItem()), on ? 1 : off ? 2 : 0, i});
 		}
+	}
+
+	/** 材料の一覧のマス（{@link #pickIds} の番号）。マスの外・材料の一覧を開いていない時は -1（R113）。 */
+	private int pickCellAt(double mx, double my) {
+		if (pickCount <= 0 || mx < pickGridX || my < pickGridY) return -1;
+		int dx = (int) mx - pickGridX, dy = (int) my - pickGridY;
+		int col = dx / PICK_CELL, row = dy / PICK_CELL;
+		if (col >= pickCols || dx % PICK_CELL >= PICK_CELL - 2 || dy % PICK_CELL >= PICK_CELL - 2) return -1;
+		int k = row * pickCols + col;
+		return k < pickCount ? pickFirst + k : -1;
+	}
+
+	/** 左ボタンで押した時に変わる先：選ばない → 使う（上まであれば使わない）→ 使わない → 選ばない（R89。1つずつ押す時と同じ）。 */
+	private int pickNextState(Identifier id) {
+		boolean full = pendingPicks.get(pickPart).size() >= com.akf.blueprints.data.MaterialPicks.LIMIT;
+		return switch (pendingPicks.stateOf(pickPart, id)) {
+			case com.akf.blueprints.data.MaterialPicks.USE -> com.akf.blueprints.data.MaterialPicks.AVOID;
+			case com.akf.blueprints.data.MaterialPicks.AVOID -> com.akf.blueprints.data.MaterialPicks.NONE;
+			default -> full ? com.akf.blueprints.data.MaterialPicks.AVOID : com.akf.blueprints.data.MaterialPicks.USE;
+		};
+	}
+
+	/** ドラッグで選んでいる範囲：押したマスと今のマスを角にした四角の中のマス（{@link #pickIds} の番号。今のページの中だけ）。 */
+	private List<Identifier> pickDragRange() {
+		List<Identifier> out = new ArrayList<>();
+		if (pickDragStart < 0) return out;
+		int a = pickDragStart - pickFirst, b = pickDragEnd - pickFirst;
+		int c0 = Math.min(a % pickCols, b % pickCols), c1 = Math.max(a % pickCols, b % pickCols);
+		int r0 = Math.min(a / pickCols, b / pickCols), r1 = Math.max(a / pickCols, b / pickCols);
+		for (int k = 0; k < pickCount; k++) {
+			int c = k % pickCols, r = k / pickCols;
+			if (c >= c0 && c <= c1 && r >= r0 && r <= r1) out.add(pickIds.get(pickFirst + k));
+		}
+		return out;
+	}
+
+	/**
+	 * 材料の一覧を押した時（R113）：Shift＋左クリックなら、前に押したマスからこのマスまで（並びの順。ページをまたいでよい）を、前に押したマスの今の状態にする。
+	 * そうでなければドラッグを始める（左は押したマスの変わる先、右は使わない。押したマスが使わないなら選ばない）。
+	 */
+	private boolean pickPressed(int cell, int button, boolean shiftDown) {
+		Identifier id = pickIds.get(cell);
+		if (button == MOUSE_LEFT && shiftDown && pickAnchor >= 0 && pickAnchor < pickIds.size()) {
+			int state = pendingPicks.stateOf(pickPart, pickIds.get(pickAnchor));
+			pendingPicks = pendingPicks.withState(pickPart, pickIds.subList(Math.min(pickAnchor, cell), Math.max(pickAnchor, cell) + 1), state);
+			playPickSound();
+			openColorList();
+			return true;
+		}
+		pickDragStart = pickDragEnd = cell;
+		pickDragState = button == MOUSE_RIGHT
+				? (pendingPicks.stateOf(pickPart, id) == com.akf.blueprints.data.MaterialPicks.AVOID ? com.akf.blueprints.data.MaterialPicks.NONE : com.akf.blueprints.data.MaterialPicks.AVOID)
+				: pickNextState(id);
+		return true;
+	}
+
+	/** ドラッグを離した時：四角の中を同じ状態にする（1マスだけなら1つずつ押す時と同じ）。 */
+	private void pickReleased() {
+		pendingPicks = pendingPicks.withState(pickPart, pickDragRange(), pickDragState);
+		pickAnchor = pickDragStart;
+		pickDragStart = pickDragEnd = -1;
+		playPickSound();
+		openColorList();
+	}
+
+	private void playPickSound() {
+		if (minecraft != null) net.minecraft.client.gui.components.AbstractWidget.playButtonClickSound(minecraft.getSoundManager());
 	}
 
 	/** 色・屋根の小窓の「決める」：変えた列だけ送って閉じる。 */
@@ -1083,6 +1174,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 		colorListOpen = false;
 		colorSwatches.clear();
 		pickIcons.clear();
+		pickCount = 0;
+		pickDragStart = pickDragEnd = -1;
 		if (compareSwitch != null) removeWidget(compareSwitch);
 		compareSwitch = null;
 		if (compareBack != null) removeWidget(compareBack);
@@ -1507,6 +1600,17 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				g.centeredText(font, Component.literal("×"), ix + 8, iy + 4, MINUS);
 			}
 		}
+		// ドラッグで選んでいる範囲（R113）：当てる状態の色で塗る（使う：黄色・使わない：赤・選ばない：白）
+		if (pickDragStart >= 0) {
+			List<Identifier> range = pickDragRange();
+			int tint = pickDragState == com.akf.blueprints.data.MaterialPicks.USE ? 0x70FFD040
+					: pickDragState == com.akf.blueprints.data.MaterialPicks.AVOID ? 0x70FF6060 : 0x70FFFFFF;
+			for (Object[] icon : pickIcons) {
+				if (!range.contains(pickIds.get((int) icon[4]))) continue;
+				int ix = (int) icon[0], iy = (int) icon[1];
+				g.fill(ix - 1, iy - 1, ix + PICK_CELL - 3, iy + PICK_CELL - 3, tint);
+			}
+		}
 		DeskView v = menu.view();
 		if (v == null) return;
 		int i = cardAt(mouseX, mouseY);
@@ -1708,6 +1812,9 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 			else if (askCancel.isMouseOver(event.x(), event.y())) askCancel.mouseClicked(event, doubleClick);
 			return true;
 		}
+		// 使う材料の一覧：ドラッグ・Shift＋クリックで範囲を選ぶ（R113）。ボタンより先に受け取る
+		int cell = pickCellAt(event.x(), event.y());
+		if (cell >= 0 && (event.button() == MOUSE_LEFT || event.button() == MOUSE_RIGHT)) return pickPressed(cell, event.button(), event.hasShiftDown() || shift());
 		// 区画図の建物の枠：押すと取り出す（R55）
 		DeskView mv = menu.view();
 		if (mv != null && village(mv) && event.y() >= bottom2() && event.y() < bottom2() + ROW_H && event.x() >= memberX0()) {
@@ -1745,6 +1852,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		if (asking()) return true;
+		if (pickDragStart >= 0) {
+			int cell = pickCellAt(event.x(), event.y());
+			if (cell >= 0) pickDragEnd = cell;
+			return true;
+		}
 		if (dragging >= 0) {
 			yawOffset[dragging] += (float) dx * 2.0F;
 			return true;
@@ -1759,6 +1871,10 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		if (asking()) return true;
+		if (pickDragStart >= 0) {
+			pickReleased();
+			return true;
+		}
 		if (dragging != -1) {
 			dragging = -1;
 			return true;

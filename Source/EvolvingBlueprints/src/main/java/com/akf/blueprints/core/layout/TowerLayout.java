@@ -193,9 +193,10 @@ public final class TowerLayout implements LayoutBuilder, Attachable {
 		g.set(cx, f + 2, front, Cell.of(DOOR_UPPER, Dir.SOUTH));
 		if (f > 0) {
 			for (int y = 0; y <= f; y++) g.set(cx, y, front + 1, FOUNDATION);
-			for (int i = 1; i < f; i++) {
-				for (int y = 0; y < f - i; y++) g.set(cx, y, front + 1 + i, FOUNDATION);
-				g.set(cx, f - i, front + 1 + i, Cell.of(STAIR, Dir.NORTH));
+			// いちばん上の段は床と同じ高さ、いちばん下は地面の1つ上（小屋と同じ）
+			for (int i = 1; i <= f; i++) {
+				for (int y = 0; y <= f - i; y++) g.set(cx, y, front + 1 + i, FOUNDATION);
+				g.set(cx, f + 1 - i, front + 1 + i, Cell.of(STAIR, Dir.NORTH));
 			}
 		}
 		if (p.planters) {

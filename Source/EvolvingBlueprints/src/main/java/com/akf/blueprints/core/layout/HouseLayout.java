@@ -339,7 +339,8 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			if (f > 0) for (int y = 0; y <= f; y++) g.set(dx, y, dz + 1, FOUNDATION);
 			stepZ = dz + 2;
 		}
-		for (int i = 1; i < f; i++, stepZ++) {
+		// いちばん上の段は床と同じ高さ（上を歩く高さが床とそろう）、いちばん下は地面の1つ上。どの段も半マスずつ上がれる
+		for (int i = 0; i < f; i++, stepZ++) {
 			for (int y = 0; y < f - i; y++) g.set(dx, y, stepZ, FOUNDATION);
 			g.set(dx, f - i, stepZ, Cell.of(STAIR, Dir.NORTH));
 		}

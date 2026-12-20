@@ -119,7 +119,7 @@ public final class TowerPlan extends BuildingPlan {
 
 	/** 塔のまわりに要る余り（軒・見張り台・踏み段。扉の前1マスはいつも要る）。 */
 	public int margin() {
-		return Math.max(Math.max(Math.max(eave(), balcony > 0 || gallery ? 1 : 0), Math.max(foundation, 1)), extraMargin);
+		return Math.max(Math.max(Math.max(eave(), balcony > 0 || gallery ? 1 : 0), foundation > 0 ? foundation + 1 : 1), extraMargin);
 	}
 
 	public int boxSide() {

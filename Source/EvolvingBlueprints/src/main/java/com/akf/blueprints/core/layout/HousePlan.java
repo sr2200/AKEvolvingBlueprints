@@ -666,7 +666,7 @@ public final class HousePlan extends BuildingPlan {
 	/** 正面の外の踏み段（ポーチか、土台がある時の踏み台＋階段）の奥行き。 */
 	public int stepsDepth() {
 		int landing = porch > 0 ? porch : (foundation > 0 || engawa ? 1 : 0);
-		return landing + Math.max(0, foundation - 1);
+		return landing + foundation;
 	}
 
 	public int leftExtent() {

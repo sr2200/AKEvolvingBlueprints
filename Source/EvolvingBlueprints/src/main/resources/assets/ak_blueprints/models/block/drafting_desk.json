@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/cube",
   "textures": {
-    "particle": "minecraft:block/cartography_table_side3",
+    "particle": "ak_blueprints:block/drafting_desk_side",
     "down": "minecraft:block/dark_oak_planks",
     "up": "ak_blueprints:block/drafting_desk_top",
-    "north": "minecraft:block/cartography_table_side3",
-    "south": "minecraft:block/cartography_table_side1",
-    "east": "minecraft:block/cartography_table_side2",
-    "west": "minecraft:block/cartography_table_side2"
+    "north": "ak_blueprints:block/drafting_desk_front",
+    "south": "ak_blueprints:block/drafting_desk_side",
+    "east": "ak_blueprints:block/drafting_desk_side",
+    "west": "ak_blueprints:block/drafting_desk_side"
   }
 }

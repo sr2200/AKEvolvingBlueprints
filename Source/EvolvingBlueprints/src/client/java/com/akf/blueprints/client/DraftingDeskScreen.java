@@ -1516,6 +1516,11 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				List<Component> tip = new ArrayList<>();
 				tip.add(Component.translatable("screen.ak_blueprints.desk.card.size", b.width(), b.depth(), b.height()));
 				tip.add(Component.translatable("screen.ak_blueprints.desk.card.blocks", b.blocks()).withStyle(ChatFormatting.GRAY));
+				// 建てやすさの目安（I27）：材料の種類の数（少ない・ふつう・多い）と、階のある種類は階の数
+				int kinds = b.materials().size(), floors = v.candidates().get(i).get("floors", -1);
+				Component ease = Component.translatable(com.akf.blueprints.desk.BuildEase.key(kinds));
+				tip.add((floors > 0 ? Component.translatable("screen.ak_blueprints.desk.card.ease.floors", kinds, ease, floors)
+						: Component.translatable("screen.ak_blueprints.desk.card.ease", kinds, ease)).withStyle(ChatFormatting.GRAY));
 				// 要る材料（R88）：多い順に5つまで。大きくして右に一覧が出ている時は出さない
 				if (zoomed != i || materialPanelWidth() == 0) {
 					int n = 0;

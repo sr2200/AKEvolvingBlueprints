@@ -216,4 +216,33 @@ class AttachmentTest {
 		assertEquals(List.of(2, 2, 1, 1, 2), List.of(withWell.get("attach_kind", 0), withWell.get("attach_size", 0), withWell.get("attach_height", 0),
 				withWell.get("attach_style", 0), withWell.get("attach_roof", 0)));
 	}
+
+	/** 鐘つき堂・茶室を庭に置ける（小屋・寺）。神社は鳥居・石灯籠（2026-12-20）。 */
+	@Test
+	void bellTowerAndTeaHouseGoInTheYard() {
+		Layout plain = Layouts.COTTAGE.build(house(Map.of()), BIG);
+		Layout bell = Layouts.COTTAGE.build(attached(10, 0, 1, 1), BIG);
+		assertPasses(bell, "鐘つき堂");
+		assertTrue(SmallKindsTest.count(bell.grid(), BuildingRole.DECOR_BELL) > 0, "庭に鐘");
+		Layout tea = Layouts.COTTAGE.build(attached(11, 3, 1, 1), BIG);
+		assertPasses(tea, "茶室");
+		assertTrue(SmallKindsTest.count(tea.grid(), BuildingRole.DOOR_LOWER) > SmallKindsTest.count(plain.grid(), BuildingRole.DOOR_LOWER), "茶室の扉");
+
+		Layout temple = Presets.TEMPLE.build(SmallKindsTest.with(Presets.TEMPLE, "attach_kind", 2, "attach_place", 1), BIG);
+		assertPasses(temple, "寺の鐘つき堂");
+		assertTrue(SmallKindsTest.count(temple.grid(), BuildingRole.DECOR_BELL) > 0, "寺の庭に鐘");
+		Layout shrine = Presets.SHRINE.build(SmallKindsTest.with(Presets.SHRINE, "attach_kind", 1), BIG);
+		assertPasses(shrine, "神社の鳥居");
+		assertNotEquals(Presets.SHRINE.build(SmallKindsTest.with(Presets.SHRINE, "attach_kind", 0), BIG).grid(), shrine.grid(), "鳥居が建つ");
+		// 掛け合わせ（同梱のデータの種類）：寺の案に鐘つき堂の案を付けられ、神社・宿には付けられない
+		var defs = com.akf.blueprints.data.TestDefinitions.bundled().definitions();
+		java.util.function.Function<String, com.akf.blueprints.data.KindDef> kind = id -> defs
+				.kind(net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", id)).orElseThrow();
+		var bellSpec = kind.apply("bell_tower_jp").spec();
+		for (String host : List.of("temple", "shrine", "inn", "cottage")) {
+			var k = kind.apply(host);
+			boolean can = com.akf.blueprints.core.evolve.Graft.of(k.builder()).canGraft(k.spec(), bellSpec);
+			assertEquals(host.equals("temple") || host.equals("cottage"), can, host);
+		}
+	}
 }

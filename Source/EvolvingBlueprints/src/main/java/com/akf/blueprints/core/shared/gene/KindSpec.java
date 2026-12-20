@@ -140,10 +140,15 @@ public final class KindSpec {
 	 * {@code keepOutOfRange} が false なら、範囲の外の値を範囲に収める（見本の設計図は true で、珍しい値を残す）。
 	 */
 	public Genome normalize(Genome genome, boolean keepOutOfRange) {
+		return normalize(genome, g -> keepOutOfRange);
+	}
+
+	/** {@link #normalize(Genome, boolean)} と同じ。範囲の外の値は、{@code keep} が true の遺伝子だけ残す（ほかは範囲に収める）。 */
+	public Genome normalize(Genome genome, java.util.function.Predicate<GeneSpec> keep) {
 		Map<String, Integer> m = new TreeMap<>();
 		for (GeneSpec g : genes) {
 			int v = genome.get(g.name(), g.defaultValue());
-			m.put(g.name(), keepOutOfRange ? v : g.clamp(v));
+			m.put(g.name(), keep.test(g) ? v : g.clamp(v));
 		}
 		return Genome.of(m);
 	}

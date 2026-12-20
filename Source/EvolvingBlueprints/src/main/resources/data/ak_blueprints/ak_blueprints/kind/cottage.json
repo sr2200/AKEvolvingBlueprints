@@ -11,7 +11,9 @@
 		{"kind": "ak_blueprints:stall", "mode": "yard"},
 		{"kind": "ak_blueprints:fountain", "mode": "yard"},
 		{"kind": "ak_blueprints:torii", "mode": "yard"},
-		{"kind": "ak_blueprints:stone_lantern", "mode": "yard"}
+		{"kind": "ak_blueprints:stone_lantern", "mode": "yard"},
+		{"kind": "ak_blueprints:bell_tower_jp", "mode": "yard"},
+		{"kind": "ak_blueprints:tea_house", "mode": "yard"}
 	],
 	"genes": {
 		"width": {
@@ -386,10 +388,10 @@
 		"attach_kind": {
 			"group": "attachment",
 			"min": 0,
-			"max": 9,
+			"max": 11,
 			"default": 0,
 			"swap": true,
-			"weights": [10, 2, 1, 1, 1, 1, 1, 1, 1, 1]
+			"weights": [10, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 		},
 		"attach_place": {
 			"group": "attachment",

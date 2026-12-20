@@ -13,8 +13,8 @@ class ModernKindsTest {
 	static final Map<LayoutBuilder, Site> MAX = Map.of(
 			Presets.MODERN_HOUSE, new Site(19, 17, 18),
 			Presets.APARTMENT, new Site(25, 17, 22),
-			Presets.MANSION, new Site(25, 21, 26),
-			Presets.OFFICE, new Site(23, 21, 28),
+			Presets.MANSION, new Site(25, 21, 64),
+			Presets.OFFICE, new Site(23, 21, 64),
 			Presets.SHOP, new Site(17, 15, 14),
 			Presets.STATION, new Site(17, 17, 12),
 			Presets.SCHOOL, new Site(31, 21, 24),
@@ -27,6 +27,22 @@ class ModernKindsTest {
 		for (LayoutBuilder b : Presets.MODERN) {
 			JapaneseKindsTest.MAX_EXTRA.put(b, MAX.get(b));
 			JapaneseKindsTest.checkMany(b, seed++);
+		}
+	}
+
+	/** マンション・ビルは 10階まで（Q45）。高い敷地なら 10階、既定の敷地（高さ 22）では入るだけに縮める。 */
+	@Test
+	void mansionAndOfficeReachTenFloors() {
+		for (PresetLayout b : java.util.List.of(Presets.MANSION, Presets.OFFICE)) {
+			Genome g = SmallKindsTest.with(b, "floors", 10);
+			java.util.List<String> fixes = new java.util.ArrayList<>();
+			HousePlan tall = Layouts.COTTAGE.plan(b.toBase(g), new Site(23, 21, 64), MaterialLookup.NONE, fixes);
+			assertEquals(10, tall.floors, b.id() + " " + fixes);
+			Layout l = b.build(g, new Site(23, 21, 64));
+			assertTrue(BuildingChecks.of(l).passes(l.grid()), b.id());
+			assertTrue(l.rooms().size() >= 10, b.id() + "：各階に部屋 " + l.rooms().size());
+			HousePlan low = Layouts.COTTAGE.plan(b.toBase(g), new Site(19, 17, 22), MaterialLookup.NONE, new java.util.ArrayList<>());
+			assertTrue(low.floors < 10 && low.houseHeight() <= 22, b.id() + " " + low.floors);
 		}
 	}
 

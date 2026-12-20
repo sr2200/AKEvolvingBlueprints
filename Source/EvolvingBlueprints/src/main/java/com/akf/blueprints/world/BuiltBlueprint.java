@@ -68,7 +68,7 @@ public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Si
 			List<BlueprintComponent> members, Definitions defs) {
 		if (!(kind.builder() instanceof VillageLayout village)) return build(kind, palette, genes, width, depth, height, sample);
 		KindSpec spec = palette.specFor(kind.spec());
-		Genome genome = spec.normalize(genes, sample);
+		Genome genome = spec.normalize(genes, sample ? g -> true : com.akf.blueprints.core.layout.MaterialGenes.RARE);
 		Site site = kind.clampSite(width, depth, height);
 		List<Layout> layouts = new ArrayList<>();
 		List<PaletteResolver> resolvers = new ArrayList<>();
@@ -82,10 +82,10 @@ public record BuiltBlueprint(KindDef kind, PaletteDef palette, Genome genome, Si
 		return new BuiltBlueprint(kind, palette, genome, site, layout, new VillageResolver(palette, layout.materials(), genome, resolvers));
 	}
 
-	/** 組み立てる。遺伝子は種類と材料の組に合わせ（見本なら範囲の外を残す）、敷地は種類の範囲に収める。 */
+	/** 組み立てる。遺伝子は種類と材料の組に合わせ（範囲の外の形などの値は残す。見本なら材料も残す）、敷地は種類の範囲に収める。 */
 	public static BuiltBlueprint build(KindDef kind, PaletteDef palette, Genome genes, int width, int depth, int height, boolean sample) {
 		KindSpec spec = palette.specFor(kind.spec());
-		Genome genome = spec.normalize(genes, sample);
+		Genome genome = spec.normalize(genes, sample ? g -> true : com.akf.blueprints.core.layout.MaterialGenes.RARE);
 		Site site = kind.clampSite(width, depth, height);
 		// 閉じた空間（屋根裏など）に、敵が湧かないように明かりを足す（SealedLights）
 		Layout layout = SealedLights.apply(kind.builder().build(genome, site, palette.lookup()));

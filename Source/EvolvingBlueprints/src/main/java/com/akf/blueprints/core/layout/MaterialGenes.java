@@ -14,6 +14,11 @@ import java.util.function.ToIntFunction;
 public final class MaterialGenes {
 	/** 材料の遺伝子のまとまり。 */
 	public static final String GROUP = "materials";
+	/**
+	 * 範囲の外の値を残す遺伝子（材料・色のまとまり以外）。見本の設計図の珍しい値（形など）を、机の案・作った設計図・建てる時にも残す（段階7、2026-12-20）。
+	 * 材料・色は今の材料の組の範囲に収める（組を変えた時に合わせ直すため）。
+	 */
+	public static final java.util.function.Predicate<com.akf.blueprints.core.shared.gene.GeneSpec> RARE = g -> !GROUP.equals(g.group());
 	/** メインの色（R63）：0 はおまかせ、1〜{@link #COLOR_COUNT} は色の番号。壁の候補をしぼる。 */
 	public static final String MAIN_COLOR = "main_color";
 	/** 差し色（R63・R54）：差し色・旗・屋台の日よけの色。 */

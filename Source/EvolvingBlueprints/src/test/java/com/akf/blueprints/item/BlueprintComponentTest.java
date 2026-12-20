@@ -90,7 +90,8 @@ class BlueprintComponentTest {
 		BuiltBlueprint b = BuiltBlueprint.build(bp, defs).orElseThrow();
 		Genome g = b.genome();
 		assertFalse(g.has("porch_color"), "unknown genes are dropped");
-		assertEquals(b.kind().spec().gene("width").orElseThrow().max(), g.get("width", -1), "out-of-range values are clamped");
+		// 範囲の外の形の値は残す（見本から受け継いだ珍しい値を、作った設計図でも残す。段階7、2026-12-20）。組み立ては敷地に収める
+		assertEquals(99, g.get("width", -1), "out-of-range shape values are kept");
 		assertEquals(b.palette().count("wall") - 1, g.get("wall", -1), "material genes are clamped to the palette");
 		assertEquals(b.kind().spec().genes().size(), g.names().size(), "missing genes get the default");
 		assertEquals(5, b.site().width());

@@ -58,6 +58,25 @@ class DeskStateTest {
 		assertFalse(desk.canGoBack());
 	}
 
+	/** 見本の珍しい値（範囲の外の形の値）は、机の案で何世代たっても、作った設計図でも残る（段階7、2026-12-20）。材料は範囲に収める。 */
+	@Test
+	void sampleRareValuesSurviveGenerationsAndMaking() {
+		Genome genes = kind(COTTAGE).spec().defaults().with("eaves", 3).with("wall", 999);
+		BlueprintComponent sample = new BlueprintComponent(1, COTTAGE, PLAINS, genes, BlueprintComponent.SiteSize.of(desk.site()), "", Optional.empty(), 0,
+				List.of(), true);
+		desk.select(DeskRules.INPUT_SLOT, true);
+		assertEquals(Optional.empty(), desk.next(defs, sample, random));
+		for (int i = 0; i < 2; i++) {
+			assertEquals(3, desk.current().candidates().getFirst().get("eaves", -1), "世代 " + desk.current().generation());
+			desk.select(0, false);
+			assertEquals(Optional.empty(), desk.next(defs, null, random));
+		}
+		assertEquals(3, desk.current().candidates().getFirst().get("eaves", -1), "2世代あと");
+		BlueprintComponent made = desk.make(defs, 0, "", null).blueprint();
+		assertEquals(3, made.genes().get("eaves", -1), "作った設計図");
+		assertTrue(made.genes().get("wall", -1) < 999, "材料は範囲に収める");
+	}
+
 	@Test
 	void selectTogglesPlusOne() {
 		// 案の枠を押すと +1 と 0 を切りかえる（R78）。いくつでも選べ、選んだ順に並ぶ

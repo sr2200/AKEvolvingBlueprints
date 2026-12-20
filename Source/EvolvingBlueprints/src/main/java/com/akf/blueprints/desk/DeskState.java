@@ -492,11 +492,11 @@ public final class DeskState {
 				if (k.isEmpty() || p.isEmpty()) return Optional.of(Notice.INPUT_UNKNOWN_KIND);
 				KindSpec spec = target.palette().specFor(k.get().spec());
 				Genome g = remapMaterials(input.genes(), p.get(), target.palette());
-				parents.add(new Candidate(shaped(k.get(), spec, nextSite), spec.normalize(g, input.sample())));
+				parents.add(new Candidate(shaped(k.get(), spec, nextSite), spec.normalize(g, input.sample() ? gene -> true : MaterialGenes.RARE)));
 			} else {
 				KindSpec spec = target.palette().specFor(r.kind().spec());
 				Genome g = remapMaterials(current.candidates().get(slot), r.palette(), target.palette());
-				parents.add(new Candidate(shaped(r.kind(), spec, nextSite), spec.normalize(g, false)));
+				parents.add(new Candidate(shaped(r.kind(), spec, nextSite), spec.normalize(g, MaterialGenes.RARE)));
 			}
 		}
 		// 評価を付けた案（＋の案は並べた順。R78）と、好みの記録（R79）
@@ -629,8 +629,8 @@ public final class DeskState {
 		if (current.palette().equals(paletteId)) return Optional.empty();
 		KindSpec spec = palette.get().specFor(desk.get().kind().spec());
 		MaterialLookup lookup = palette.get().lookup();
-		List<Genome> candidates = current.candidates().stream().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks, fixedColors.keySet())).toList();
-		Optional<Genome> parent = current.parent().map(g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks, fixedColors.keySet()));
+		List<Genome> candidates = current.candidates().stream().map(g -> DistinctRoles.apply(spec, spec.normalize(g, MaterialGenes.RARE), lookup, locks, fixedColors.keySet())).toList();
+		Optional<Genome> parent = current.parent().map(g -> DistinctRoles.apply(spec, spec.normalize(g, MaterialGenes.RARE), lookup, locks, fixedColors.keySet()));
 		current = current.withGenes(paletteId, candidates, parent);
 		return Optional.empty();
 	}
@@ -651,7 +651,7 @@ public final class DeskState {
 		if (spec.gene(gene).isEmpty()) return Optional.empty();
 		MaterialLookup lookup = desk.get().palette().lookup();
 		Set<String> fixed = fixedColors.keySet();
-		java.util.function.UnaryOperator<Genome> set = g -> DistinctRoles.apply(spec, spec.normalize(g, false).with(gene, v), lookup, locks, fixed);
+		java.util.function.UnaryOperator<Genome> set = g -> DistinctRoles.apply(spec, spec.normalize(g, MaterialGenes.RARE).with(gene, v), lookup, locks, fixed);
 		current = current.withGenes(current.palette(), current.candidates().stream().map(set).toList(), current.parent().map(set));
 		return Optional.empty();
 	}
@@ -672,7 +672,7 @@ public final class DeskState {
 		}
 		int v = gene.get().clamp(value);
 		fixedColors.put(ROOF_SHAPE, v);
-		java.util.function.UnaryOperator<Genome> set = g -> spec.normalize(g, false).with(ROOF_SHAPE, v);
+		java.util.function.UnaryOperator<Genome> set = g -> spec.normalize(g, MaterialGenes.RARE).with(ROOF_SHAPE, v);
 		current = current.withGenes(current.palette(), current.candidates().stream().map(set).toList(), current.parent().map(set));
 		return Optional.empty();
 	}
@@ -697,7 +697,7 @@ public final class DeskState {
 		if (column.equals(ShapeColumns.PLAN_SHAPE)) fixedShape.remove(ShapeColumns.WING_COUNT);
 		KindSpec narrowed = shaped(desk.get().kind(), spec, site);
 		Map<String, Integer> shape = Map.copyOf(fixedShape);
-		java.util.function.UnaryOperator<Genome> set = g -> ShapeColumns.apply(narrowed, spec.normalize(g, false), shape);
+		java.util.function.UnaryOperator<Genome> set = g -> ShapeColumns.apply(narrowed, spec.normalize(g, MaterialGenes.RARE), shape);
 		current = current.withGenes(current.palette(), current.candidates().stream().map(set).toList(), current.parent().map(set));
 		return Optional.empty();
 	}
@@ -740,7 +740,7 @@ public final class DeskState {
 		if (desk.isEmpty()) return Optional.empty();
 		KindSpec spec = desk.get().spec();
 		MaterialLookup lookup = desk.get().palette().lookup();
-		java.util.function.UnaryOperator<Genome> fix = g -> DistinctRoles.apply(spec, spec.normalize(g, false), lookup, locks, fixedColors.keySet());
+		java.util.function.UnaryOperator<Genome> fix = g -> DistinctRoles.apply(spec, spec.normalize(g, MaterialGenes.RARE), lookup, locks, fixedColors.keySet());
 		current = current.withGenes(current.palette(), current.candidates().stream().map(fix).toList(), current.parent().map(fix));
 		return Optional.empty();
 	}
@@ -770,7 +770,7 @@ public final class DeskState {
 			fixedShape.clear();
 		}
 		site = DeskRules.clampSite(kind.get(), width, depth, height);
-		List<Genome> candidates = genomes.stream().limit(DeskRules.MAX_COUNT).map(g -> r.spec().normalize(g, false)).toList();
+		List<Genome> candidates = genomes.stream().limit(DeskRules.MAX_COUNT).map(g -> r.spec().normalize(g, false)).toList(); // 取り込んだ案は範囲に収める
 		List<String> origins = candidates.stream().map(g -> Origin.IMPORTED.id()).toList();
 		current = new Snapshot(kind.get().id(), palette.get().id(), 0, candidates, Optional.empty(), -1, List.of(), origins, List.of(), List.of(),
 				Preference.EMPTY);
@@ -797,7 +797,7 @@ public final class DeskState {
 		if (desk.isEmpty()) return new Result(null, Notice.NO_KIND);
 		if (slot < 0 || slot >= current.candidates().size()) return new Result(null, Notice.NOT_CANDIDATE);
 		Resolved r = desk.get();
-		Genome genome = r.spec().normalize(current.candidates().get(slot), false);
+		Genome genome = r.spec().normalize(current.candidates().get(slot), MaterialGenes.RARE);
 		String trimmed = name == null ? "" : name.strip();
 		if (trimmed.length() > DeskRules.NAME_LIMIT) trimmed = trimmed.substring(0, DeskRules.NAME_LIMIT);
 		BlueprintComponent bp = new BlueprintComponent(BlueprintComponent.DATA_VERSION, r.kind().id(), r.palette().id(), genome,
@@ -844,8 +844,8 @@ public final class DeskState {
 	 */
 	private Generation generation(Resolved r, Site site) {
 		KindSpec fitted = shaped(r.kind(), r.spec(), site);
-		List<Candidate> cs = current.candidates().stream().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).toList();
-		Candidate parent = current.parent().map(g -> new Candidate(fitted, r.spec().normalize(g, false))).orElse(null);
+		List<Candidate> cs = current.candidates().stream().map(g -> new Candidate(fitted, r.spec().normalize(g, MaterialGenes.RARE))).toList();
+		Candidate parent = current.parent().map(g -> new Candidate(fitted, r.spec().normalize(g, MaterialGenes.RARE))).orElse(null);
 		int wild = current.wildSlot() < cs.size() ? current.wildSlot() : -1;
 		return new Generation(cs, parent, wild, current.originList(), current.themes());
 	}

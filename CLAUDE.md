@@ -30,7 +30,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 | [Docs/requirements.md](Docs/requirements.md) | 要件（目的、遊びの流れ、要件 R1〜、用語、未決事項・確かめること） |
 | [Docs/design.md](Docs/design.md) | 設計（仕組み、追加するもの、画面、設定、データ、連携、テスト T1〜） |
 | [Docs/tasks.md](Docs/tasks.md) | 作業（実装の進め方：段階ごとの作業と、終わった版） |
-| [Docs/ideas.md](Docs/ideas.md) | 0.1.0 の後に足す機能の案（I1〜。概要の表と、案ごとのくわしい中身。決めたら requirements.md の R34〜 に移す） |
+| [Docs/ideas.md](Docs/ideas.md) | 0.1.0 の後に足す機能の案（I1〜。2章が未決の案、3章が決めた案の表、4・5章がくわしい中身。決めたら requirements.md の R34〜 に移す） |
 | `Docs/release/` | 変更履歴（`CHANGES.md`・短い版 `CHANGES-short.md`）、投稿ページの下書き（クラフターズコロニー `post-draft.md`・Modrinth `post-modrinth.md`・CurseForge `post-curseforge.md`・GitHub Releases `post-github.md`）とスクリーンショット |
 | `Source/EvolvingBlueprints/` | Gradle プロジェクト（Fabric Loom。`src/main`・`src/client`・`src/test`（単体テスト）・`src/gametest`（ゲーム内の自動テスト、テスト用 Mod `ak_blueprints_test`）・`src/dist`（配布用 zip に入れる説明書）） |
 | `TODO.todo` | 決めること・作業（Todo+ の形式） |

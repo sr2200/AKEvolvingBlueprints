@@ -97,7 +97,7 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 	/** 使う材料の小窓で選んでいる材料（「決める」まで送らない。R84）。 */
 	private com.akf.blueprints.data.MaterialPicks pendingPicks = com.akf.blueprints.data.MaterialPicks.EMPTY;
 	/** 使う材料の小窓で開いている所（{@link com.akf.blueprints.data.MaterialPicks#PARTS}）と、材料の一覧のページ。 */
-	private String pickPart = "wall";
+	private String pickPart = "roof";
 	private int pickPage;
 	/** 使う材料の一覧の絵（{x, y, ItemStack, 選んだか}）。ボタンの上に描く。 */
 	private final List<Object[]> pickIcons = new ArrayList<>();

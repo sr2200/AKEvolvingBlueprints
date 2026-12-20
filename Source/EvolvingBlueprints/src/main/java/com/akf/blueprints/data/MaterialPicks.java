@@ -20,7 +20,7 @@ import net.minecraft.resources.Identifier;
  */
 public record MaterialPicks(Map<String, List<Identifier>> picks, Map<String, List<Identifier>> avoid) {
 	/** 選べる所（机のタブの順）。 */
-	public static final List<String> PARTS = List.of("wall", "roof", "frame", "floor");
+	public static final List<String> PARTS = List.of("roof", "wall", "frame", "floor");
 	/** 1つの所に選べる数の上。 */
 	public static final int LIMIT = 16;
 	/** 1つの所に「使わない」にできる数の上（R89）。 */

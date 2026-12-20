@@ -14,6 +14,11 @@
 		"depth": 31,
 		"height": 24
 	},
+	"attachments": [
+		{"kind": "ak_blueprints:stone_lantern", "mode": "yard"},
+		{"kind": "ak_blueprints:bell_tower_jp", "mode": "yard"},
+		{"kind": "ak_blueprints:tea_house", "mode": "yard"}
+	],
 	"genes": {
 		"width": {
 			"group": "shape",
@@ -267,6 +272,52 @@
 			"min": 0,
 			"max": 2,
 			"default": 0
+		},
+		"attach_kind": {
+			"group": "attachment",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true,
+			"weights": [4, 1, 1, 1]
+		},
+		"attach_place": {
+			"group": "attachment",
+			"min": 0,
+			"max": 3,
+			"default": 0,
+			"swap": true,
+			"active_if": {"gene": "attach_kind", "min": 1}
+		},
+		"attach_size": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"active_if": {"gene": "attach_kind", "min": 1}
+		},
+		"attach_height": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"active_if": {"gene": "attach_kind", "min": 1}
+		},
+		"attach_style": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true,
+			"active_if": {"gene": "attach_kind", "min": 1}
+		},
+		"attach_roof": {
+			"group": "attachment",
+			"min": 0,
+			"max": 2,
+			"default": 0,
+			"swap": true,
+			"active_if": {"gene": "attach_kind", "min": 1}
 		},
 		"main_color": {
 			"group": "materials",

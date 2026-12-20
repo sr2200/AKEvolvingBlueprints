@@ -19,6 +19,11 @@ public final class Presets {
 	private Presets() {
 	}
 
+	/** 同梱の種類を、庭に置く付ける物にする（神社・寺の付ける物。種類のデータの {@code attachments} と同じ並び）。 */
+	static Attachment yard(LayoutBuilder b) {
+		return new Attachment("ak_blueprints:" + b.id(), Attachment.Mode.YARD, b);
+	}
+
 	/** 小屋の張り出し・付ける物を省いたもの（和風・洋風・現代の家の元）。 */
 	static PresetLayout.Builder cottage(String id) {
 		return PresetLayout.of(id, Layouts.COTTAGE)
@@ -91,6 +96,22 @@ public final class Presets {
 			.fix("wall_depth", 0).fix("window_shape", 0).fix("window_size", 0)
 			.fix("porch", 0).fix("chimney", 0).fix("banner", 0).fix("window_boxes", 0)
 			.minSite(new Site(5, 5, 6))
+			// 庭に置く時（2026-12-20）：大きさ＝幅、高さ＝階の高さ、形の型＝縁側、屋根の型＝屋根（寄棟・入母屋・切妻）
+			.yard(new Attachable.Reading("width", 5, 6, 7), new Attachable.Reading("floor_height", 3, 3, 4), new Attachable.Reading("engawa", 0, 0, 1),
+					new Attachable.Reading("roof_shape", 0, 1, 2))
+			.build();
+
+	/** 鐘つき堂：あずまやの真ん中に鐘を吊るす。小屋・寺の庭に置ける（2026-12-20）。寺の付ける物に使うので、寺より前に置く。 */
+	public static final PresetLayout BELL_TOWER_JP = PresetLayout.of("bell_tower_jp", Layouts.GAZEBO)
+			.fix("plan", 0).range("size", 5, 9, 5).range("post_height", 3, 4, 3)
+			.fix("roof_shape", 0).fix("eaves", 1)
+			.fix("benches", 0).fix("lights", 1).fix("planters", 0)
+			.yard(new Attachable.Reading("size", 5, 7, 9), new Attachable.Reading("post_height", 3, 3, 4), null, null)
+			.finish(replace(r -> switch (r) {
+				case DECOR_LAMP_HANGING -> DECOR_BELL;
+				case CHAIN -> FRAME;
+				default -> r;
+			}))
 			.build();
 
 	/** 宿：2〜3階、縁側、のれん。 */
@@ -109,6 +130,7 @@ public final class Presets {
 			.choose("roof_shape", 0, 5, 1, 8).range("eaves", 1, 2, 2).fix("dormers", 0)
 			.range("foundation", 1, 2, 1).range("engawa", 0, 1, 1)
 			.fix("window_shape", 0).fix("chimney", 0).fix("banner", 0).fix("window_boxes", 0).fix("shutters", 0)
+			.attachments(4, List.of(yard(Layouts.STONE_LANTERN), yard(BELL_TOWER_JP), yard(TEA_HOUSE))) // 庭に置く物（2026-12-20）
 			.build();
 
 	/** 神社：拝殿。切妻・反り屋根・入母屋、高い土台、縁側。 */
@@ -118,6 +140,7 @@ public final class Presets {
 			.choose("roof_shape", 1, 0, 8, 5).range("eaves", 1, 2, 2).fix("dormers", 0)
 			.range("foundation", 1, 2, 1).range("engawa", 0, 1, 1)
 			.fix("window_shape", 0).fix("chimney", 0).fix("banner", 0).fix("window_boxes", 0).fix("planters", 0)
+			.attachments(4, List.of(yard(Layouts.TORII), yard(Layouts.STONE_LANTERN))) // 庭に置く物（2026-12-20）
 			.build();
 
 	/** 五重塔：3 か 5 の層。いちばん上は寄棟かとんがり、てっぺんに細い柱。 */
@@ -130,18 +153,6 @@ public final class Presets {
 	public static final PresetLayout JAPANESE_CASTLE = PresetLayout.of("japanese_castle", Layouts.TIERED)
 			.range("size", 9, 15, 11).range("tier_count", 2, 5, 3).range("tier_shrink", 1, 2, 1).range("tier_height", 4, 6, 4)
 			.range("stone_base", 2, 6, 4).choose("tier_roof", 0, 1, 0).fix("finial", 0)
-			.build();
-
-	/** 鐘つき堂：あずまやの真ん中に鐘を吊るす。 */
-	public static final PresetLayout BELL_TOWER_JP = PresetLayout.of("bell_tower_jp", Layouts.GAZEBO)
-			.fix("plan", 0).range("size", 5, 9, 5).range("post_height", 3, 4, 3)
-			.fix("roof_shape", 0).fix("eaves", 1)
-			.fix("benches", 0).fix("lights", 1).fix("planters", 0)
-			.finish(replace(r -> switch (r) {
-				case DECOR_LAMP_HANGING -> DECOR_BELL;
-				case CHAIN -> FRAME;
-				default -> r;
-			}))
 			.build();
 
 	public static final List<LayoutBuilder> JAPANESE = List.of(STOREHOUSE, MACHIYA, FARMHOUSE_THATCHED, TEA_HOUSE, INN, TEMPLE, SHRINE, PAGODA,

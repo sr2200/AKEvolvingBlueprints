@@ -487,7 +487,10 @@ public final class Definitions {
 	 * 手順が付ける物を持てない・{@code attach_kind} の {@code max} が並びの数と違う時は、その種類を読まない（例外）。
 	 */
 	private static KindDef withAttachments(KindDef k, List<AttachmentJson> list, Map<Identifier, KindDef> kinds, List<String> warnings) {
-		if (!(k.builder() instanceof HouseLayout house)) throw new IllegalArgumentException("layout " + k.builder().id() + " cannot have attachments");
+		// 小屋か、付ける物を持つ小屋の使い回し（神社・寺。2026-12-20）
+		HouseLayout house = k.builder() instanceof HouseLayout h ? h
+				: k.builder() instanceof com.akf.blueprints.core.layout.PresetLayout pl && pl.hasAttachments() ? (HouseLayout) pl.base() : null;
+		if (house == null) throw new IllegalArgumentException("layout " + k.builder().id() + " cannot have attachments");
 		int max = k.spec().gene(ATTACH_KIND).map(GeneSpec::max).orElse(-1);
 		if (max != list.size()) throw new IllegalArgumentException(ATTACH_KIND + " max " + max + " differs from attachments " + list.size());
 		List<Attachment> out = new ArrayList<>();
@@ -506,7 +509,9 @@ public final class Definitions {
 			}
 			out.add(made);
 		}
-		return new KindDef(k.id(), house.withAttachments(out), k.spec(), k.defaultSite(), k.maxSite(), k.siteFits(), k.minSite(), k.order(), k.category(),
+		com.akf.blueprints.core.layout.LayoutBuilder builder = k.builder() instanceof com.akf.blueprints.core.layout.PresetLayout pl
+				? pl.withBase(house.withAttachments(out)) : house.withAttachments(out);
+		return new KindDef(k.id(), builder, k.spec(), k.defaultSite(), k.maxSite(), k.siteFits(), k.minSite(), k.order(), k.category(),
 				k.defaultPalette(), k.tab(), k.hidden());
 	}
 

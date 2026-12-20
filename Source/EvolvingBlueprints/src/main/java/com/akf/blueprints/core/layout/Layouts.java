@@ -21,7 +21,8 @@ public final class Layouts {
 	public static final HouseLayout COTTAGE = new HouseLayout(List.of(
 			attachment(TOWER, Attachment.Mode.JOIN), attachment(WELL, Attachment.Mode.YARD), attachment(STREETLAMP, Attachment.Mode.YARD),
 			attachment(GAZEBO, Attachment.Mode.YARD), attachment(WATCHTOWER, Attachment.Mode.YARD), attachment(STALL, Attachment.Mode.YARD),
-			attachment(FOUNTAIN, Attachment.Mode.YARD), attachment(TORII, Attachment.Mode.YARD), attachment(STONE_LANTERN, Attachment.Mode.YARD)));
+			attachment(FOUNTAIN, Attachment.Mode.YARD), attachment(TORII, Attachment.Mode.YARD), attachment(STONE_LANTERN, Attachment.Mode.YARD),
+			presetYard("bell_tower_jp", () -> Presets.BELL_TOWER_JP), presetYard("tea_house", () -> Presets.TEA_HOUSE)));
 	public static final LighthouseLayout LIGHTHOUSE = new LighthouseLayout();
 	public static final GateLayout GATE = new GateLayout();
 	public static final WindmillLayout WINDMILL = new WindmillLayout();
@@ -45,6 +46,42 @@ public final class Layouts {
 	}
 
 	private Layouts() {
+	}
+
+	/**
+	 * 使い回しの種類（{@link Presets}）を庭に置く付ける物にする。{@link Presets} は小屋を使うので、ここでは引かず、初めて組み立てる時に引く
+	 * （茶室は小屋の使い回しで、小屋の付ける物でもある）。
+	 */
+	private static Attachment presetYard(String id, java.util.function.Supplier<PresetLayout> preset) {
+		return new Attachment("ak_blueprints:" + id, Attachment.Mode.YARD, new LazyPreset(id, preset));
+	}
+
+	/** 初めて使う時に {@link Presets} の種類を引く、庭に置く付ける物。 */
+	private record LazyPreset(String id, java.util.function.Supplier<PresetLayout> preset) implements LayoutBuilder, Attachable {
+		@Override
+		public com.akf.blueprints.core.shared.gene.KindSpec defaultSpec() {
+			return preset.get().defaultSpec();
+		}
+
+		@Override
+		public Site minSite() {
+			return preset.get().minSite();
+		}
+
+		@Override
+		public Layout build(com.akf.blueprints.core.shared.gene.Genome genome, Site site, MaterialLookup materials) {
+			return preset.get().build(genome, site, materials);
+		}
+
+		@Override
+		public java.util.Set<Attachment.Mode> attachModes() {
+			return java.util.Set.of(Attachment.Mode.YARD);
+		}
+
+		@Override
+		public List<Reading> attachReadings() {
+			return preset.get().attachReadings();
+		}
 	}
 
 	/** 同梱の種類（{@code ak_blueprints:<手順の名前>}）を付ける物にする。 */

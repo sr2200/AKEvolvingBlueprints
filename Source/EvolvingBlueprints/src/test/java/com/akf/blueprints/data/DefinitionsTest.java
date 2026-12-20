@@ -305,10 +305,21 @@ class DefinitionsTest {
 		assertTrue(r.definitions().kind(id("bad_max")).isEmpty());
 		assertTrue(r.definitions().kind(id("not_house")).isEmpty());
 		assertEquals(4, r.warnings().size(), r.warnings().toString());
-		// 同梱の小屋は 7つとも付けられる
+		// 同梱の小屋は全部付けられ、コードの並びと同じ（鐘つき堂・茶室は、コードでは初めて使う時に引く物なので、種類と付け方で比べる）
 		var bundled = (com.akf.blueprints.core.layout.HouseLayout) TestDefinitions.bundled().definitions()
 				.kind(Identifier.fromNamespaceAndPath("ak_blueprints", "cottage")).orElseThrow().builder();
-		assertEquals(com.akf.blueprints.core.layout.Layouts.COTTAGE.attachments(), bundled.attachments());
+		java.util.function.Function<java.util.List<com.akf.blueprints.core.layout.Attachment>, java.util.List<String>> keys = list -> list.stream()
+				.map(a -> a.kind() + "/" + a.mode() + "/" + a.builder().id()).toList();
+		assertEquals(keys.apply(com.akf.blueprints.core.layout.Layouts.COTTAGE.attachments()), keys.apply(bundled.attachments()));
+		// 神社・寺（小屋の使い回し）も付ける物を持つ（2026-12-20）
+		for (String kind : java.util.List.of("shrine", "temple")) {
+			var preset = (com.akf.blueprints.core.layout.PresetLayout) TestDefinitions.bundled().definitions()
+					.kind(Identifier.fromNamespaceAndPath("ak_blueprints", kind)).orElseThrow().builder();
+			var code = (com.akf.blueprints.core.layout.PresetLayout) com.akf.blueprints.core.layout.Layouts.byId(kind).orElseThrow();
+			assertEquals(keys.apply(((com.akf.blueprints.core.layout.HouseLayout) code.base()).attachments()),
+					keys.apply(((com.akf.blueprints.core.layout.HouseLayout) preset.base()).attachments()), kind);
+			assertFalse(((com.akf.blueprints.core.layout.HouseLayout) preset.base()).attachments().contains(null), kind);
+		}
 	}
 
 	@Test

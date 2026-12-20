@@ -116,7 +116,7 @@ public final class BlueprintPlacer {
 	/**
 	 * 旗のブロックエンティティに模様を書く（R54）。模様が登録に無ければ何もしない（模様の無い旗のまま）。
 	 */
-	public static void applyBanner(Level level, BlockPos pos, PaletteResolver.BannerLayer layer) {
+	public static void applyBanner(net.minecraft.world.level.LevelAccessor level, BlockPos pos, PaletteResolver.BannerLayer layer) {
 		if (!(level.getBlockEntity(pos) instanceof BannerBlockEntity be)) return;
 		Identifier id = Identifier.tryParse(layer.pattern());
 		if (id == null) return;
@@ -124,7 +124,7 @@ public final class BlueprintPlacer {
 			BannerPatternLayers layers = new BannerPatternLayers.Builder().add(pattern, layer.color()).build();
 			be.applyComponents(DataComponentMap.builder().set(DataComponents.BANNER_PATTERNS, layers).build(), DataComponentPatch.EMPTY);
 			be.setChanged();
-			level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), Block.UPDATE_CLIENTS);
+			if (level instanceof Level l) l.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), Block.UPDATE_CLIENTS);
 		});
 	}
 

@@ -36,6 +36,8 @@ public class AkBlueprints implements ModInitializer {
 		BlueprintData.init();
 		SampleData.init();
 		SampleBlueprintFunction.init();
+		com.akf.blueprints.world.gen.ModStructures.init(); // 世界に生える家（R121）
+		com.akf.blueprints.world.WorldHouses.init();
 		com.akf.blueprints.compat.trade.TradeCompat.init(); // AK Trade Expansion があれば（design.md 8章）
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> BlueprintsCommand.register(dispatcher));
 		LOGGER.info("AK Evolving Blueprints loaded");

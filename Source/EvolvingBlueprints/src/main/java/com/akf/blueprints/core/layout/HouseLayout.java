@@ -456,6 +456,8 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		}
 		if (!towerRoom.isEmpty()) rooms.add(towerRoom);
 		List<Pos> inside = rooms.stream().flatMap(List::stream).toList();
+		// 部屋の一覧に入らない中の床も、明かりのある家なら暗い所に明かりを足す（R119）
+		Interior.fillDarkInside(g, p, inside);
 		if (court != null) {
 			// 中庭は行ける所に入れるが、屋根で覆う所（Covered）には入れない
 			List<Pos> yard = new ArrayList<>();

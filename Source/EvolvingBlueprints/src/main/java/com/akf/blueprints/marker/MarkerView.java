@@ -3,6 +3,7 @@ package com.akf.blueprints.marker;
 import com.akf.blueprints.item.BlueprintComponent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -17,8 +18,10 @@ import net.minecraft.network.codec.StreamCodec;
  * @param free       材料を使わずに建てるか（クリエイティブ）
  * @param notice     断った訳の翻訳キー（無ければ空）
  * @param auto       自動で建てるの状態（R85、design.md 2.24）
+ * @param previous   改築の時の前の設計図（R120。改築でなければ空）
  */
-public record MarkerView(BlueprintComponent blueprint, int matched, int total, List<Material> materials, boolean instant, boolean free, String notice, Auto auto) {
+public record MarkerView(BlueprintComponent blueprint, int matched, int total, List<Material> materials, boolean instant, boolean free, String notice, Auto auto,
+		Optional<BlueprintComponent> previous) {
 	/** 自動で建てるの状態。 */
 	public enum AutoState {
 		/** 止まっている。 */
@@ -91,6 +94,8 @@ public record MarkerView(BlueprintComponent blueprint, int matched, int total, L
 		buf.writeDouble(v.auto.speed());
 		buf.writeVarInt(v.auto.remainingSeconds());
 		buf.writeUtf(v.auto.waitingItem(), 256);
+		buf.writeBoolean(v.previous.isPresent());
+		v.previous.ifPresent(p -> BlueprintComponent.STREAM_CODEC.encode(buf, p));
 	}
 
 	private static MarkerView read(RegistryFriendlyByteBuf buf) {
@@ -104,6 +109,7 @@ public record MarkerView(BlueprintComponent blueprint, int matched, int total, L
 		boolean free = buf.readBoolean();
 		String notice = buf.readUtf(128);
 		Auto auto = new Auto(buf.readBoolean(), buf.readEnum(AutoState.class), buf.readDouble(), buf.readVarInt(), buf.readUtf(256));
-		return new MarkerView(bp, matched, total, materials, instant, free, notice, auto);
+		Optional<BlueprintComponent> previous = buf.readBoolean() ? Optional.of(BlueprintComponent.STREAM_CODEC.decode(buf)) : Optional.empty();
+		return new MarkerView(bp, matched, total, materials, instant, free, notice, auto, previous);
 	}
 }

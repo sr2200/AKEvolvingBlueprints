@@ -12,7 +12,9 @@
 			"com.akf.blueprints.test.TradeServerTests",
 			"com.akf.blueprints.test.DeskServerTests",
 			"com.akf.blueprints.test.MarkerServerTests",
-			"com.akf.blueprints.test.BookServerTests"
+			"com.akf.blueprints.test.BookServerTests",
+			"com.akf.blueprints.test.WorldServerTests",
+			"com.akf.blueprints.test.VillageServerTests"
 		],
 		"fabric-client-gametest": [
 			"com.akf.blueprints.test.ExampleClientGameTest",

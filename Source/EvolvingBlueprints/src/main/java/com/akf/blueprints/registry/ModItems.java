@@ -19,6 +19,9 @@ public final class ModItems {
 	/** 設計図の机。 */
 	public static final BlockItem DRAFTING_DESK = register("drafting_desk", p -> new BlockItem(ModBlocks.DRAFTING_DESK, p.useBlockDescriptionPrefix()), 64);
 
+	/** 道の印（R122）。 */
+	public static final BlockItem ROAD_MARKER = register("road_marker", p -> new BlockItem(ModBlocks.ROAD_MARKER, p.useBlockDescriptionPrefix()), 64);
+
 	private ModItems() {
 	}
 
@@ -29,6 +32,9 @@ public final class ModItems {
 
 	public static void init() {
 		// 机は「機能的なブロック」のタブに並べる
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> output.accept(DRAFTING_DESK));
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
+			output.accept(DRAFTING_DESK);
+			output.accept(ROAD_MARKER);
+		});
 	}
 }

@@ -5,7 +5,10 @@ import com.akf.blueprints.core.build.AutoBuild;
 import com.akf.blueprints.core.build.BlockLookup;
 import com.akf.blueprints.core.build.MaterialCount;
 import com.akf.blueprints.core.build.Progress;
+import com.akf.blueprints.core.shared.grid.Pos;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
+import com.akf.blueprints.core.shared.grid.Rotation;
+import com.akf.blueprints.world.HouseRecords;
 import com.akf.blueprints.data.Definitions;
 import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintItem;
@@ -99,6 +102,18 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 	private boolean autoNoChest;
 	/** クライアントだけ：中身が届くたびに増える（表示の作り直しに使う）。 */
 	private int revision;
+	/** 改築（R120）：前の設計図（改築でなければ null）。 */
+	private @Nullable BlueprintComponent previous;
+	/** 前の設計図の敷地の北西の角の、印からの差。 */
+	private BlockPos previousOffset = BlockPos.ZERO;
+	/** 前の設計図の土台を伸ばした深さ（R118）。 */
+	private int[] previousFill = new int[0];
+	/** 最後に組み立てに使った定義（前の設計図を同じ定義で組み立てるため）。 */
+	private @Nullable Definitions lastDefs;
+	/** 重ねた格子を覚えておく（同じ組み立ての結果なら作り直さない）。 */
+	private @Nullable BuiltBlueprint mergedNew;
+	private @Nullable BuiltBlueprint mergedOld;
+	private com.akf.blueprints.core.build.Renovation.@Nullable Merged merged;
 
 	public BuildMarkerBlockEntity(BlockPos pos, BlockState state) {
 		super(ModBlockEntities.BUILD_MARKER, pos, state);
@@ -144,6 +159,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 
 	/** 置いた時に、設計図と置き方と、土台を伸ばす深さ（R118）を入れる。 */
 	public void setup(BlueprintComponent bp, BlueprintPlacement placement, @Nullable UUID ownerId, int[] fill) {
+		this.previous = null;
 		this.groundFill = fill.clone();
 		this.blueprint = bp;
 		this.originOffset = placement.origin().subtract(worldPosition);
@@ -160,26 +176,133 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 
 	/** 組み立てた設計図（サーバーとクライアントで、それぞれの定義を渡す）。種類が無ければ空。 */
 	public Optional<BuiltBlueprint> built(Definitions defs) {
+		lastDefs = defs;
 		return blueprint == null ? Optional.empty() : BuiltBlueprint.cached(blueprint, defs);
 	}
 
-	/** 置き方（敷地の場所と回した後の大きさ）。土台を伸ばす時（R118）は、その深さの分だけ下から。 */
-	public BlueprintPlacement placement(BuiltBlueprint built) {
-		RoleGrid grid = grid(built);
-		return new BlueprintPlacement(origin().below(fillDepth(built)), front, grid.width(), grid.depth(), grid.height());
+	/** 改築しているか（R120）。 */
+	public boolean renovating() {
+		return previous != null;
 	}
 
-	/** 回した後の格子。土台を伸ばす時（R118）は、下へ広げた格子。 */
+	public @Nullable BlueprintComponent previous() {
+		return previous;
+	}
+
+	/**
+	 * 置き方（敷地の場所と回した後の大きさ）。土台を伸ばす時（R118）は、その深さの分だけ下から。
+	 * 改築の時（R120）は、前の設計図と重ねた範囲。
+	 */
+	public BlueprintPlacement placement(BuiltBlueprint built) {
+		com.akf.blueprints.core.build.Renovation.Merged m = merged(built);
+		if (m != null) {
+			RoleGrid g = m.grid();
+			return new BlueprintPlacement(new BlockPos(m.origin().x(), m.origin().y(), m.origin().z()), front, g.width(), g.depth(), g.height());
+		}
+		RoleGrid grid = grid(built);
+		return new BlueprintPlacement(origin().below(fillDepth(built, groundFill)), front, grid.width(), grid.depth(), grid.height());
+	}
+
+	/** 回した後の格子。土台を伸ばす時（R118）は、下へ広げた格子。改築の時（R120）は、前の設計図と重ねた格子。 */
 	public RoleGrid grid(BuiltBlueprint built) {
+		com.akf.blueprints.core.build.Renovation.Merged m = merged(built);
+		return m != null ? m.grid() : ownGrid(built, groundFill);
+	}
+
+	/** 1つの設計図の、回して土台を伸ばした格子。 */
+	private RoleGrid ownGrid(BuiltBlueprint built, int[] fill) {
 		RoleGrid grid = built.rotated(BlueprintPlacer.rotationFor(front)).grid();
-		if (groundFill.length != grid.width() * grid.depth()) return grid;
-		return GroundFill.extend(grid, groundFill, BlueprintPlacer.stilts(built));
+		if (fill.length != grid.width() * grid.depth()) return grid;
+		return GroundFill.extend(grid, fill, BlueprintPlacer.stilts(built));
 	}
 
 	/** 土台を伸ばす深さ（格子の大きさが合わない時は 0）。 */
-	private int fillDepth(BuiltBlueprint built) {
+	private int fillDepth(BuiltBlueprint built, int[] fill) {
 		RoleGrid grid = built.rotated(BlueprintPlacer.rotationFor(front)).grid();
-		return groundFill.length == grid.width() * grid.depth() ? GroundFill.max(groundFill) : 0;
+		return fill.length == grid.width() * grid.depth() ? GroundFill.max(fill) : 0;
+	}
+
+	/** 改築の時の重ねた格子（改築でない・前の設計図を組み立てられない時は null）。 */
+	private com.akf.blueprints.core.build.Renovation.@Nullable Merged merged(BuiltBlueprint built) {
+		if (previous == null || lastDefs == null) return null;
+		Optional<BuiltBlueprint> old = BuiltBlueprint.cached(previous, lastDefs);
+		if (old.isEmpty()) return null;
+		if (merged != null && mergedNew == built && mergedOld == old.get()) return merged;
+		BlockPos o = worldPosition.offset(previousOffset).below(fillDepth(old.get(), previousFill));
+		BlockPos n = origin().below(fillDepth(built, groundFill));
+		merged = com.akf.blueprints.core.build.Renovation.merge(ownGrid(old.get(), previousFill), new Pos(o.getX(), o.getY(), o.getZ()),
+				ownGrid(built, groundFill), new Pos(n.getX(), n.getY(), n.getZ()),
+				(a, b) -> java.util.Objects.equals(built.resolver().blockId(a), old.get().resolver().blockId(b)));
+		mergedNew = built;
+		mergedOld = old.get();
+		return merged;
+	}
+
+	// ---- 改築（R120） ----
+
+	/**
+	 * 新しい設計図で改築する（印を新しい設計図で右クリックした時）。前の設計図との違いだけが表示に出る。基準の点（正面のふちの真ん中）と向きは
+	 * 前のまま。改築の途中でもう一度使うと、新しい設計図だけを置きかえる（前の設計図は最初の家のまま）。完成した後なら、今の家を前の設計図にする。
+	 *
+	 * @return 断った訳の翻訳キー（改築にした時は null）
+	 */
+	public @Nullable String renovate(BlueprintComponent bp) {
+		if (!(level instanceof ServerLevel server) || blueprint == null) return "message.ak_blueprints.renovate.no_blueprint";
+		if (bp.equals(blueprint) && previous == null) return "message.ak_blueprints.renovate.same";
+		Optional<BuiltBlueprint> now = built(Definitions.current());
+		Optional<BuiltBlueprint> next = BuiltBlueprint.cached(bp, Definitions.current());
+		if (now.isEmpty() || next.isEmpty()) return "message.ak_blueprints.marker.unknown_kind";
+		// 基準の点：今の設計図（改築中なら前の設計図ではなく今の設計図の置き方）の正面のふちの真ん中の、いちばん下
+		RoleGrid unrotated = now.get().layout().grid();
+		Rotation rotation = BlueprintPlacer.rotationFor(front);
+		Pos a = rotation.apply(new Pos(unrotated.width() / 2, 0, unrotated.depth() - 1), unrotated.width(), unrotated.depth());
+		BlockPos anchor = origin().offset(a.x(), 0, a.z());
+		BlueprintPlacement p = BlueprintPlacement.at(anchor, front, next.get());
+		if (p.contains(worldPosition)) return "message.ak_blueprints.renovate.marker_inside";
+		if (previous == null || completed) {
+			previous = blueprint;
+			previousOffset = originOffset;
+			previousFill = groundFill.clone();
+		}
+		groundFill = BlueprintPlacer.groundFill(server, p.origin(), next.get().rotated(p.rotation()).grid(), BlueprintPlacer.stilts(next.get()),
+				ModConfig.get().groundFillDepth);
+		blueprint = bp;
+		originOffset = p.origin().subtract(worldPosition);
+		resetProgress();
+		countAndCheck();
+		return null;
+	}
+
+	/** 改築をやめて、前の設計図に戻す（印の画面の「元に戻す」）。 */
+	public void undoRenovation() {
+		if (previous == null) return;
+		blueprint = previous;
+		originOffset = previousOffset;
+		groundFill = previousFill.clone();
+		previous = null;
+		resetProgress();
+		countAndCheck();
+		sendToViewers(null);
+	}
+
+	private void resetProgress() {
+		matched = 0;
+		total = 0;
+		completed = false;
+		if (autoBuild) stopAutoBuild();
+		merged = null;
+		setChanged();
+		if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+	}
+
+	/** 完成して印を消す時に、家を覚える（あとで改築できるように）。 */
+	private void remember(ServerLevel server) {
+		if (blueprint == null) return;
+		Optional<BuiltBlueprint> b = built(Definitions.current());
+		if (b.isEmpty()) return;
+		RoleGrid grid = b.get().rotated(BlueprintPlacer.rotationFor(front)).grid();
+		HouseRecords.get(server.getServer()).add(new HouseRecords.House(server.dimension(), worldPosition, blueprint, origin(), front,
+				Arrays.stream(groundFill).boxed().toList(), grid.width(), grid.depth(), grid.height()));
 	}
 
 	// ---- 数える（サーバー） ----
@@ -233,7 +356,10 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 			if (p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition)) <= ANNOUNCE_DISTANCE * ANNOUNCE_DISTANCE) p.sendSystemMessage(message);
 		}
 		server.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1.0F, 1.0F);
-		if (!ModConfig.get().keepMarkerAfterComplete) server.setBlock(worldPosition, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		if (!ModConfig.get().keepMarkerAfterComplete) {
+			remember(server);
+			server.setBlock(worldPosition, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		}
 	}
 
 	// ---- 一度に建てる（R22）・自動で建てる（R85） ----
@@ -436,7 +562,8 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		if (blueprint == null || level == null) return null;
 		boolean free = player.hasInfiniteMaterials();
 		Optional<BuiltBlueprint> b = built(Definitions.current());
-		if (b.isEmpty()) return new MarkerView(blueprint, 0, 0, List.of(), false, free, "screen.ak_blueprints.marker.notice.unknown_kind", MarkerView.Auto.NONE);
+		if (b.isEmpty()) return new MarkerView(blueprint, 0, 0, List.of(), false, free, "screen.ak_blueprints.marker.notice.unknown_kind", MarkerView.Auto.NONE,
+				Optional.ofNullable(previous));
 		BlueprintPlacement p = placement(b.get());
 		RoleGrid grid = grid(b.get());
 		PaletteResolver resolver = b.get().resolver();
@@ -449,7 +576,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 			if (list.size() >= MarkerView.MATERIAL_LIMIT) break;
 			list.add(new MarkerView.Material(e.getKey(), e.getValue(), remaining.getOrDefault(e.getKey(), 0)));
 		}
-		return new MarkerView(blueprint, matched, total, list, free, free, notice == null ? "" : notice, autoView(free));
+		return new MarkerView(blueprint, matched, total, list, free, free, notice == null ? "" : notice, autoView(free), Optional.ofNullable(previous));
 	}
 
 	/** 画面に出す、自動で建てるの状態。 */
@@ -518,6 +645,11 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		output.putString("front", front.getSerializedName());
 		if (GroundFill.max(groundFill) > 0) output.store("ground_fill", Codec.INT.listOf(), Arrays.stream(groundFill).boxed().toList());
 		if (owner != null) output.store("owner", UUIDUtil.CODEC, owner);
+		if (previous != null) {
+			output.store("previous", BlueprintComponent.CODEC, previous);
+			output.store("previous_origin", BlockPos.CODEC, previousOffset);
+			if (GroundFill.max(previousFill) > 0) output.store("previous_ground_fill", Codec.INT.listOf(), Arrays.stream(previousFill).boxed().toList());
+		}
 		output.putInt("matched_count", matched);
 		output.putInt("total_count", total);
 		if (completed) output.putBoolean("completed", true);
@@ -537,6 +669,10 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		front = d == null || d.getAxis().isVertical() ? Direction.SOUTH : d;
 		groundFill = in.read("ground_fill", Codec.INT.listOf()).map(l -> l.stream().mapToInt(Integer::intValue).toArray()).orElse(new int[0]);
 		owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
+		previous = in.read("previous", BlueprintComponent.CODEC).orElse(null);
+		previousOffset = in.read("previous_origin", BlockPos.CODEC).orElse(BlockPos.ZERO);
+		previousFill = in.read("previous_ground_fill", Codec.INT.listOf()).map(l -> l.stream().mapToInt(Integer::intValue).toArray()).orElse(new int[0]);
+		merged = null;
 		matched = in.getIntOr("matched_count", 0);
 		total = in.getIntOr("total_count", 0);
 		completed = in.getBooleanOr("completed", false);

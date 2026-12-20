@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "W": "minecraft:yellow_wool",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "W",
+    "S",
+    "S"
+  ],
+  "result": {
+    "count": 4,
+    "id": "ak_blueprints:road_marker"
+  }
+}

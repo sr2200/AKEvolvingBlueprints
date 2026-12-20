@@ -50,6 +50,8 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 	private Button downButton;
 	private Button upButton;
 	private Button instantButton;
+	/** 改築をやめる（R120）。改築の時だけ出る。 */
+	private Button undoButton;
 	private int scroll;
 	/** スクロールバーのつまみをドラッグしている時、つまみの上はしから押した所までの距離（していなければ -1）。 */
 	private int barGrab = -1;
@@ -128,6 +130,8 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 				.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.opacity.tooltip"))).build());
 		instantButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.marker.instant"),
 				b -> ClientPlayNetworking.send(new InstantBuildC2S(menu.containerId))).bounds(left() + W - 8 - 100, top() + H - 8 - ROW_H, 100, ROW_H).build());
+		undoButton = addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.marker.undo"),
+				b -> ClientPlayNetworking.send(new com.akf.blueprints.net.MarkerUndoC2S(menu.containerId))).bounds(left() + 8, top() + H - 8 - ROW_H, 90, ROW_H).build());
 		refresh();
 	}
 
@@ -184,7 +188,9 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 		upButton.active = layer != null && layer < siteHeight() - 1;
 		MarkerView v = menu.view();
 		instantButton.setVisible(v != null && (v.instant() || v.auto().available()));
+		undoButton.setVisible(v != null && v.previous().isPresent());
 		if (v == null) return;
+		v.previous().ifPresent(p -> undoButton.setTooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.undo.tooltip", BlueprintItem.displayName(p)))));
 		if (v.instant()) {
 			instantButton.setMessage(Component.translatable("screen.ak_blueprints.marker.instant"));
 			instantButton.setTooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.marker.instant.free")));
@@ -225,7 +231,10 @@ public class MarkerScreen extends AbstractContainerScreen<MarkerMenu> {
 			g.centeredText(font, Component.translatable("screen.ak_blueprints.desk.loading"), width / 2, height / 2, TEXT);
 			return;
 		}
-		g.text(font, font.plainSubstrByWidth(BlueprintItem.displayName(v.blueprint()).getString(), W - 16), x0 + 8, y0 + 8, TEXT);
+		// 改築の時（R120）は「改築：〇〇」
+		Component title = v.previous().isPresent() ? Component.translatable("screen.ak_blueprints.marker.renovating", BlueprintItem.displayName(v.blueprint()))
+				: BlueprintItem.displayName(v.blueprint());
+		g.text(font, font.plainSubstrByWidth(title.getString(), W - 16), x0 + 8, y0 + 8, v.previous().isPresent() ? WARN : TEXT);
 		int percent = (int) Math.floor(v.ratio() * 100);
 		Component progress = v.total() == 0 ? Component.translatable("screen.ak_blueprints.marker.counting")
 				: Component.translatable("screen.ak_blueprints.marker.progress", percent, v.matched(), v.total());

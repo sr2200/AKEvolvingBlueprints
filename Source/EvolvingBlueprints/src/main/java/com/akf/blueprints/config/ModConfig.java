@@ -66,6 +66,7 @@ public final class ModConfig {
 	public static final int MIN_FAVORITE_LIMIT = 0;
 	public static final int MAX_FAVORITE_LIMIT = 200;
 	public static final double DEFAULT_SAMPLE_LOOT_CHANCE = 0.15;
+	public static final boolean DEFAULT_WORLD_HOUSES = true;
 	public static final double DEFAULT_GHOST_OPACITY = 0.5;
 	public static final double MIN_GHOST_OPACITY = 0.1;
 	public static final double MAX_GHOST_OPACITY = 1.0;
@@ -113,6 +114,8 @@ public final class ModConfig {
 	public int favoriteLimit = DEFAULT_FAVORITE_LIMIT;
 	/** 宝箱に見本の設計図が入る確率（0〜1。0 で切る。R23）。 */
 	public double sampleLootChance = DEFAULT_SAMPLE_LOOT_CHANCE;
+	/** 新しく生まれる土地に、まれに設計図の家が建つ（R121）。 */
+	public boolean worldHouses = DEFAULT_WORLD_HOUSES;
 	/** 半透明の濃さ（クライアントだけ。R19・R20）。 */
 	public double ghostOpacity = DEFAULT_GHOST_OPACITY;
 	/** 半透明の形を描く距離（ブロック。クライアントだけ。R20）。 */

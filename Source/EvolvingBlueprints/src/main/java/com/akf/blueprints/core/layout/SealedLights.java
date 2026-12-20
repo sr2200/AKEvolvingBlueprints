@@ -61,6 +61,41 @@ public final class SealedLights {
 		}
 	}
 
+	/** 格子の中の明かりから広げた明るさ（日の光は数えない）。並びは {@link #index}。 */
+	static int[] lightMap(RoleGrid g) {
+		int[] light = new int[g.width() * g.height() * g.depth()];
+		for (int x = 0; x < g.width(); x++) {
+			for (int y = 0; y < g.height(); y++) {
+				for (int z = 0; z < g.depth(); z++) {
+					int level = emission(g.role(x, y, z));
+					if (level > 0) spread(g, light, x, y, z, level);
+				}
+			}
+		}
+		return light;
+	}
+
+	/**
+	 * 中（{@link Layout#inside()}）で、敵が湧けて明かりが届かない所の数（R119、I37。机の案の説明に出す）。
+	 * 湧ける所：空気のマスで、下が立てる役割、上も固くない。日の光は数えない（夜にわくかを見るため）。
+	 */
+	public static int darkInside(Layout layout) {
+		RoleGrid g = layout.grid();
+		int[] light = lightMap(g);
+		int dark = 0;
+		for (Pos p : layout.inside()) {
+			if (!g.inBounds(p.x(), p.y(), p.z())) continue;
+			if (light[index(g, p.x(), p.y(), p.z())] == 0 && darkFloor(g, p.x(), p.y(), p.z())) dark++;
+		}
+		return dark;
+	}
+
+	/** 敵が湧ける所の形か（明るさは見ない）：空気で、下が立てる役割、上が固くない。 */
+	static boolean darkFloor(RoleGrid g, int x, int y, int z) {
+		if (y == 0 || g.role(x, y, z) != BuildingRole.AIR || !g.role(x, y - 1, z).walkable()) return false;
+		return y + 1 >= g.height() || !g.role(x, y + 1, z).solid();
+	}
+
 	/** 閉じた空間で、敵が湧けて明かりが届かない所の数（テスト用）。 */
 	static int darkSpots(RoleGrid g, Pos start) {
 		boolean[] reached = reach(g, start);
@@ -214,7 +249,7 @@ public final class SealedLights {
 		};
 	}
 
-	private static int index(RoleGrid g, int x, int y, int z) {
+	static int index(RoleGrid g, int x, int y, int z) {
 		return (x * g.height() + y) * g.depth() + z;
 	}
 

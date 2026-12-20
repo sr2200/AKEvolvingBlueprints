@@ -53,6 +53,14 @@ public final class BookService {
 			case "favorite_remove" -> {
 				if (data.removeFavorite(id, index)) notice = "screen.ak_blueprints.book.notice.removed";
 			}
+			case "grow_toggle" -> {
+				notice = switch (data.toggleGrow(id, index)) {
+					case ON -> "screen.ak_blueprints.book.notice.grow_on";
+					case OFF -> "screen.ak_blueprints.book.notice.grow_off";
+					case FULL -> "screen.ak_blueprints.book.notice.grow_full";
+					case NONE -> null;
+				};
+			}
 			case "built_add" -> {
 				BlueprintComponent bp = held(player);
 				if (bp == null) notice = "screen.ak_blueprints.book.notice.no_blueprint";

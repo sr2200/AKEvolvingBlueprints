@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_drafting_desk": {
+      "conditions": {
+        "items": [
+          {
+            "items": "ak_blueprints:drafting_desk"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "ak_blueprints:road_marker"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_drafting_desk"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "ak_blueprints:road_marker"
+    ]
+  }
+}

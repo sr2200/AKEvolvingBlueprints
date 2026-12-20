@@ -6,6 +6,7 @@ import com.akf.blueprints.item.BlueprintItem;
 import com.akf.blueprints.menu.DeskMenu;
 import com.akf.blueprints.menu.MarkerMenu;
 import com.akf.blueprints.net.BookS2C;
+import com.akf.blueprints.net.VillageS2C;
 import com.akf.blueprints.net.DefinitionsS2C;
 import com.akf.blueprints.net.DeskStateS2C;
 import com.akf.blueprints.net.MarkerStateS2C;
@@ -53,6 +54,15 @@ public class AkBlueprintsClient implements ClientModInitializer {
 				// 机の画面から開いた時は、閉じると机の画面に戻る
 				Screen parent = mc.gui.screen() instanceof AbstractContainerScreen<?> s ? s : null;
 				mc.gui.setScreen(new BookScreen(payload.view(), parent));
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(VillageS2C.TYPE, (payload, context) -> {
+			var mc = context.client();
+			if (mc.gui.screen() instanceof VillageScreen screen && screen.view().marker().equals(payload.view().marker())) {
+				if (payload.mode() == VillageS2C.CLOSE) mc.gui.setScreen(null);
+				else screen.update(payload.view());
+			} else if (payload.mode() == VillageS2C.OPEN) {
+				mc.gui.setScreen(new VillageScreen(payload.view()));
 			}
 		});
 		// クライアントのコマンド：手に持った設計図を .litematic に書き出す（design.md 2.10）

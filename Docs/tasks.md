@@ -694,6 +694,19 @@
 - [x] 単体テスト T111〜T116（`InteriorTest`・`GroundFillTest`）
 - [ ] ゲームの中で、家具・部屋割り・折り返し階段・斜面と高床を見て直す（`gradlew runClient`）。Q80〜Q85 を決める
 
+## 段階28：改築・世界に生える家・暗い床・村づくり（R119〜R122、design.md 2.33・2.34。版は未定）
+
+2026-12-20 にユーザーが ideas.md の I15・I24・I37・I52 を進めると決めた。ブランチ `feature/stage28-village`。Q86〜Q93 は【案】で作り、遊んで直す。
+
+- [x] 28a：暗い床に明かりを足す（R119）。`SealedLights.darkInside`、`Interior.fillDark`・`fillDarkInside`、机の説明
+- [x] 28b：改築（R120）。`Renovation.merge`、印を設計図で右クリック、「元に戻す」、`HouseRecords`
+- [x] 28c：世界に生える家（R121）。構造物・部品・`WorldHouses`、設計図帳の「生」ボタン、設定 `world_houses`
+- [x] 28d：村づくり（R122）。道の印、`RoadNetwork`・`VillageGenes`・`VillagePlanner`・`VillageEvolver`、`VillagePlans`・`VillageService`、村づくりの画面、道の半透明の形
+- [x] 言語ファイル・README・`src/dist/README.txt`・`CHANGES*.md`
+- [x] 単体テスト T117・T118・T121〜T123、サーバーのゲーム内テスト T119・T120・T124
+- [ ] ゲームの中で、改築の表示・世界に生える家（地形へのなじみ・出る数）・村づくり（道・並べ方・画面）を見て直す（`gradlew runClient`）。Q86〜Q93 を決める
+- [ ] 村づくりを確かめたら、机の区画図（R55）と村の設計図を消す（Q93）
+
 ## 0.4.0 の公開
 
 入るもの：段階19（R84・R87）・段階20（R85・R86）・段階21（R88・R89）・段階26（R113）・段階22（R90〜R92、AK Trade Expansion 0.6.0 以上との連携）と、扉のすぐ横に窓を置かない・屋根裏など入れない所に明かりを置く直し（PR #15）。版は中を上げる（`release.bat minor`）。設定 `allow_instant_build` は無くなった（段階20）。

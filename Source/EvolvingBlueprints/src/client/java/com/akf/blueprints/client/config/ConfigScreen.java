@@ -82,6 +82,7 @@ public final class ConfigScreen {
 								ModConfig.MIN_FAVORITE_LIMIT, ModConfig.MAX_FAVORITE_LIMIT))
 						.option(doubleSlider("sample_loot_chance", ModConfig.DEFAULT_SAMPLE_LOOT_CHANCE, () -> e.sampleLootChance,
 								v -> e.sampleLootChance = v, 0.0, 1.0, 0.01))
+						.option(bool("world_houses", ModConfig.DEFAULT_WORLD_HOUSES, () -> e.worldHouses, v -> e.worldHouses = v))
 						.build())
 				.category(ConfigCategory.createBuilder()
 						.name(Component.translatable(KEY + "category.display"))

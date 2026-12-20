@@ -11,6 +11,7 @@ import java.util.Date;
 import java.util.List;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -47,6 +48,8 @@ public class BookScreen extends Screen {
 	private final List<Button> makeButtons = new ArrayList<>();
 	private final List<Button> removeButtons = new ArrayList<>();
 	private final List<Button> exportButtons = new ArrayList<>();
+	/** 世界に生やす（R121）の切りかえ。 */
+	private final List<Button> growButtons = new ArrayList<>();
 	private Button addButton;
 
 	public BookScreen(BookView view, @Nullable Screen parent) {
@@ -83,6 +86,7 @@ public class BookScreen extends Screen {
 		makeButtons.clear();
 		removeButtons.clear();
 		exportButtons.clear();
+		growButtons.clear();
 		int x = left() + 8;
 		int y = top() + 24;
 		int tabW = (W - 16 - 4) / 3;
@@ -103,6 +107,9 @@ public class BookScreen extends Screen {
 					b -> exportFavorite(scroll + row))
 					.bounds(left() + W - 8 - 30 - 2 - 64 - 2 - 40, ry, 40, ROW_H)
 					.tooltip(Tooltip.create(Component.translatable("screen.ak_blueprints.book.export.tooltip"))).build()));
+			growButtons.add(addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.book.grow"),
+					b -> ClientPlayNetworking.send(new BookActionC2S("grow_toggle", scroll + row)))
+					.bounds(left() + W - 8 - 30 - 2 - 64 - 2 - 40 - 2 - 18, ry, 18, ROW_H).build()));
 			removeButtons.add(addRenderableWidget(Button.builder(Component.translatable("screen.ak_blueprints.book.remove"),
 					b -> ClientPlayNetworking.send(new BookActionC2S(page == Page.BUILT ? "built_remove" : "favorite_remove", scroll + row)))
 					.bounds(left() + W - 8 - 30, ry, 30, ROW_H).build()));
@@ -142,6 +149,13 @@ public class BookScreen extends Screen {
 					: "screen.ak_blueprints.book.notice.no_desk")));
 			removeButtons.get(i).setVisible((fav || built) && row && view.editable());
 			exportButtons.get(i).setVisible(has);
+			Button grow = growButtons.get(i);
+			grow.setVisible(has && view.editable());
+			if (has) {
+				boolean on = view.book().grow().contains(view.favorites().get(scroll + i));
+				grow.setMessage(Component.translatable("screen.ak_blueprints.book.grow").withStyle(on ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
+				grow.setTooltip(Tooltip.create(Component.translatable(on ? "screen.ak_blueprints.book.grow.on" : "screen.ak_blueprints.book.grow.off")));
+			}
 		}
 		// 下の段のボタン：お気に入りに入れる・建てた設計図に載せる（R74）
 		addButton.setVisible((fav || built) && view.editable());
@@ -176,7 +190,7 @@ public class BookScreen extends Screen {
 			g.centeredText(font, Component.translatable("screen.ak_blueprints.book.empty." + page.name().toLowerCase()), x0 + W / 2,
 					y0 + LIST_TOP + 20, MUTED);
 		}
-		int textW = page == Page.FAVORITES ? W - 16 - 142 : page == Page.BUILT && view.editable() ? W - 16 - 34 : W - 16;
+		int textW = page == Page.FAVORITES ? W - 16 - (view.editable() ? 162 : 142) : page == Page.BUILT && view.editable() ? W - 16 - 34 : W - 16;
 		for (int i = 0; i < ROWS && scroll + i < n; i++) {
 			int index = scroll + i;
 			int ry = y0 + LIST_TOP + i * LIST_ROW;

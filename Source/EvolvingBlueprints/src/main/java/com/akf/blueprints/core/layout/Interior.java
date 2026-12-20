@@ -8,6 +8,7 @@ import com.akf.blueprints.core.layout.FurnitureSet.Place;
 import com.akf.blueprints.core.layout.HousePlan.Wing;
 import com.akf.blueprints.core.shared.grid.Cell;
 import com.akf.blueprints.core.shared.grid.Dir;
+import com.akf.blueprints.core.shared.grid.Pos;
 import com.akf.blueprints.core.shared.grid.Role;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import java.util.ArrayDeque;
@@ -83,7 +84,10 @@ public final class Interior {
 		Map<Integer, FloorState> floors = new HashMap<>();
 		for (Room r : rooms) floors.computeIfAbsent(r.fy, fy -> new FloorState(g, fy, rooms)).rooms.add(r);
 		if (p.interiorLevel > 0) furnish(g, p, rooms, floors);
-		if (p.innerLight > 0) for (Room r : rooms) lights(g, p, r, floors.get(r.fy));
+		if (p.innerLight > 0) {
+			for (Room r : rooms) lights(g, p, r, floors.get(r.fy));
+			fillDark(g, p, rooms, floors);
+		}
 	}
 
 	// ---- 仕切り（R117） ----
@@ -631,15 +635,134 @@ public final class Interior {
 			double mx = cx / area.size(), mz = cz / area.size();
 			List<int[]> sorted = new ArrayList<>(area);
 			sorted.sort(Comparator.comparingDouble(c -> (c[0] - mx) * (c[0] - mx) + (c[1] - mz) * (c[1] - mz)));
-			switch (p.innerLight) {
-				case 1 -> hanging(g, p, r, sorted);
-				case 2 -> wallLight(g, r, sorted);
-				default -> floorLamp(g, r, fs, sorted);
-			}
+			place(g, p, r, fs, sorted, p.innerLight);
 		}
 	}
 
-	private static void hanging(RoleGrid g, HousePlan p, Room r, List<int[]> sorted) {
+	/** 明かりの置き方 {@code kind}（1 吊る・2 壁の松明・3 床に置く）で、{@code sorted} の前の方から置ける所に1つ置く。置けたか。 */
+	private static boolean place(RoleGrid g, HousePlan p, Room r, FloorState fs, List<int[]> sorted, int kind) {
+		return switch (kind) {
+			case 1 -> hanging(g, p, r, sorted);
+			case 2 -> wallLight(g, r, sorted);
+			default -> floorLamp(g, r, fs, sorted);
+		};
+	}
+
+	// ---- 敵がわかないかの確かめ（R119、I37） ----
+
+	/** 足す明かりの数の上（1つの家で）。 */
+	static final int MAX_EXTRA_LIGHTS = 24;
+
+	/**
+	 * 部屋の中で明るさ 0 の床（敵が湧ける所）が無くなるまで、その床にいちばん近い所へ明かりを足す。置き方は家の遺伝子と同じものを先に試し、
+	 * 置けなければ床に置く・吊る・壁の順に試す。どれも置けない床はあきらめる（SealedLights と同じく、明かりは固くないマスだけを通ると数える）。
+	 */
+	static void fillDark(RoleGrid g, HousePlan p, List<Room> rooms, Map<Integer, FloorState> floors) {
+		Set<Long> skipped = new java.util.HashSet<>();
+		for (int added = 0; added < MAX_EXTRA_LIGHTS;) {
+			int[] light = SealedLights.lightMap(g);
+			Room in = null;
+			int[] dark = null;
+			search:
+			for (Room r : rooms) {
+				for (int[] c : r.cells) {
+					int y = r.fy + 1;
+					if (skipped.contains(key(c[0], y, c[1])) || !SealedLights.darkFloor(g, c[0], y, c[1])) continue;
+					if (light[SealedLights.index(g, c[0], y, c[1])] > 0) continue;
+					in = r;
+					dark = c;
+					break search;
+				}
+			}
+			if (dark == null) return;
+			int dx = dark[0], dz = dark[1];
+			List<int[]> sorted = new ArrayList<>(in.cells);
+			sorted.sort(Comparator.comparingInt(c -> Math.abs(c[0] - dx) + Math.abs(c[1] - dz)));
+			boolean placed = false;
+			for (int kind : new int[] {p.innerLight, 3, 1, 2}) {
+				if (place(g, p, in, floors.get(in.fy), sorted, kind)) {
+					placed = true;
+					break;
+				}
+			}
+			if (!placed) {
+				skipped.add(key(dx, in.fy + 1, dz));
+				continue;
+			}
+			added++;
+			// 置いても届かなければ、その床はあきらめる（同じ所に何度も足さない）
+			if (SealedLights.lightMap(g)[SealedLights.index(g, dx, in.fy + 1, dz)] == 0) skipped.add(key(dx, in.fy + 1, dz));
+		}
+	}
+
+	/**
+	 * 部屋の一覧に入らない中の床（翼の上の階・塔の部屋など）も、明るさ 0 なら明かりを足す（R119）。家具を避けるため、
+	 * 置くのは壁の松明か吊る明かりだけにする（どちらも通れて、歩く所をふさがない）。中の明かりが「なし」の家では何もしない。
+	 */
+	static void fillDarkInside(RoleGrid g, HousePlan p, List<Pos> inside) {
+		if (p.innerLight == 0) return;
+		Set<Long> skipped = new java.util.HashSet<>();
+		for (int added = 0; added < MAX_EXTRA_LIGHTS;) {
+			int[] light = SealedLights.lightMap(g);
+			Pos dark = null;
+			for (Pos c : inside) {
+				if (!g.inBounds(c.x(), c.y(), c.z()) || skipped.contains(key(c.x(), c.y(), c.z()))) continue;
+				if (!SealedLights.darkFloor(g, c.x(), c.y(), c.z()) || light[SealedLights.index(g, c.x(), c.y(), c.z())] > 0) continue;
+				dark = c;
+				break;
+			}
+			if (dark == null) return;
+			Pos d0 = dark;
+			List<Pos> sorted = new ArrayList<>();
+			for (Pos c : inside) if (c.y() == d0.y() && Math.abs(c.x() - d0.x()) + Math.abs(c.z() - d0.z()) <= SealedLights.LAMP_LEVEL - 2) sorted.add(c);
+			sorted.sort(Comparator.comparingInt(c -> Math.abs(c.x() - d0.x()) + Math.abs(c.z() - d0.z())));
+			boolean placed = false;
+			for (Pos c : sorted) {
+				if (torchAt(g, c) || hangAbove(g, c)) {
+					placed = true;
+					break;
+				}
+			}
+			long k = key(d0.x(), d0.y(), d0.z());
+			if (!placed) {
+				skipped.add(k);
+				continue;
+			}
+			added++;
+			if (SealedLights.lightMap(g)[SealedLights.index(g, d0.x(), d0.y(), d0.z())] == 0) skipped.add(k);
+		}
+	}
+
+	/** 足の高さ {@code c} の1つ上に、となりの壁にはり付けて松明を置く。置けたか。 */
+	private static boolean torchAt(RoleGrid g, Pos c) {
+		int x = c.x(), y = c.y() + 1, z = c.z();
+		if (!g.inBounds(x, y, z) || g.role(x, y, z) != AIR) return false;
+		Role feet = g.role(x, c.y(), z);
+		if (!(feet == AIR || feet == CARPET || feet instanceof BuildingRole b && b.furniture())) return false;
+		for (Dir d : Dir.values()) {
+			if (!g.inBounds(x + d.dx(), y, z + d.dz()) || !(g.role(x + d.dx(), y, z + d.dz()) instanceof BuildingRole b) || !DecorSupport.SUPPORT.contains(b)) continue;
+			g.set(x, y, z, Cell.of(DECOR_LIGHT, d.opposite()));
+			return true;
+		}
+		return false;
+	}
+
+	/** 足の高さ {@code c} の真上の天井から明かりを吊る（頭に当たらない高さ：足から2つ上より上）。置けたか。 */
+	private static boolean hangAbove(RoleGrid g, Pos c) {
+		int x = c.x(), z = c.z(), y = c.y();
+		if (g.role(x, y, z) != AIR) return false;
+		while (y + 1 < g.height() && g.role(x, y + 1, z) == AIR) y++;
+		if (y + 1 >= g.height() || y < c.y() + 2) return false;
+		if (!(g.role(x, y + 1, z) instanceof BuildingRole above) || !DecorSupport.SUPPORT.contains(above)) return false;
+		g.set(x, y, z, DECOR_LAMP_HANGING);
+		return true;
+	}
+
+	private static long key(int x, int y, int z) {
+		return ((long) x << 40) | ((long) (y & 0xFFFFF) << 20) | (z & 0xFFFFF);
+	}
+
+	private static boolean hanging(RoleGrid g, HousePlan p, Room r, List<int[]> sorted) {
 		int top = r.fy + p.floorHeight;
 		for (int[] c : sorted) {
 			int x = c[0], z = c[1];
@@ -652,11 +775,12 @@ public final class Interior {
 			}
 			if (!clear) continue;
 			g.set(x, top, z, DECOR_LAMP_HANGING);
-			return;
+			return true;
 		}
+		return false;
 	}
 
-	private static void wallLight(RoleGrid g, Room r, List<int[]> sorted) {
+	private static boolean wallLight(RoleGrid g, Room r, List<int[]> sorted) {
 		int y = r.fy + 2;
 		for (int[] c : sorted) {
 			int x = c[0], z = c[1];
@@ -665,12 +789,13 @@ public final class Interior {
 			for (Dir d : Dir.values()) {
 				if (!(g.role(x + d.dx(), y, z + d.dz()) instanceof BuildingRole b) || !DecorSupport.SUPPORT.contains(b)) continue;
 				g.set(x, y, z, Cell.of(DECOR_LIGHT, d.opposite()));
-				return;
+				return true;
 			}
 		}
+		return false;
 	}
 
-	private static void floorLamp(RoleGrid g, Room r, FloorState fs, List<int[]> sorted) {
+	private static boolean floorLamp(RoleGrid g, Room r, FloorState fs, List<int[]> sorted) {
 		for (Place place : new Place[] {Place.CORNER, Place.WALL}) {
 			for (int[] c : sorted) {
 				int x = c[0], z = c[1];
@@ -679,8 +804,9 @@ public final class Interior {
 				boolean ok = place == Place.WALL ? !ws.isEmpty() : ws.stream().anyMatch(a -> ws.contains(a.clockwise()));
 				if (!ok || !fs.occupy(List.of(c))) continue;
 				g.set(x, r.fy + 1, z, DECOR_LAMP);
-				return;
+				return true;
 			}
 		}
+		return false;
 	}
 }

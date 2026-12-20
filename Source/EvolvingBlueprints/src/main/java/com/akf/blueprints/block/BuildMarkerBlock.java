@@ -3,7 +3,12 @@ package com.akf.blueprints.block;
 import com.akf.blueprints.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import com.akf.blueprints.item.BlueprintComponent;
+import com.akf.blueprints.item.BlueprintItem;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -42,6 +47,20 @@ public class BuildMarkerBlock extends BaseEntityBlock {
 	@Override
 	public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
 		return level.isClientSide() ? null : createTickerHelper(type, ModBlockEntities.BUILD_MARKER, BuildMarkerBlockEntity::serverTick);
+	}
+
+	/** 設計図で右クリック：その設計図で改築する（R120、design.md 2.33）。 */
+	@Override
+	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+		BlueprintComponent bp = BlueprintItem.blueprint(stack);
+		if (bp == null) return InteractionResult.TRY_WITH_EMPTY_HAND;
+		if (level.isClientSide()) return InteractionResult.SUCCESS;
+		if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof BuildMarkerBlockEntity marker) {
+			String refused = marker.renovate(bp);
+			sp.sendOverlayMessage(refused != null ? Component.translatable(refused)
+					: Component.translatable("message.ak_blueprints.renovate.started", BlueprintItem.displayName(bp)));
+		}
+		return InteractionResult.SUCCESS;
 	}
 
 	@Override

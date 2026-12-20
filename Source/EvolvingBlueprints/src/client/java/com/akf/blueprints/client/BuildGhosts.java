@@ -136,7 +136,63 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 			if (g.missingMesh != null) out.add(new GhostRenderer.Ghost(g.missingMesh, g.placement.origin(), alpha << 24 | WHITE));
 			if (g.wrongMesh != null) out.add(new GhostRenderer.Ghost(g.wrongMesh, g.placement.origin(), alpha << 24 | RED));
 		}
+		roads(player, level, max, alpha, out);
 		GhostRenderer.setBuild(out);
+	}
+
+	// ---- 道の印（R122） ----
+
+	/** 道の印の間の道の形（つないだ2つの印・幅・材料ごと）。 */
+	private final Map<String, GhostRenderer.Ghost> roadGhosts = new HashMap<>();
+
+	/** つないだ道の印の間に、道の半透明の形を出す。 */
+	private void roads(LocalPlayer player, ClientLevel level, double max, int alpha, List<GhostRenderer.Ghost> out) {
+		java.util.Set<String> used = new java.util.HashSet<>();
+		for (com.akf.blueprints.block.RoadMarkerBlockEntity m : List.copyOf(com.akf.blueprints.block.RoadMarkerBlockEntity.clientMarkers())) {
+			if (m.isRemoved() || m.getLevel() != level) continue;
+			BlockPos a = m.getBlockPos();
+			if (player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(a)) > max * max * 4) continue;
+			for (BlockPos b : m.links()) {
+				if (a.asLong() > b.asLong()) continue; // 1本の線は片方の印だけが出す
+				String key = a.asLong() + ":" + b.asLong() + ":" + m.width() + ":" + m.material();
+				used.add(key);
+				GhostRenderer.Ghost ghost = roadGhosts.computeIfAbsent(key, k -> roadGhost(a, b, m.width(), m.material()));
+				out.add(new GhostRenderer.Ghost(ghost.mesh(), ghost.origin(), alpha << 24 | WHITE));
+			}
+		}
+		roadGhosts.keySet().retainAll(used);
+	}
+
+	private static GhostRenderer.Ghost roadGhost(BlockPos a, BlockPos b, int width, int material) {
+		com.akf.blueprints.core.village.RoadNetwork network = new com.akf.blueprints.core.village.RoadNetwork(
+				List.of(new com.akf.blueprints.core.village.RoadNetwork.Node(a.getX(), a.getY() - 1, a.getZ()),
+						new com.akf.blueprints.core.village.RoadNetwork.Node(b.getX(), b.getY() - 1, b.getZ())),
+				List.of(new com.akf.blueprints.core.village.RoadNetwork.Edge(0, 1)));
+		Map<Long, Integer> cells = network.cells(width);
+		int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+		for (Map.Entry<Long, Integer> e : cells.entrySet()) {
+			int x = com.akf.blueprints.core.village.RoadNetwork.keyX(e.getKey()), z = com.akf.blueprints.core.village.RoadNetwork.keyZ(e.getKey());
+			minX = Math.min(minX, x);
+			maxX = Math.max(maxX, x);
+			minZ = Math.min(minZ, z);
+			maxZ = Math.max(maxZ, z);
+			minY = Math.min(minY, e.getValue());
+			maxY = Math.max(maxY, e.getValue());
+		}
+		java.util.List<String> materials = com.akf.blueprints.village.VillageService.ROAD_MATERIALS;
+		BlockState road = BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse(materials.get(Math.floorMod(material, materials.size()))))
+				.defaultBlockState();
+		int w = maxX - minX + 1, h = maxY - minY + 1, d = maxZ - minZ + 1;
+		BlockState air = Blocks.AIR.defaultBlockState();
+		BlockState[] states = new BlockState[w * h * d];
+		Arrays.fill(states, air);
+		for (Map.Entry<Long, Integer> e : cells.entrySet()) {
+			int x = com.akf.blueprints.core.village.RoadNetwork.keyX(e.getKey()) - minX, z = com.akf.blueprints.core.village.RoadNetwork.keyZ(e.getKey()) - minZ;
+			states[((e.getValue() - minY) * d + z) * w + x] = road;
+		}
+		BlockMesh mesh = BlockMesh.build(w, h, d, (x, y, z) -> x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d ? air : states[(y * d + z) * w + x],
+				GHOST_INFLATE * 3);
+		return new GhostRenderer.Ghost(mesh, new BlockPos(minX, minY, minZ), WHITE);
 	}
 
 	/** 持っている設計図の形を、見ている所に合わせる。 */
@@ -296,7 +352,7 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 		Player player = context.getPlayer();
 		if (player == null) return InteractionResult.PASS;
 		BlockPos anchor = BlueprintPlacement.anchorOf(context.getClickedPos(), context.getClickedFace());
-		ClientPlayNetworking.send(new PlaceMarkerC2S(anchor, front(player)));
+		ClientPlayNetworking.send(new PlaceMarkerC2S(anchor, front(player), context.getClickedPos()));
 		return InteractionResult.SUCCESS;
 	}
 
@@ -328,6 +384,7 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 		held = null;
 		markers.clear();
 		layers.clear();
+		roadGhosts.clear();
 		GhostRenderer.setBuild(List.of());
 	}
 

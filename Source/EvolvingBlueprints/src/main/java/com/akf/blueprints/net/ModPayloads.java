@@ -14,6 +14,7 @@ public final class ModPayloads {
 		PayloadTypeRegistry.serverboundPlay().register(MakeBlueprintC2S.TYPE, MakeBlueprintC2S.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(PlaceMarkerC2S.TYPE, PlaceMarkerC2S.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(InstantBuildC2S.TYPE, InstantBuildC2S.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(MarkerUndoC2S.TYPE, MarkerUndoC2S.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DeskImportC2S.TYPE, DeskImportC2S.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(DeskStateS2C.TYPE, DeskStateS2C.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(MarkerStateS2C.TYPE, MarkerStateS2C.CODEC);
@@ -21,10 +22,14 @@ public final class ModPayloads {
 		PayloadTypeRegistry.serverboundPlay().register(BookActionC2S.TYPE, BookActionC2S.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(BookActionC2S.TYPE, (payload, context) -> payload.handle(context.player()));
 		PayloadTypeRegistry.clientboundPlay().register(DefinitionsS2C.TYPE, DefinitionsS2C.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(VillageS2C.TYPE, VillageS2C.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(VillageActionC2S.TYPE, VillageActionC2S.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(VillageActionC2S.TYPE, (payload, context) -> payload.handle(context.player()));
 		ServerPlayNetworking.registerGlobalReceiver(DeskActionC2S.TYPE, (payload, context) -> payload.handle(context.player()));
 		ServerPlayNetworking.registerGlobalReceiver(MakeBlueprintC2S.TYPE, (payload, context) -> payload.handle(context.player()));
 		ServerPlayNetworking.registerGlobalReceiver(PlaceMarkerC2S.TYPE, (payload, context) -> payload.handle(context.player()));
 		ServerPlayNetworking.registerGlobalReceiver(InstantBuildC2S.TYPE, (payload, context) -> payload.handle(context.player()));
+		ServerPlayNetworking.registerGlobalReceiver(MarkerUndoC2S.TYPE, (payload, context) -> payload.handle(context.player()));
 		ServerPlayNetworking.registerGlobalReceiver(DeskImportC2S.TYPE, (payload, context) -> payload.handle(context.player()));
 		// ログインした時と /reload の時に、定義を送る
 		ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {

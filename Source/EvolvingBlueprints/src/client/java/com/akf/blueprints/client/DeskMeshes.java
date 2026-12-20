@@ -24,9 +24,10 @@ public final class DeskMeshes {
 	private static final int LIMIT = 48;
 
 	/**
-	 * 組み立てた案：立体・大きさ・要るブロックの数の目安・要る材料（アイテムの ID → 数。多い順。R88）。
+	 * 組み立てた案：立体・大きさ・要るブロックの数の目安・要る材料（アイテムの ID → 数。多い順。R88）・
+	 * 中で敵がわく暗い床の数（R119）。
 	 */
-	public record Built(BlockMesh mesh, int width, int depth, int height, int blocks, Map<String, Integer> materials) {
+	public record Built(BlockMesh mesh, int width, int depth, int height, int blocks, Map<String, Integer> materials, int darkFloors) {
 	}
 
 	private record Key(Identifier kind, Identifier palette, int width, int depth, int height, Genome genome, List<BlueprintComponent> members,
@@ -78,6 +79,7 @@ public final class DeskMeshes {
 		BlockMesh mesh = BlockMesh.build(w, h, d, st::get);
 		Map<String, Integer> materials = java.util.Collections.unmodifiableMap(b.requiredMaterials());
 		int blocks = materials.values().stream().mapToInt(Integer::intValue).sum();
-		return Optional.of(new Built(mesh, w, d, h, blocks, materials));
+		int dark = com.akf.blueprints.core.layout.SealedLights.darkInside(b.layout());
+		return Optional.of(new Built(mesh, w, d, h, blocks, materials, dark));
 	}
 }

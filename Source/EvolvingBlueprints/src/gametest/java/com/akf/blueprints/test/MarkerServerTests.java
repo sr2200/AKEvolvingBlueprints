@@ -51,10 +51,14 @@ public class MarkerServerTests {
 	private static final BlockPos MARKER = new BlockPos(5, 2, 10);
 
 	private static BlueprintComponent blueprint() {
+		return blueprint(25);
+	}
+
+	private static BlueprintComponent blueprint(int seed) {
 		Definitions defs = Definitions.current();
 		KindDef kind = defs.kind(Identifier.fromNamespaceAndPath("ak_blueprints", "cottage")).orElseThrow();
 		PaletteDef palette = defs.palette(Identifier.fromNamespaceAndPath("ak_blueprints", "plains")).orElseThrow();
-		Genome genome = palette.specFor(kind.spec()).random(new SplittableRandom(25));
+		Genome genome = palette.specFor(kind.spec()).random(new SplittableRandom(seed));
 		return new BlueprintComponent(1, kind.id(), palette.id(), genome, new BlueprintComponent.SiteSize(9, 9, 12), "Marker test",
 				Optional.empty(), 0, List.of(), false);
 	}
@@ -168,6 +172,61 @@ public class MarkerServerTests {
 			}
 		}
 		helper.assertTrue(filled > 0, "no blocks under the ground layer");
+		helper.succeed();
+	}
+
+	/**
+	 * T119：改築（R120）。完成して印の消えた家のブロックに新しい設計図を使うと、印が前の場所に戻って改築になり、変わる所だけを数える。
+	 * 「元に戻す」で前の設計図に戻る。改築して完成すると、新しい設計図の家になり、家の記録も新しい設計図になる。
+	 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void renovationFlow(GameTestHelper helper) {
+		floor(helper);
+		BlueprintComponent bp = blueprint();
+		BlueprintComponent next = blueprint(26);
+		ServerPlayer survival = player(helper, GameType.SURVIVAL, bp);
+		ServerPlayer creative = player(helper, GameType.CREATIVE, bp);
+		new PlaceMarkerC2S(helper.absolutePos(ANCHOR), Direction.SOUTH).handle(survival);
+		helper.getBlockEntity(MARKER, BuildMarkerBlockEntity.class).buildButton(creative);
+		helper.assertBlockNotPresent(ModBlocks.BUILD_MARKER, MARKER);
+		var records = com.akf.blueprints.world.HouseRecords.get(helper.getLevel().getServer());
+		helper.assertTrue(records.at(helper.getLevel().dimension(), helper.absolutePos(ORIGIN.above())).isPresent(), "completed house was not remembered");
+
+		// 家のブロックに新しい設計図を使う → 印が戻り、改築になる
+		survival.setItemInHand(InteractionHand.MAIN_HAND, BlueprintItem.create(next));
+		new PlaceMarkerC2S(helper.absolutePos(ANCHOR.north(3)), Direction.SOUTH, helper.absolutePos(ANCHOR.above())).handle(survival);
+		helper.assertBlockPresent(ModBlocks.BUILD_MARKER, MARKER);
+		BuildMarkerBlockEntity marker = helper.getBlockEntity(MARKER, BuildMarkerBlockEntity.class);
+		helper.assertTrue(marker.renovating(), "not renovating");
+		helper.assertValueEqual(marker.previous(), bp, "previous blueprint");
+		helper.assertValueEqual(marker.blueprint(), next, "new blueprint");
+		helper.assertTrue(records.at(helper.getLevel().dimension(), helper.absolutePos(ORIGIN.above())).isEmpty(), "house record was not taken");
+		BuiltBlueprint nextBuilt = BuiltBlueprint.cached(next, Definitions.current()).orElseThrow();
+		int full = Progress.count(nextBuilt.rotated(BlueprintPlacer.rotationFor(Direction.SOUTH)).grid(), nextBuilt.resolver()::blockId, (x, y, z) -> null).total();
+		helper.assertTrue(marker.total() > 0 && marker.total() < full, "renovation counts " + marker.total() + " of " + full + " cells");
+		helper.assertTrue(marker.matched() < marker.total(), "renovation counted as done");
+		MarkerView view = marker.view(survival, null);
+		helper.assertTrue(view != null && view.previous().isPresent(), "marker screen does not show the renovation");
+
+		// 同じ設計図で右クリックしても何もしない（改築中なら新しい設計図だけ置きかえる）
+		helper.assertValueEqual(marker.renovate(next) == null, true, "re-renovating while renovating was refused");
+		helper.assertValueEqual(marker.previous(), bp, "previous blueprint changed while renovating");
+
+		// 元に戻す
+		marker.undoRenovation();
+		helper.assertTrue(!marker.renovating(), "still renovating after undo");
+		helper.assertValueEqual(marker.blueprint(), bp, "blueprint after undo");
+		helper.assertValueEqual(marker.matched(), marker.total(), "the old house does not match after undo");
+		helper.assertValueEqual(marker.renovate(bp), "message.ak_blueprints.renovate.same", "same blueprint");
+
+		// もう一度改築して、一度に建てる → 新しい設計図の家になる
+		helper.assertTrue(marker.renovate(next) == null, "renovation refused");
+		marker.buildButton(creative);
+		helper.assertBlockNotPresent(ModBlocks.BUILD_MARKER, MARKER);
+		Progress.Result r = BlueprintPlacer.progress(helper.getLevel(), helper.absolutePos(ORIGIN), nextBuilt, BlueprintPlacer.rotationFor(Direction.SOUTH));
+		helper.assertValueEqual(r.matched(), r.total(), "the renovated house does not match the new blueprint");
+		var house = records.at(helper.getLevel().dimension(), helper.absolutePos(ORIGIN.above()));
+		helper.assertTrue(house.isPresent() && house.get().blueprint().equals(next), "house record is not the new blueprint");
 		helper.succeed();
 	}
 

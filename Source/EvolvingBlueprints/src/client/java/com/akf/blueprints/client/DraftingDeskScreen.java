@@ -1625,6 +1625,8 @@ public class DraftingDeskScreen extends AbstractContainerScreen<DeskMenu> {
 				Component ease = Component.translatable(com.akf.blueprints.desk.BuildEase.key(kinds));
 				tip.add((floors > 0 ? Component.translatable("screen.ak_blueprints.desk.card.ease.floors", kinds, ease, floors)
 						: Component.translatable("screen.ak_blueprints.desk.card.ease", kinds, ease)).withStyle(ChatFormatting.GRAY));
+				// 中で敵がわく暗い床（R119）：中の明かりの無い家など
+				if (b.darkFloors() > 0) tip.add(Component.translatable("screen.ak_blueprints.desk.card.dark", b.darkFloors()).withStyle(ChatFormatting.GOLD));
 				// 要る材料（R88）：多い順に5つまで。大きくして右に一覧が出ている時は出さない
 				if (zoomed != i || materialPanelWidth() == 0) {
 					int n = 0;

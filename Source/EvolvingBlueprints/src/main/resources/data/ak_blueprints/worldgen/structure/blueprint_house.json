@@ -1,0 +1,7 @@
+{
+  "type": "ak_blueprints:blueprint_house",
+  "biomes": "#ak_blueprints:has_structure/blueprint_house",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {}
+}

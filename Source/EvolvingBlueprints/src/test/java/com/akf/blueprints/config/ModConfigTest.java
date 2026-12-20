@@ -10,7 +10,7 @@ class ModConfigTest {
 	void namesAreSnakeCase() {
 		String json = new ModConfig().toJson();
 		for (String key : new String[] {"candidate_count", "wild_candidate_chance", "min_difference", "min_visible_difference", "history_limit", "max_width", "max_depth", "max_height", "paper_cost",
-				"completion_ratio", "keep_marker_after_complete", "auto_build_speed", "marker_position", "ground_fill_depth", "favorite_limit", "sample_loot_chance", "ghost_opacity", "ghost_distance"}) {
+				"completion_ratio", "keep_marker_after_complete", "auto_build_speed", "marker_position", "ground_fill_depth", "favorite_limit", "sample_loot_chance", "world_houses", "ghost_opacity", "ghost_distance"}) {
 			assertTrue(json.contains("\"" + key + "\""), key + " in " + json);
 		}
 		assertFalse(json.contains("example"), json);

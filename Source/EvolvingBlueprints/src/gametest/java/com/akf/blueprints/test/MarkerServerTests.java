@@ -141,6 +141,44 @@ public class MarkerServerTests {
 	}
 
 	/**
+	 * T116：斜面に合わせる（R118）。敷地の下が空いていれば、印を置いた時に土台を下へ伸ばし、伸ばした所も数えて建てる。
+	 * 下が地面なら伸ばさない（{@link #autoBuildFlow}）。
+	 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void groundFillUnderSite(GameTestHelper helper) {
+		BlueprintComponent bp = blueprint();
+		ServerPlayer survival = player(helper, GameType.SURVIVAL, bp);
+		new PlaceMarkerC2S(helper.absolutePos(ANCHOR), Direction.SOUTH).handle(survival);
+		BuildMarkerBlockEntity marker = helper.getBlockEntity(MARKER, BuildMarkerBlockEntity.class);
+		BuiltBlueprint built = BuiltBlueprint.cached(bp, Definitions.current()).orElseThrow();
+		RoleGrid grid = built.rotated(BlueprintPlacer.rotationFor(Direction.SOUTH)).grid();
+		BlueprintPlacement p = marker.placement(built);
+		helper.assertTrue(p.origin().getY() < helper.absolutePos(ORIGIN).getY(), "ground was not filled over an empty space");
+		helper.assertValueEqual(p.height() - grid.height(), helper.absolutePos(ORIGIN).getY() - p.origin().getY(), "filled grid height");
+		helper.assertValueEqual(marker.origin(), helper.absolutePos(ORIGIN), "marker origin (ground layer) moved");
+		// クリエイティブで一度に建てると、地面の段の下（y = 0）にも土台が入る
+		ServerPlayer creative = player(helper, GameType.CREATIVE, bp);
+		marker.buildButton(creative);
+		helper.assertBlockNotPresent(ModBlocks.BUILD_MARKER, MARKER);
+		int filled = 0;
+		BlockPos rel = helper.relativePos(p.origin());
+		for (int x = 0; x < p.width(); x++) {
+			for (int z = 0; z < p.depth(); z++) {
+				if (!helper.getBlockState(new BlockPos(rel.getX() + x, ORIGIN.getY() - 1, rel.getZ() + z)).isAir()) filled++;
+			}
+		}
+		helper.assertTrue(filled > 0, "no blocks under the ground layer");
+		helper.succeed();
+	}
+
+	/** 敷地の下（y = 0）を石の地面にする。 */
+	private static void floor(GameTestHelper helper) {
+		for (int x = 0; x < 12; x++) {
+			for (int z = 0; z < 12; z++) helper.setBlock(new BlockPos(x, ORIGIN.getY() - 1, z), Blocks.STONE);
+		}
+	}
+
+	/**
 	 * T82：自動で建てる。材料の無いマスは飛ばして待ち（その段より上には進まない）、材料を入れると進み、違うブロックは壊して箱に入れ、全部の材料があれば完成する。
 	 * 速さは試しのあいだだけ 200 にする（設定の上は 20 だが、フィールドを直に書くと収めない）。
 	 */
@@ -148,10 +186,13 @@ public class MarkerServerTests {
 	public void autoBuildFlow(GameTestHelper helper) {
 		BlueprintComponent bp = blueprint();
 		ServerPlayer survival = player(helper, GameType.SURVIVAL, bp);
+		// 敷地の下は地面（土台を伸ばさない。R118）
+		floor(helper);
 		new PlaceMarkerC2S(helper.absolutePos(ANCHOR), Direction.SOUTH).handle(survival);
 		BuildMarkerBlockEntity marker = helper.getBlockEntity(MARKER, BuildMarkerBlockEntity.class);
 		BuiltBlueprint built = BuiltBlueprint.cached(bp, Definitions.current()).orElseThrow();
 		RoleGrid grid = built.rotated(BlueprintPlacer.rotationFor(Direction.SOUTH)).grid();
+		helper.assertValueEqual(marker.placement(built).origin(), helper.absolutePos(ORIGIN), "ground was filled on a flat site");
 		Map<String, Integer> required = MaterialCount.required(grid, built.resolver()::itemId);
 
 		// 敷地の角に違うブロック（壊すと金ブロックが落ちる）

@@ -3268,4 +3268,4 @@ Trade Expansion の設計書（`../AkTradeExpansionMod/docs/trade-mod-design.md`
 | T113 | 家具：段階ごとに置く物が増える。扉・出入口・階段・はしごの前をふさがない。家具を置いても全部の部屋に行ける（`InteriorTest`） | 単体 | R115・R116 |
 | T114 | 床の模様と中の明かりが、部屋の中だけに置かれる（`InteriorTest`） | 単体 | R114 |
 | T115 | 折り返し階段：入る広さなら折り返し、入らなければまっすぐ・はしご。2階へ歩いて行ける（`InteriorTest`） | 単体 | R117 |
-| T116 | 斜面：伸ばす深さが下の地形と設定の上で決まる。高床は柱の列だけ。広げた格子の大きさ（`GroundFillTest`） | 単体 | R118 |
+| T116 | 斜面：伸ばす深さが下の地形と設定の上で決まる。高床は柱の列だけ。広げた格子の大きさ（`GroundFillTest`）。印を置くと空いた所へ土台を伸ばし、地面の上では伸ばさない（`MarkerServerTests.groundFillUnderSite`・`autoBuildFlow`） | 単体・サーバー | R118 |

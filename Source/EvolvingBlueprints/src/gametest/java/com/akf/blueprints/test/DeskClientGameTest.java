@@ -92,12 +92,19 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("desk_screen_next");
 
 			// 案の比較（R56、段階12e）：掛け合わせの案を親と並べる。親を切りかえ、Esc で閉じる
+			// 比べる表示は親が無いと開かない。親と2つ目の親の届いた中身を待つ（たまに開かなかった。2026-12-06）
+			context.waitFor(c -> c.player.containerMenu instanceof DeskMenu m && m.view() != null && m.view().parent() != null
+					&& m.view().secondParent() != null, 100);
 			context.runOnClient(c -> {
 				if (c.player.containerMenu instanceof DeskMenu m && m.view().secondParent() == null) throw new AssertionError("no second parent after crossing");
 				// 段階15 から、1枠目は一番高い評価の案を残す。掛け合わせの案は 2枠目から（R78）
 				if (m(c).view().origin(1) != com.akf.blueprints.core.evolve.Origin.CROSSED) throw new AssertionError("slot 2 is not crossed");
 				call(c.gui.screen(), "openCompare", 1);
-				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != 1) throw new AssertionError("compare view did not open");
+				if ((int) field(c.gui.screen(), "compareSlot", Integer.class) != 1) {
+					var v = m(c).view();
+					throw new AssertionError("compare view did not open: parent=" + (v.parent() != null) + " origin=" + v.origin(1) + " candidates="
+							+ v.candidates().size() + " screen=" + c.gui.screen().getClass().getSimpleName());
+				}
 			});
 			context.waitTicks(3);
 			context.takeScreenshot("desk_compare");

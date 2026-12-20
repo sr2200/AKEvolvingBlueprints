@@ -455,7 +455,7 @@
 	"default_site": {
 		"width": 11,
 		"depth": 11,
-		"height": 12
+		"height": 16
 	},
 	"max_site": {
 		"width": 31,

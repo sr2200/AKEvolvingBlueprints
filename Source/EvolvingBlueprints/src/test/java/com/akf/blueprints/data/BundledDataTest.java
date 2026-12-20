@@ -165,7 +165,7 @@ class BundledDataTest {
 	@Test
 	void cottageDefaultsToALargerSite() {
 		KindDef cottage = TestDefinitions.bundled().definitions().kind(net.minecraft.resources.Identifier.fromNamespaceAndPath("ak_blueprints", "cottage")).orElseThrow();
-		assertEquals(new Site(11, 11, 12), cottage.defaultSite());
+		assertEquals(new Site(11, 11, 16), cottage.defaultSite());
 		GeneSpec width = cottage.spec().gene("width").orElseThrow();
 		assertEquals(1, width.weight(5));
 		assertEquals(2, width.weight(7));

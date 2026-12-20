@@ -27,7 +27,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FlowerPotBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BellAttachType;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
@@ -44,6 +47,8 @@ public class PaletteResolver {
 	public static final String WATER_BUCKET = "minecraft:water_bucket";
 	/** 耕した土に要るアイテム（土を置いて耕す。段階12）。 */
 	public static final String DIRT = "minecraft:dirt";
+	/** 鉢植えに要るアイテム（段階27）。 */
+	public static final String FLOWER_POT = "minecraft:flower_pot";
 	private final Map<String, MaterialDef> materials = new HashMap<>();
 	private final MaterialDef wall;
 	private final Map<Slot, Block> decorations = new EnumMap<>(Slot.class);
@@ -178,6 +183,22 @@ public class PaletteResolver {
 			case PATH -> block("road_mat", Shape.BLOCK);
 			case BASE_STAIR -> stairs("base_mat", facing, Corner.STRAIGHT);
 			case WINDOW_FRAME -> block("trim_mat", Shape.BLOCK);
+			// 段階27（R114〜R116、design.md 2.32）
+			case FLOOR_ACCENT -> block("accent", Shape.BLOCK);
+			case CARPET -> (accentDye != null ? Blocks.CARPET.pick(accentDye) : decorations.get(Slot.CARPET)).defaultBlockState();
+			case FURN_BED_FOOT -> bed(facing, BedPart.FOOT);
+			case FURN_BED_HEAD -> bed(facing, BedPart.HEAD);
+			case FURN_CRAFTING -> Blocks.CRAFTING_TABLE.defaultBlockState();
+			case FURN_CHEST -> facing(Blocks.CHEST, facing);
+			case FURN_BARREL -> Blocks.BARREL.defaultBlockState().trySetValue(BlockStateProperties.FACING, Direction.UP);
+			case FURN_BOOKSHELF -> Blocks.BOOKSHELF.defaultBlockState();
+			case FURN_LECTERN -> facing(Blocks.LECTERN, facing);
+			case FURN_POT -> decorations.get(Slot.POT).defaultBlockState();
+			case FURN_TABLE -> block("frame", Shape.SLAB).trySetValue(BlockStateProperties.SLAB_TYPE, SlabType.TOP);
+			case FURN_CHAIR -> stairs("frame", facing, Corner.STRAIGHT);
+			case FURN_CAULDRON -> Blocks.CAULDRON.defaultBlockState();
+			case FURN_COMPOSTER -> Blocks.COMPOSTER.defaultBlockState();
+			case FURN_SMOKER -> facing(Blocks.SMOKER, facing);
 		};
 	}
 
@@ -189,11 +210,12 @@ public class PaletteResolver {
 
 	/** マスに要るアイテムの ID（要る材料の数え方用）。扉の上の半分・空気・残す所は null。水は水バケツ（design.md 2.16）。 */
 	public String itemId(Cell cell) {
-		if (cell.role() == BuildingRole.DOOR_UPPER) return null;
+		if (cell.role() == BuildingRole.DOOR_UPPER || cell.role() == BuildingRole.FURN_BED_HEAD) return null; // ベッドは1つで2マス
 		if (cell.role() == BuildingRole.WATER) return WATER_BUCKET;
 		if (cell.role() == BuildingRole.FARMLAND) return DIRT; // 土を置いて耕す
 		BlockState s = state(cell);
 		if (s == null || s.isAir()) return null;
+		if (s.getBlock() instanceof FlowerPotBlock) return FLOWER_POT; // 鉢植え（R115）は植木鉢（植える物は数えない）
 		Item item = s.getBlock().asItem();
 		return item == Items.AIR ? null : BuiltInRegistries.ITEM.getKey(item).toString();
 	}
@@ -246,6 +268,12 @@ public class PaletteResolver {
 		return m.getOrBlock(Shape.STAIRS).defaultBlockState()
 				.trySetValue(BlockStateProperties.HORIZONTAL_FACING, facing)
 				.trySetValue(BlockStateProperties.STAIRS_SHAPE, shape(corner));
+	}
+
+	/** ベッド（R115）：{@code facing} は足から頭への向き。差し色があれば差し色の色。 */
+	private BlockState bed(Direction facing, BedPart part) {
+		Block b = accentDye != null ? Blocks.BED.pick(accentDye) : decorations.get(Slot.BED);
+		return b.defaultBlockState().trySetValue(BlockStateProperties.HORIZONTAL_FACING, facing).trySetValue(BlockStateProperties.BED_PART, part);
 	}
 
 	/** 扉は外から置いた時と同じく、中を向く。蝶番は左。 */

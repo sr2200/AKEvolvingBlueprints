@@ -38,6 +38,11 @@ public enum ShapeClass {
 		if (!(role instanceof BuildingRole r)) return role.solid() ? FULL : EMPTY;
 		return switch (r) {
 			case AIR, KEEP, WATER, CROP -> EMPTY;
+			// 家具（R115）：取り込んだブロックの形（{@code BlockShapes}）と同じにする
+			case FURN_CRAFTING, FURN_BOOKSHELF, FURN_BARREL, FURN_SMOKER -> FULL;
+			case FURN_TABLE -> SLAB;
+			case FURN_CHAIR -> STAIR;
+			case CARPET, FURN_BED_FOOT, FURN_BED_HEAD, FURN_CHEST, FURN_LECTERN, FURN_POT, FURN_CAULDRON, FURN_COMPOSTER -> DECOR;
 			case ROOF, ROOF_TRIM, BRACKET, STAIR, DECOR_SILL, DECOR_POST_BASE, ARCH, BASE_STAIR -> STAIR;
 			case ROOF_EDGE, ROOF_TRIM_EDGE -> SLAB;
 			case WINDOW -> WINDOW;

@@ -60,5 +60,39 @@
 	"furnace": [
 		"minecraft:blast_furnace",
 		"minecraft:smoker"
-	]
+	],
+	"bed": [
+		"minecraft:gray_bed",
+		"minecraft:white_bed"
+	],
+	"carpet": [
+		"minecraft:gray_carpet",
+		"minecraft:light_gray_carpet"
+	],
+	"pot": [
+		"minecraft:potted_azalea_bush",
+		"minecraft:potted_fern"
+	],
+	"furniture": {
+		"small": [
+			{"item": "bookshelf", "place": "wall"},
+			{"item": "pot", "place": "corner"}
+		],
+		"rooms": {
+			"kitchen": [
+				{"item": "smoker", "place": "wall"},
+				{"item": "furnace", "place": "wall"},
+				{"item": "crafting_table", "place": "wall"},
+				{"item": "table", "place": "center"}
+			],
+			"study": [
+				{"item": "bookshelf", "place": "wall", "count": 2},
+				{"item": "table", "place": "center"}
+			],
+			"storage": [
+				{"item": "chest", "place": "wall", "count": 2},
+				{"item": "barrel", "place": "corner"}
+			]
+		}
+	}
 }

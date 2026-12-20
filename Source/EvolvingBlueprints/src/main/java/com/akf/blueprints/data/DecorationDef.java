@@ -1,5 +1,6 @@
 package com.akf.blueprints.data;
 
+import com.akf.blueprints.core.layout.FurnitureSet;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -12,19 +13,22 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * 飾り（{@code ak_blueprints/decoration/<id>.json}、design.md 7.4）。飾りの役割ごとのブロックの候補。
+ * 飾り（{@code ak_blueprints/decoration/<id>.json}、design.md 7.4）。飾りの役割ごとのブロックの候補と、家具の組（R116）。
  *
- * @param id     飾りの ID
- * @param blocks 飾りの役割 → 候補（空のものは入れない）
+ * @param id        飾りの ID
+ * @param blocks    飾りの役割 → 候補（空のものは入れない）
+ * @param furniture 家具の組（書いていなければ同梱の既定）
  */
-public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
+public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks, FurnitureSet furniture) {
 	/** 飾りの役割。JSON の項目名は小文字。 */
 	public enum Slot {
 		PLANTER, WINDOW_BOX, LIGHT, BANNER, CHIMNEY, LADDER,
 		/** 段階11 で足した（design.md 7.4）。 */
 		LAMP, CHAIN, BEACON, HAY, SAIL, AWNING, GOODS,
 		/** 段階12 で足した（design.md 2.17・7.4）。 */
-		LEAVES, SIGN, CLOCK, CROP, FURNACE;
+		LEAVES, SIGN, CLOCK, CROP, FURNACE,
+		/** 段階27 で足した（R115、design.md 2.32）。 */
+		BED, CARPET, POT;
 
 		public String key() {
 			return name().toLowerCase(Locale.ROOT);
@@ -70,12 +74,20 @@ public record DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
 				case CLOCK -> Blocks.TARGET;
 				case CROP -> Blocks.WHEAT;
 				case FURNACE -> Blocks.FURNACE;
+				case BED -> Blocks.BED.pick(DyeColor.RED);
+				case CARPET -> Blocks.CARPET.pick(DyeColor.RED);
+				case POT -> Blocks.POTTED_POPPY;
 			};
 		}
 	}
 
 	/** 飾りの無い材料の組が使う、空の飾り。 */
 	public static final DecorationDef NONE = new DecorationDef(Identifier.fromNamespaceAndPath("ak_blueprints", "none"), Map.of());
+
+	/** 家具の組を書いていない飾り。 */
+	public DecorationDef(Identifier id, Map<Slot, List<Block>> blocks) {
+		this(id, blocks, FurnitureSet.DEFAULT);
+	}
 
 	public DecorationDef {
 		EnumMap<Slot, List<Block>> copy = new EnumMap<>(Slot.class);

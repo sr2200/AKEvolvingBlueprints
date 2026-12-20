@@ -30,8 +30,13 @@ public final class Presets {
 				.weights("roof_shape").weights("chimney") // 小屋のらしさ（R75）の出やすさは受け継がない
 				.fix("wing_count", 0).drop("wing1_side", "wing2_side", "wing1_size", "wing2_size", "wing1_pos", "wing2_pos", "wing1_reach", "wing2_reach")
 				.fix("attach_kind", 0)
-				.fix("bay_window", 0);
+				.fix("bay_window", 0)
+				.drop(INTERIOR_GENES);
 	}
+
+	/** 内装・部屋割り・斜面の遺伝子（段階27）。最初は小屋だけに入れるので、使い回しの種類からは外す（design.md 2.32）。 */
+	static final String[] INTERIOR_GENES = {"floor_pattern", "inner_light", "interior_level", "room_theme", "rooms", "partition_dir", "stair_shape",
+			"ground_fill"};
 
 	/**
 	 * 和風の種類の元（R93〜R97 のらしさ、design.md 2.27）：急な屋根と付け根を上げた屋根は出にくく、屋根の上限と深い妻側の出は出やすい。

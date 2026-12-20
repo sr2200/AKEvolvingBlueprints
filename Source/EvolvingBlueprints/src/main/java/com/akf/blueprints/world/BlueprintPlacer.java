@@ -2,6 +2,7 @@ package com.akf.blueprints.world;
 
 import com.akf.blueprints.core.build.BlockLookup;
 import com.akf.blueprints.core.build.Progress;
+import com.akf.blueprints.core.layout.GroundFill;
 import com.akf.blueprints.core.layout.Layout;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import com.akf.blueprints.core.shared.grid.Rotation;
@@ -57,9 +58,11 @@ public final class BlueprintPlacer {
 
 	/** 一度に建てる。{@code AIR} の所は空気にし、{@code KEEP} の所は触らない。 */
 	public static Placed place(Level level, BlockPos origin, BuiltBlueprint built, Rotation rotation) {
-		Layout layout = built.rotated(rotation);
-		RoleGrid grid = layout.grid();
-		PaletteResolver resolver = built.resolver();
+		return place(level, origin, built.rotated(rotation).grid(), built.resolver());
+	}
+
+	/** 一度に建てる（回した後の格子。土台を伸ばした格子も。R118）。 */
+	public static Placed place(Level level, BlockPos origin, RoleGrid grid, PaletteResolver resolver) {
 		List<BlockPos> connecting = new ArrayList<>();
 		int[] count = {0};
 		grid.forEach((x, y, z, cell) -> {
@@ -127,8 +130,31 @@ public final class BlueprintPlacer {
 
 	/** 世界のブロックが設計図と合っているかを数える（design.md 2.8 の数え方）。 */
 	public static Progress.Result progress(Level level, BlockPos origin, BuiltBlueprint built, Rotation rotation) {
-		RoleGrid grid = built.rotated(rotation).grid();
-		return Progress.count(grid, built.resolver()::blockId, lookup(level, origin));
+		return progress(level, origin, built.rotated(rotation).grid(), built.resolver());
+	}
+
+	/** 世界のブロックが、回した後の格子と合っているかを数える。 */
+	public static Progress.Result progress(Level level, BlockPos origin, RoleGrid grid, PaletteResolver resolver) {
+		return Progress.count(grid, resolver::blockId, lookup(level, origin));
+	}
+
+	/**
+	 * 斜面に合わせる（R118）：回した後の格子 {@code grid} を {@code origin}（地面の段の北西の角）に置く時の、列ごとの土台を伸ばす深さ。
+	 * 設定 {@code ground_fill_depth} まで。世界の外・読み込まれていない所は伸ばさない。
+	 */
+	public static int[] groundFill(BlockGetter level, BlockPos origin, RoleGrid grid, boolean stilts, int maxDepth) {
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		return GroundFill.depths(grid, (x, depth, z) -> {
+			pos.setWithOffset(origin, x, -depth, z);
+			if (level.isOutsideBuildHeight(pos)) return false;
+			BlockState s = level.getBlockState(pos);
+			return s.isAir() || s.canBeReplaced() || !s.getFluidState().isEmpty();
+		}, maxDepth, stilts);
+	}
+
+	/** 高床の柱（遺伝子 {@code ground_fill} が 1。R118）か。 */
+	public static boolean stilts(BuiltBlueprint built) {
+		return built.genome().get("ground_fill", 0) == 1;
 	}
 
 	/** 流れている水の ID（ブロックの ID は水源と同じ {@code minecraft:water} なので、数える時だけ分ける。design.md 2.16）。 */

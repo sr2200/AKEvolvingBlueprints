@@ -65,5 +65,17 @@
 	"furnace": [
 		"minecraft:furnace",
 		"minecraft:smoker"
+	],
+	"bed": [
+		"minecraft:green_bed",
+		"minecraft:lime_bed"
+	],
+	"carpet": [
+		"minecraft:green_carpet",
+		"minecraft:lime_carpet"
+	],
+	"pot": [
+		"minecraft:potted_jungle_sapling",
+		"minecraft:potted_bamboo"
 	]
 }

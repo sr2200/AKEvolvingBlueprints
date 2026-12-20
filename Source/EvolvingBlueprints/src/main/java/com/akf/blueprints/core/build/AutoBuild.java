@@ -55,7 +55,7 @@ public final class AutoBuild {
 				return;
 			}
 			String item = MaterialCount.item(cell, itemOf);
-			out.add(new Step(x, y, z, cell, Kind.PLACE, item, !empty, item == null && cell.role() == BuildingRole.DOOR_UPPER));
+			out.add(new Step(x, y, z, cell, Kind.PLACE, item, !empty, item == null && (cell.role() == BuildingRole.DOOR_UPPER || cell.role() == BuildingRole.FURN_BED_HEAD)));
 		});
 		return out;
 	}

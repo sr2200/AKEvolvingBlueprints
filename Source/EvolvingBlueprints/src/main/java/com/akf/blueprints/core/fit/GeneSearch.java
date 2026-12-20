@@ -50,7 +50,7 @@ public final class GeneSearch {
 			locked = Set.copyOf(locked);
 		}
 
-		public static final Settings DEFAULT = new Settings(3000, 0.98, 15, 4, 2, Set.of("materials"));
+		public static final Settings DEFAULT = new Settings(3000, 0.98, 15, 4, 2, Set.of("materials", "interior")); // 内装（段階27）は探さない
 
 		public Settings withBudget(int n) {
 			return new Settings(n, stop, wild, keep, minDifference, locked);
@@ -139,6 +139,10 @@ public final class GeneSearch {
 		for (int i = 0; i < settings.wild(); i++) {
 			Genome g = spec.random(random);
 			for (String n : measured) if (start.has(n)) g = g.with(n, start.get(n, 0));
+			// 変えないまとまり（材料のほか）は、始めの案の値のまま（内装の仕切りなどが形に入らないように。段階27）
+			for (GeneSpec d : spec.genes()) {
+				if (settings.locked().contains(d.group()) && !d.group().equals("materials")) g = g.with(d.name(), start.get(d.name(), d.defaultValue()));
+			}
 			climbers.add(evaluate(g));
 		}
 		// 山を登るのは、始めの案のうち点の高い物だけ（数が多いと、1つずつが浅くしか登れない）

@@ -52,7 +52,8 @@ class GeneSearchTest {
 		double[] scores = new double[CASES];
 		int width = 0, depth = 0, floors = 0, roof = 0;
 		for (int i = 0; i < CASES; i++) {
-			Genome g = b.defaultSpec().random(r).with("attach_kind", 0);
+			// 内装（段階27）は探さないので、探す建物も内装なし
+			Genome g = b.defaultSpec().random(r).with("attach_kind", 0).with("interior_level", 0).with("rooms", 1).with("inner_light", 0);
 			Found f = search(b, g, shape(b, g, SITE), i);
 			scores[i] = f.outcome().best();
 			HousePlan want = Layouts.COTTAGE.plan(g, SITE, MaterialLookup.NONE, new ArrayList<>());

@@ -681,6 +681,19 @@
 - [x] `DeskClientGameTest` に足す（T110）
 - [ ] ゲームの中で、ドラッグと Shift＋クリックが思ったとおりに動くか、GUI の大きさを変えても上の段のボタンが重ならないか確かめる
 
+## 段階27：内装・部屋割り・斜面（R114〜R118、design.md 2.32。版は未定）
+
+2026-12-20 にユーザーが ideas.md の I6〜I10 を進めると決めた。ブランチ `feature/stage27-interior`。最初は小屋だけ。Q80〜Q85 は【案】で作り、遊んで直す。
+
+- [x] 27a：床の模様・中の明かり（R114）。遺伝子 `floor_pattern`・`inner_light`、役割 `FLOOR_ACCENT`・`CARPET`
+- [x] 27b：内装の段階と家具（R115）。まとまり `interior`、遺伝子 `interior_level`、家具の役割、`Interior.furnish`
+- [x] 27c：部屋の役割と家具の組（R116）。飾りの `furniture`・`bed`・`carpet`・`pot`、遺伝子 `room_theme`、同梱の飾りに書く
+- [x] 27d：部屋割りと階段の形（R117）。遺伝子 `rooms`・`partition_dir`・`stair_shape`、仕切り、折り返し階段
+- [x] 27e：斜面に合わせる（R118）。`GroundFill`、印に覚える、持った時の半透明、遺伝子 `ground_fill`、設定 `ground_fill_depth`
+- [x] 言語ファイル・案の説明・README・`src/dist/README.txt`・`CHANGES*.md`
+- [x] 単体テスト T111〜T116（`InteriorTest`・`GroundFillTest`）
+- [ ] ゲームの中で、家具・部屋割り・折り返し階段・斜面と高床を見て直す（`gradlew runClient`）。Q80〜Q85 を決める
+
 ## 0.4.0 の公開
 
 入るもの：段階19（R84・R87）・段階20（R85・R86）・段階21（R88・R89）・段階26（R113）・段階22（R90〜R92、AK Trade Expansion 0.6.0 以上との連携）と、扉のすぐ横に窓を置かない・屋根裏など入れない所に明かりを置く直し（PR #15）。版は中を上げる（`release.bat minor`）。設定 `allow_instant_build` は無くなった（段階20）。

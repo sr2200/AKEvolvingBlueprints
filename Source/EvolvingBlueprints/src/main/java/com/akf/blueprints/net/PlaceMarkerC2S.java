@@ -8,6 +8,7 @@ import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintItem;
 import com.akf.blueprints.registry.ModBlocks;
 import com.akf.blueprints.world.BlueprintPlacement;
+import com.akf.blueprints.world.BlueprintPlacer;
 import com.akf.blueprints.world.BuiltBlueprint;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -63,7 +64,10 @@ public record PlaceMarkerC2S(BlockPos anchor, Direction front) implements Custom
 		}
 		level.setBlock(pos, ModBlocks.BUILD_MARKER.defaultBlockState(), Block.UPDATE_ALL);
 		if (level.getBlockEntity(pos) instanceof BuildMarkerBlockEntity marker) {
-			marker.setup(bp, placement, player.getUUID());
+			// 斜面に合わせる（R118）：今の地形で、敷地の下の低い所へ土台を伸ばす深さを決める
+			int[] fill = BlueprintPlacer.groundFill(level, placement.origin(), built.get().rotated(placement.rotation()).grid(),
+					BlueprintPlacer.stilts(built.get()), ModConfig.get().groundFillDepth);
+			marker.setup(bp, placement, player.getUUID(), fill);
 			marker.countAndCheck();
 		}
 		SoundEvents.WOOD.placeSound().ifPresent(sound -> level.playSound(null, pos, sound.value(), SoundSource.BLOCKS, 1.0F, 1.0F));

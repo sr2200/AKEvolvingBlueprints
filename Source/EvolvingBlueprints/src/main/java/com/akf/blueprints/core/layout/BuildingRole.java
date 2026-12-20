@@ -109,7 +109,42 @@ public enum BuildingRole implements Role {
 	BASE_STAIR(true, false, true, false),
 	// ---- 2026-12-08 に足した役割（後ろに足すだけにする） ----
 	/** 窓の額縁（R57 の「窓を下げる」。窓のまわりの壁の外。材料 {@code trim_mat} の全部のブロック）。 */
-	WINDOW_FRAME(true, false, true, false);
+	WINDOW_FRAME(true, false, true, false),
+	// ---- 段階27 で足した役割（R114〜R116、design.md 2.32。後ろに足すだけにする） ----
+	/** 床の模様の2つ目の色（材料 {@code accent} の全部のブロック）。 */
+	FLOOR_ACCENT(true, false, true, false),
+	/** じゅうたん（飾り {@code carpet}。差し色があればその色）。通れる。 */
+	CARPET(false, true, false, false),
+	/** ベッドの足の方（飾り {@code bed}）。向きは頭の方。 */
+	FURN_BED_FOOT(true, false, false, false),
+	/** ベッドの頭の方。向きは頭の方（足から頭へ）。 */
+	FURN_BED_HEAD(true, false, false, false),
+	FURN_CRAFTING(true, false, true, false),
+	/** チェスト（中は空）。向きは前。 */
+	FURN_CHEST(true, false, true, false),
+	FURN_BARREL(true, false, true, false),
+	FURN_BOOKSHELF(true, false, true, false),
+	/** 書見台。向きは前。 */
+	FURN_LECTERN(true, false, true, false),
+	/** 鉢植え（飾り {@code pot}）。 */
+	FURN_POT(true, false, false, false),
+	/** テーブル（材料 {@code frame} の上のハーフブロック）。 */
+	FURN_TABLE(true, false, true, false),
+	/** 椅子（材料 {@code frame} の階段）。向きは背もたれの方（高い方）。 */
+	FURN_CHAIR(true, false, true, false),
+	FURN_CAULDRON(true, false, true, false),
+	FURN_COMPOSTER(true, false, true, false),
+	/** 燻製器。向きは前。 */
+	FURN_SMOKER(true, false, true, false);
+
+	/** 家具（R115。家具の役割と、かまど）。 */
+	public boolean furniture() {
+		return switch (this) {
+			case FURN_BED_FOOT, FURN_BED_HEAD, FURN_CRAFTING, FURN_CHEST, FURN_BARREL, FURN_BOOKSHELF, FURN_LECTERN, FURN_POT, FURN_TABLE,
+					FURN_CHAIR, FURN_CAULDRON, FURN_COMPOSTER, FURN_SMOKER -> true;
+			default -> false;
+		};
+	}
 
 	/** 古びる前の役割（古びた役割でなければ、この役割）。 */
 	public BuildingRole fresh() {
@@ -181,7 +216,8 @@ public enum BuildingRole implements Role {
 			case ROOF, ROOF_EDGE, ROOF_TOP -> "roof_mat";
 			case ROOF_TRIM, ROOF_TRIM_EDGE, ROOF_TRIM_TOP, BRACKET, DECOR_SILL, WHEEL, WINDOW_FRAME -> "trim_mat";
 			case WINDOW -> "glass";
-			case ACCENT, ACCENT_AGED -> "accent";
+			case ACCENT, ACCENT_AGED, FLOOR_ACCENT -> "accent";
+			case FURN_TABLE, FURN_CHAIR -> "frame";
 			default -> null;
 		};
 	}

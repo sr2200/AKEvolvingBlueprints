@@ -46,6 +46,8 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 	public static final String ID = "cottage";
 	/** 付ける物のまとまり。 */
 	public static final String ATTACHMENT = "attachment";
+	/** 内装のまとまり（段階27、R115）。 */
+	public static final String INTERIOR = "interior";
 
 	/** 形が決まるまでの直す決まり。 */
 	public static final Fixer<HousePlan> SHAPE_RULES = new Fixer<>(List.of(
@@ -127,7 +129,16 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 			GeneSpec.of("attach_size", ATTACHMENT, 0, 2, 0).withActiveIf(ATTACHED),
 			GeneSpec.of("attach_height", ATTACHMENT, 0, 2, 0).withActiveIf(ATTACHED),
 			new GeneSpec("attach_style", ATTACHMENT, 0, 2, 0, true).withActiveIf(ATTACHED),
-			new GeneSpec("attach_roof", ATTACHMENT, 0, 2, 0, true).withActiveIf(ATTACHED))));
+			new GeneSpec("attach_roof", ATTACHMENT, 0, 2, 0, true).withActiveIf(ATTACHED),
+			// 段階27（R114〜R118、design.md 2.32）。前の版の設計図はこれらが無く既定（今と同じ形）
+			new GeneSpec("floor_pattern", "decoration", 0, 3, 0, false, List.of(3, 1, 1, 1)),
+			new GeneSpec("inner_light", "decoration", 0, 3, 0, false, List.of(1, 2, 2, 2)),
+			new GeneSpec("interior_level", INTERIOR, 0, 3, 0, false, List.of(2, 1, 2, 2)),
+			GeneSpec.of("room_theme", INTERIOR, 0, 3, 0).withActiveIf(new GeneSpec.ActiveIf("interior_level", 3)),
+			new GeneSpec("rooms", INTERIOR, 1, 4, 1, false, List.of(3, 2, 2, 1)),
+			new GeneSpec("partition_dir", INTERIOR, 0, 1, 0, true).withActiveIf(new GeneSpec.ActiveIf("rooms", 2)),
+			new GeneSpec("stair_shape", INTERIOR, 0, 1, 0, false, List.of(2, 1)).withActiveIf(new GeneSpec.ActiveIf("floors", 2)),
+			new GeneSpec("ground_fill", "shape", 0, 1, 0, false, List.of(3, 1)))));
 
 	private final List<Attachment> attachments;
 
@@ -237,7 +248,9 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 
 		// 階段・はしご。上り口（東の壁の内側の1マス）を空けて、その西から上がる。
 		// いちばん上の段は2階の床と同じ高さ（床の代わり）にし、上りも下りもジャンプしないで済むようにする
-		if (p.stairs) {
+		if (p.switchback) {
+			switchbackStairs(g, p);
+		} else if (p.stairs) {
 			int y1 = p.floorY(1);
 			for (int i = 0; i <= h; i++) {
 				int sx = x1 - 2 - i;
@@ -409,6 +422,10 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		// 窓を下げる（R57。2026-12-08 に、ガラスを部屋の側へ動かす形から、外に額縁を付ける形にした）
 		if (p.recessWindows()) for (Window w : p.windows) if (w != bay) frameWindow(g, p, w);
 
+		// 仕切り・床の模様・家具・中の明かり（段階27、R114〜R117）。遺伝子が既定なら何もしない
+		fixes = new ArrayList<>(fixes);
+		Interior.apply(g, p, fixes);
+
 		// はり付ける壁の無い明かり・旗を取る（窓の前の松明など）
 		DecorSupport.prune(g);
 
@@ -450,6 +467,34 @@ public final class HouseLayout implements LayoutBuilder, Graft {
 		if (p.yard()) yard(g, p);
 		Roof.matchVanilla(g);
 		return new Layout(g, new Pos(dx, f + 1, dz + 1), rooms, inside, p.materials, fixes);
+	}
+
+	/**
+	 * 折り返し階段（R117、design.md 2.32）：上り口（東の壁の内側の奥の隅）から奥の壁に沿って西へ {@code m} 段、踊り場（奥から2列）、
+	 * 1つ前の列を東へ上がり、いちばん上の段は2階の床の高さ。頭がぶつかる所の2階の床は空ける。
+	 */
+	private static void switchbackStairs(RoleGrid g, HousePlan p) {
+		int f = p.foundation, h = p.floorHeight, y1 = p.floorY(1), x1 = p.x1(), z0 = p.z0();
+		int m = p.switchbackRun();
+		List<int[]> steps = new ArrayList<>();
+		for (int i = 0; i < m; i++) {
+			g.set(x1 - 2 - i, f + 1 + i, z0 + 1, Cell.of(STAIR, Dir.WEST));
+			steps.add(new int[] {x1 - 2 - i, f + 1 + i, z0 + 1});
+		}
+		int xl = x1 - 2 - m, yl = f + 1 + m;
+		for (int z = z0 + 1; z <= z0 + 2; z++) {
+			g.set(xl, yl, z, FLOOR);
+			steps.add(new int[] {xl, yl, z});
+		}
+		for (int j = 0; yl + 1 + j <= y1; j++) {
+			g.set(xl + 1 + j, yl + 1 + j, z0 + 2, Cell.of(STAIR, Dir.EAST));
+			steps.add(new int[] {xl + 1 + j, yl + 1 + j, z0 + 2});
+		}
+		// 頭の上：立つ所から3マス（跳ぶ分も）に2階の床があれば空ける（いちばん上の段は床の代わりなので除く）
+		for (int[] s : steps) {
+			int stand = s[1] + 1;
+			if (s[1] < y1 && y1 >= stand && y1 <= stand + 2 && g.role(s[0], y1, s[2]) != STAIR) g.set(s[0], y1, s[2], AIR);
+		}
 	}
 
 	/**

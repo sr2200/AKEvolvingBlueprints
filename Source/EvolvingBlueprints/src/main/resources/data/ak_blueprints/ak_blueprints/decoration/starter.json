@@ -57,5 +57,41 @@
 	],
 	"furnace": [
 		"minecraft:furnace"
-	]
+	],
+	"bed": [
+		"minecraft:white_bed"
+	],
+	"carpet": [
+		"minecraft:white_carpet"
+	],
+	"pot": [
+		"minecraft:potted_dandelion",
+		"minecraft:potted_poppy"
+	],
+	"furniture": {
+		"small": [
+			{"item": "barrel", "place": "corner"},
+			{"item": "pot", "place": "corner"}
+		],
+		"rooms": {
+			"bedroom": [
+				{"item": "bed", "place": "wall"},
+				{"item": "chest", "place": "wall"}
+			],
+			"kitchen": [
+				{"item": "furnace", "place": "wall"},
+				{"item": "crafting_table", "place": "wall"},
+				{"item": "table", "place": "center"}
+			],
+			"study": [
+				{"item": "barrel", "place": "corner"},
+				{"item": "chest", "place": "wall"}
+			],
+			"storage": [
+				{"item": "chest", "place": "wall", "count": 2},
+				{"item": "barrel", "place": "corner", "count": 2},
+				{"item": "composter", "place": "corner"}
+			]
+		}
+	}
 }

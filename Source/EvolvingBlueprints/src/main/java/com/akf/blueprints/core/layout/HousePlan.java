@@ -17,6 +17,8 @@ import java.util.TreeSet;
 public final class HousePlan extends BuildingPlan {
 	public static final int MIN_BODY = 4;
 	public static final int MIN_FLOOR_HEIGHT = 3;
+	/** 階の数の上（マンション・ビルの 10階。小屋などは種類のデータの範囲で 4階まで。Q45）。 */
+	public static final int MAX_FLOORS = 10;
 	public static final int MAX_PITCH = 6;
 	public static final int MIN_WING_EXT = 3;
 	/** ロの字（R53）にできる本体の幅・奥行きの下（Q36）。 */
@@ -214,7 +216,7 @@ public final class HousePlan extends BuildingPlan {
 		}
 		p.width = gene(g, "width", 7, MIN_BODY, Site.MAX_SIDE);
 		p.depth = gene(g, "depth", 7, MIN_BODY, Site.MAX_SIDE);
-		p.floors = gene(g, "floors", 1, 1, 4);
+		p.floors = gene(g, "floors", 1, 1, MAX_FLOORS);
 		p.floorHeight = gene(g, "floor_height", 3, MIN_FLOOR_HEIGHT, 6);
 		p.foundation = gene(g, "foundation", 0, 0, 3);
 		p.jetty = gene(g, "jetty", 0, 0, 1);

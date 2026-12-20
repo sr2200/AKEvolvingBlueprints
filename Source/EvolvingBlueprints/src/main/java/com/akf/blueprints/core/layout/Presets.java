@@ -593,15 +593,15 @@ public final class Presets {
 			.choose("roof_shape", 0, 3, 0, 11, 12).weights("roof_shape", 3, 3, 1, 1).range("window_gap", 2, 3, 2).fix("window_size", 1).fix("jetty", 0).fix("porch", 0)
 			.build();
 
-	/** マンション：4階建て、平らな屋根、大きな窓、明かり。 */
+	/** マンション：4〜10階建て（敷地が高い時だけ5階から上。Q45）、平らな屋根、大きな窓、明かり。 */
 	public static final PresetLayout MANSION = modern("mansion")
-			.range("width", 11, 19, 13).range("depth", 9, 15, 11).fix("floors", 4).fix("floor_height", 3)
+			.range("width", 11, 19, 13).range("depth", 9, 15, 11).range("floors", 4, 10, 4).fix("floor_height", 3)
 			.fix("roof_shape", 3).range("window_gap", 2, 3, 2).range("window_size", 1, 2, 2).fix("jetty", 0).fix("lights", 1)
 			.build();
 
-	/** ビル：3〜4階、上の階は全面ガラス。入口のひさし（ポーチ）。 */
+	/** ビル：3〜10階（敷地が高い時だけ5階から上。Q45）、上の階は全面ガラス。入口のひさし（ポーチ）。 */
 	public static final PresetLayout OFFICE = modern("office")
-			.range("width", 9, 17, 11).range("depth", 9, 15, 11).range("floors", 3, 4, 4).range("floor_height", 3, 4, 3)
+			.range("width", 9, 17, 11).range("depth", 9, 15, 11).range("floors", 3, 10, 4).range("floor_height", 3, 4, 3)
 			.fix("roof_shape", 3).fix("window_size", 2).fix("jetty", 0).range("porch", 0, 1, 1).fix("planters", 0)
 			.finish(glassWalls(ALL_FACES, false, true))
 			.build();

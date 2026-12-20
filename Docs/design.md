@@ -534,7 +534,7 @@ R36 で足す形（0.2.0 の予定。2026-12-05 に決めた。同じ日に作�
 | 机の見た目 | 上の面は青い設計図の絵（自前）、横は製図台の絵、下は濃いオークの板材。置いた人の方を向く |
 | 断る時 | 進めない訳（2.2 の `Refusal`）・紙が足りない・種類が無いなどは、画面の下に赤い字で出す（`DeskStateS2C` の `notice`） |
 | 設定の値 | `wild_candidate_chance`・`min_difference`・`history_limit`・`paper_cost`・`max_*` は、使うたびに設定から読む（`DeskRules`。2026-12-05 につないだ）。`history_limit` を変えると、次に机を読み込んだ時から効く |
-| 敷地の上限の最大 | 種類の `max_site`（小屋 31×31×40、塔 31×31×64）と設定の `max_*`（既定 15×15×30）の小さい方（`DeskRules.maxSite`）。画面の「＋」の上は、サーバーが `DeskStateS2C` で送る（クライアントの設定と違ってもよい）。設計図そのものの敷地は、組み立てる時に種類の `max_site` だけで収める（サーバーとクライアントで設定が違っても、同じ建物になるように。R12） |
+| 敷地の上限の最大 | 種類の `max_site`（小屋 31×31×40、塔 31×31×64）と設定の `max_*`（既定 31×31×30。2026-12-20 までは 15×15×30）の小さい方（`DeskRules.maxSite`）。画面の「＋」の上は、サーバーが `DeskStateS2C` で送る（クライアントの設定と違ってもよい）。設計図そのものの敷地は、組み立てる時に種類の `max_site` だけで収める（サーバーとクライアントで設定が違っても、同じ建物になるように。R12） |
 
 ### 2.7 設計図にする（R16・R17・R24）
 
@@ -841,7 +841,7 @@ ideas.md の I1（小さな種類）・I2（大きな種類）・I5（塔つき�
 | | `gate` | 門 | `gate` | 塔（両わき） | 15×7×16 | 7×3×6 | 31×15×40 |
 
 - 敷地は「幅×奥行き×高さ」。最小の敷地は、種類ごとの新しい項目 `min_site`（7.1）
-- 既定の敷地が設定の既定（`max_*` 15×15×30）を超える種類は無い。橋を 15 より長くするには、設定の `max_depth` を上げる（2.6）
+- 既定の敷地が設定の既定（`max_*` 31×31×30）を超える種類は無い。2026-12-20 に `max_width`・`max_depth` の既定を 15 から 31 にした（15 では城・学校など12種類が既定の敷地より小さく切られていた）。橋を 31 より長くするには、設定の `max_depth` を上げる（2.6）
 - 手順は、どれも 2.3 の流れ（遺伝子 → 数で表した建物 → 直す → 役割の格子）に従う。乱数は使わない（R12）
 
 **どの種類にも効く決まり**
@@ -2685,7 +2685,7 @@ R84 で材料を1つずつ選ばなくても、様式を1つ選ぶだけで、�
 | `min_difference` | 整数 | `2` | 0〜10 | 案どうしの違いの最小（値の違う遺伝子の数。2.2） | R10 |
 | `min_visible_difference` | 整数 | `3` | 0〜30 | 案どうしの見た目の違いの最小（違うマスの百分率。0 で切る。2.14） | R39 |
 | `history_limit` | 整数 | `50` | 0〜200 | 机が覚える世代の数（戻る） | R7 |
-| `max_width`・`max_depth` | 整数 | `15` | 5〜96 | 敷地の上限の最大（Q3） | R1 |
+| `max_width`・`max_depth` | 整数 | `31`（2026-12-20 に 15 から上げた） | 5〜96 | 敷地の上限の最大（Q3） | R1 |
 | `max_height` | 整数 | `30` | 8〜192 | 同上 | R1 |
 | `paper_cost` | 整数 | `1` | 0〜16 | 設計図にする時の紙の数 | R16 |
 | `completion_ratio` | 実数 | `1.0` | 0.5〜1.0 | 完成とする、合っているブロックの割合（Q5） | R21 |
@@ -2988,7 +2988,7 @@ Trade Expansion の設計書（`../AkTradeExpansionMod/docs/trade-mod-design.md`
 | 入っているか | `compat/trade/TradeCompat` が `FabricLoader.isModLoaded("ak_trade_expansion")` を見て、入っている時だけ `TradeIntegration` を読み込む（メインの初期化で、サーバーとクライアントの両方）。`FacilityLook` の無い古い Trade Expansion なら、ログに出して飛ばす。データは `fabric:load_conditions`（`fabric:all_mods_loaded`）で、入っている時だけ読む |
 | ビルド | `compileOnly` で Trade Expansion の API の jar（`com.akf.tradeexpansion:ak_trade_expansion:<版>:api`）を使う。版は `gradle.properties` の `trade_expansion_version`。手元では Trade Expansion で `gradlew publishToMavenLocal` をして出す。CI（`build.yml`・`release.yml`）は、その版のタグの Trade Expansion の GitHub Release から `ak_trade_expansion-<版>-api.jar` を落とす。`-PtradeExpansion` を付けると、`runClient`・`runServer`・ゲーム内テストで Trade Expansion 本体も読み込む |
 
-- 設計図の大きさの上は Trade Expansion の設定 `development.lookMaxSize`（既定 32）。机の敷地の最大（`max_width`・`max_depth`、既定 15）より大きいので、ふつうは引っかからない。
+- 設計図の大きさの上は Trade Expansion の設定 `development.lookMaxSize`（既定 32）。机の敷地の最大（`max_width`・`max_depth`、既定 31）とほぼ同じなので、ふつうは引っかからない。
 - 区画図（R55）も、組み立てられれば使える（机の一覧には出さない）。
 
 ## 9. テスト

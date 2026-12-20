@@ -37,7 +37,7 @@ public final class ModConfig {
 	public static final int DEFAULT_HISTORY_LIMIT = 50;
 	public static final int MIN_HISTORY_LIMIT = 0;
 	public static final int MAX_HISTORY_LIMIT = 200;
-	public static final int DEFAULT_MAX_SIDE = 15;
+	public static final int DEFAULT_MAX_SIDE = 31;
 	public static final int MIN_MAX_SIDE = 5;
 	/** 上は Mod 全体の敷地の最大（{@link Site#MAX_SIDE}）。 */
 	public static final int MAX_MAX_SIDE = Site.MAX_SIDE;

@@ -290,6 +290,33 @@ public class DeskClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(3);
 			context.takeScreenshot("desk_material_avoid");
+			// 範囲で選ぶ（R113、T110）：「全部外す」→ 右ドラッグで 3×2 マスが使わない → Shift＋左クリックで起点からの並びが使わない → 「全部外す」で空
+			context.runOnClient(c -> {
+				Screen s = c.gui.screen();
+				press(s, Component.translatable("screen.ak_blueprints.desk.pick.clear_all").getString());
+				int gx = (int) getField(s, "pickGridX"), gy = (int) getField(s, "pickGridY"), cols = (int) getField(s, "pickCols"), count = (int) getField(s, "pickCount");
+				if (cols < 3 || count < cols * 3) throw new AssertionError("material grid too small: " + cols + " cols, " + count + " cells");
+				int cell = 20; // PICK_CELL
+				java.util.function.BiFunction<Integer, Integer, double[]> cellPos = (col, row) -> new double[] {gx + col * cell + 8, gy + row * cell + 8};
+				double[] p0 = cellPos.apply(0, 0), p1 = cellPos.apply(2, 1), p2 = cellPos.apply(1, 2);
+				int right = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT, left = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+				s.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(p0[0], p0[1], new net.minecraft.client.input.MouseButtonInfo(right, 0)), false);
+				s.mouseDragged(new net.minecraft.client.input.MouseButtonEvent(p1[0], p1[1], new net.minecraft.client.input.MouseButtonInfo(right, 0)), 40, 20);
+				s.mouseReleased(new net.minecraft.client.input.MouseButtonEvent(p1[0], p1[1], new net.minecraft.client.input.MouseButtonInfo(right, 0)));
+				var picks = (com.akf.blueprints.data.MaterialPicks) getField(s, "pendingPicks");
+				if (picks.avoided("floor").size() != 6 || !picks.get("floor").isEmpty()) throw new AssertionError("right drag should avoid 3x2 cells: " + picks);
+				s.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(p2[0], p2[1], new net.minecraft.client.input.MouseButtonInfo(left, 1 /* 左の Shift */)), false);
+				picks = (com.akf.blueprints.data.MaterialPicks) getField(s, "pendingPicks");
+				// 起点（0 番）から 2 段目の 1 列目まで：0 〜 2×cols+1 番と、前の 3×2 のうち範囲の外の物はない
+				if (picks.avoided("floor").size() != 2 * cols + 2) throw new AssertionError("shift click should avoid the run from the anchor: " + picks.avoided("floor").size() + " / " + (2 * cols + 2));
+				if (picks.avoided("wall").size() != 0 || picks.get("wall").size() != 0) throw new AssertionError("other parts must not change: " + picks);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("desk_material_range");
+			context.runOnClient(c -> {
+				press(c.gui.screen(), Component.translatable("screen.ak_blueprints.desk.pick.clear_all").getString());
+				if (!((com.akf.blueprints.data.MaterialPicks) getField(c.gui.screen(), "pendingPicks")).isEmpty()) throw new AssertionError("clear all should empty every part");
+			});
 			context.runOnClient(c -> call(c.gui.screen(), "closeKindList"));
 			context.waitTicks(2);
 

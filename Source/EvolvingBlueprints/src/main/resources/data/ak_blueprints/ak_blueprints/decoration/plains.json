@@ -67,5 +67,18 @@
 		"minecraft:furnace",
 		"minecraft:smoker",
 		"minecraft:blast_furnace"
+	],
+	"bed": [
+		"minecraft:red_bed",
+		"minecraft:white_bed"
+	],
+	"carpet": [
+		"minecraft:red_carpet",
+		"minecraft:white_carpet"
+	],
+	"pot": [
+		"minecraft:potted_poppy",
+		"minecraft:potted_dandelion",
+		"minecraft:potted_oxeye_daisy"
 	]
 }

@@ -73,6 +73,8 @@ public final class ConfigScreen {
 										.values(java.util.List.of(ModConfig.MARKER_FRONT_CENTER, ModConfig.MARKER_FRONT_LEFT))
 										.formatValue(v -> Component.translatable(KEY + "marker_position." + v)))
 								.build())
+						.option(intSlider("ground_fill_depth", ModConfig.DEFAULT_GROUND_FILL_DEPTH, () -> e.groundFillDepth, v -> e.groundFillDepth = v,
+								ModConfig.MIN_GROUND_FILL_DEPTH, ModConfig.MAX_GROUND_FILL_DEPTH))
 						.build())
 				.category(ConfigCategory.createBuilder()
 						.name(Component.translatable(KEY + "category.book"))

@@ -22,7 +22,9 @@ public final class GeneImpacts {
 	/** 小：窓台・床・ガラス・小さな飾りなど、近くで見ないと分からないもの。 */
 	static final Set<String> SMALL = Set.of(
 			"window_sill", "roof_trim", "floor", "glass", "accent", "wall_mix_mat", "planters", "window_boxes", "shutters",
-			"lights", "banner", "banner_pattern", "detail", "gable_eaves", "wing1_side", "wing2_side", "benches", "stripes");
+			"lights", "banner", "banner_pattern", "detail", "gable_eaves", "wing1_side", "wing2_side", "benches", "stripes",
+			// 段階27（R114〜R118）
+			"floor_pattern", "inner_light", "room_theme", "partition_dir", "stair_shape", "ground_fill");
 
 	/** 名前 {@code gene} の効き目の既定。 */
 	public static int of(String gene) {

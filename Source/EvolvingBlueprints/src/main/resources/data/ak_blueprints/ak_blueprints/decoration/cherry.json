@@ -65,5 +65,17 @@
 	"furnace": [
 		"minecraft:furnace",
 		"minecraft:smoker"
+	],
+	"bed": [
+		"minecraft:pink_bed",
+		"minecraft:magenta_bed"
+	],
+	"carpet": [
+		"minecraft:pink_carpet",
+		"minecraft:white_carpet"
+	],
+	"pot": [
+		"minecraft:potted_cherry_sapling",
+		"minecraft:potted_pink_tulip"
 	]
 }

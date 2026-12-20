@@ -152,6 +152,11 @@ public record PaletteDef(Identifier id, List<String> biomes, int priority, Decor
 				PaletteDef c = colored(genome);
 				return c == PaletteDef.this ? this : c.lookup();
 			}
+
+			@Override
+			public com.akf.blueprints.core.layout.FurnitureSet furniture() {
+				return decoration.furniture();
+			}
 		};
 	}
 

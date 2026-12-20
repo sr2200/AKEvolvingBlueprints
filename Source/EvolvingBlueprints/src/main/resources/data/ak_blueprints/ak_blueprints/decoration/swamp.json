@@ -64,5 +64,31 @@
 	"furnace": [
 		"minecraft:furnace",
 		"minecraft:smoker"
-	]
+	],
+	"bed": [
+		"minecraft:green_bed",
+		"minecraft:brown_bed"
+	],
+	"carpet": [
+		"minecraft:green_carpet",
+		"minecraft:brown_carpet"
+	],
+	"pot": [
+		"minecraft:potted_blue_orchid",
+		"minecraft:potted_brown_mushroom"
+	],
+	"furniture": {
+		"small": [
+			{"item": "barrel", "place": "corner"},
+			{"item": "pot", "place": "corner"},
+			{"item": "cauldron", "place": "corner"}
+		],
+		"rooms": {
+			"storage": [
+				{"item": "barrel", "place": "corner", "count": 3},
+				{"item": "chest", "place": "wall"},
+				{"item": "composter", "place": "corner"}
+			]
+		}
+	}
 }

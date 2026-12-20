@@ -17,4 +17,9 @@ public interface MaterialLookup {
 	default MaterialLookup forGenome(com.akf.blueprints.core.shared.gene.Genome genome) {
 		return this;
 	}
+
+	/** 家具の組（R116。材料の組の飾りの {@code furniture}。無ければ同梱の既定）。 */
+	default FurnitureSet furniture() {
+		return FurnitureSet.DEFAULT;
+	}
 }

@@ -163,6 +163,23 @@ public final class HousePlan extends BuildingPlan {
 	public boolean engawa;
 	/** 1階から2階へは階段（false ならはしご）。2階より上は、いつもはしご。 */
 	public boolean stairs;
+	// ---- 内装・部屋割り・斜面（段階27、R114〜R118、design.md 2.32）。遺伝子が無ければ 0（前の版と同じ形） ----
+	/** 階段の形の遺伝子（0 まっすぐ・1 折り返し。R117）。 */
+	public int stairShape;
+	/** 1階から2階の階段が折り返し（直す決まり {@code FloorAccess} が決める。{@link #stairs} も true）。 */
+	public boolean switchback;
+	/** 床の模様（0 一色・1 市松・2 縁取り・3 真ん中にじゅうたん。R114）。 */
+	public int floorPattern;
+	/** 中の明かり（0 なし・1 吊る・2 壁・3 床。R114）。 */
+	public int innerLight;
+	/** 内装の段階（0 なし・1 小物・2 最低限・3 ふつう。R115）。 */
+	public int interiorLevel;
+	/** 部屋の役割の並びのずれ（R116・Q81）。 */
+	public int roomTheme;
+	/** 1つの階の部屋の数（R117。直す決まり {@code rooms} が減らすことがある）。 */
+	public int rooms;
+	/** 仕切りの向き（0 左右に分ける＝仕切りが前後に走る・1 前後に分ける。R117）。 */
+	public int partitionDir;
 	/** 左・右の壁の外に要る余り（水車小屋の車。段階11、design.md 2.16）。小屋では 0。 */
 	public int extraLeft;
 	public int extraRight;
@@ -282,6 +299,13 @@ public final class HousePlan extends BuildingPlan {
 		p.plan = gene(g, "plan", 0, 0, 1);
 		p.windowShape = gene(g, "window_shape", 0, 0, 1);
 		p.engawa = g.get("engawa", 0) != 0;
+		p.stairShape = gene(g, "stair_shape", 0, 0, 1);
+		p.floorPattern = gene(g, "floor_pattern", 0, 0, 3);
+		p.innerLight = gene(g, "inner_light", 0, 0, 3);
+		p.interiorLevel = gene(g, "interior_level", 0, 0, 3);
+		p.roomTheme = Math.floorMod(g.get("room_theme", 0), 4);
+		p.rooms = gene(g, "rooms", 1, 1, 4);
+		p.partitionDir = gene(g, "partition_dir", 0, 0, 1);
 		p.updateDoor();
 		return p;
 	}
@@ -931,6 +955,24 @@ public final class HousePlan extends BuildingPlan {
 	 */
 	public boolean stairsFit() {
 		return floors >= 2 && width >= floorHeight + (floors >= 3 ? 5 : 4);
+	}
+
+	/** 折り返し階段の、1つ目の上りの段の数（R117）。 */
+	public int switchbackRun() {
+		return (floorHeight + 1) / 2;
+	}
+
+	/**
+	 * 折り返し階段が入る広さか（R117）。奥の壁に沿って上り口＋1つ目の上り＋踊り場＋西の壁。3階より上があれば、はしごの列も空ける。
+	 * 奥行きは、階段の2列と歩く列が要る。
+	 */
+	public boolean switchbackFit() {
+		return floors >= 2 && width >= switchbackRun() + (floors >= 3 ? 5 : 4) && depth >= 5;
+	}
+
+	/** 階段のいちばん西のマスの、奥の壁のはしからの番号（奥の張り出しの出入口はこれより西に置く）。 */
+	public int stairWestAlong() {
+		return switchback ? width - 3 - switchbackRun() : width - 3 - floorHeight;
 	}
 
 	/** 階 {@code floor} に、はしごがあるか（はしごは西の壁の奥の隅）。 */

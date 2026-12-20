@@ -114,7 +114,7 @@ class BundledDataTest {
 					b.layout().grid().forEach((x, y, z, cell) -> {
 						boolean keep = cell.role() == BuildingRole.KEEP;
 						assertEquals(keep, b.resolver().state(cell) == null, kind.id() + "/" + palette.id() + " " + cell);
-						if (!((BuildingRole) cell.role()).open() && cell.role() != BuildingRole.DOOR_UPPER) {
+						if (!((BuildingRole) cell.role()).open() && cell.role() != BuildingRole.DOOR_UPPER && cell.role() != BuildingRole.FURN_BED_HEAD) {
 							assertNotNull(b.resolver().itemId(cell), kind.id() + "/" + palette.id() + " " + cell);
 						}
 					});

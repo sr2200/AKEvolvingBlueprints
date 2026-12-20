@@ -2,6 +2,7 @@ package com.akf.blueprints.data;
 
 import com.akf.blueprints.AkBlueprints;
 import com.akf.blueprints.core.layout.Attachment;
+import com.akf.blueprints.core.layout.FurnitureSet;
 import com.akf.blueprints.core.layout.HouseLayout;
 import com.akf.blueprints.core.layout.LayoutBuilder;
 import com.akf.blueprints.core.layout.Layouts;
@@ -377,7 +378,17 @@ public final class Definitions {
 		});
 
 		Map<Identifier, DecorationDef> decorations = new LinkedHashMap<>();
-		sorted(decorationJson).forEach((id, json) -> parse("decoration", id, DECORATION_CODEC, json, warnings).ifPresent(map -> {
+		sorted(decorationJson).forEach((id, raw) -> {
+		// 家具の組（R116）は別に読む（ほかの項目はブロックの並び）
+		JsonElement json = raw;
+		FurnitureSet furniture = FurnitureSet.DEFAULT;
+		if (raw instanceof JsonObject o && o.has("furniture")) {
+			JsonObject copy = o.deepCopy();
+			furniture = furniture(id, copy.remove("furniture"), warnings);
+			json = copy;
+		}
+		FurnitureSet furnitureSet = furniture;
+		parse("decoration", id, DECORATION_CODEC, json, warnings).ifPresent(map -> {
 			EnumMap<Slot, List<Block>> slots = new EnumMap<>(Slot.class);
 			map.forEach((key, list) -> {
 				Optional<Slot> slot = Slot.byKey(key);
@@ -393,8 +404,9 @@ public final class Definitions {
 				}
 				slots.put(slot.get(), found);
 			});
-			decorations.put(id, new DecorationDef(id, slots));
-		}));
+			decorations.put(id, new DecorationDef(id, slots, furnitureSet));
+		});
+		});
 
 		List<ColorDef> colors = colors(colorJson, materials, warnings);
 		Map<Identifier, PaletteDef> palettes = new LinkedHashMap<>();
@@ -525,6 +537,56 @@ public final class Definitions {
 			GeneSpec spec = g.toSpec(e.getKey());
 			out.add(spec);
 			if (g.fitSite().isPresent() && !spec.group().equals(MaterialGenes.GROUP)) fits.put(spec.name(), g.fitSite().get().toFit(spec.name(), spec.min()));
+		}
+		return out;
+	}
+
+	/** 家具の組の1行（R116）。 */
+	private record FurnitureEntryJson(String item, Optional<String> place, Optional<Integer> count) {
+		static final Codec<FurnitureEntryJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.STRING.fieldOf("item").forGetter(FurnitureEntryJson::item),
+				Codec.STRING.optionalFieldOf("place").forGetter(FurnitureEntryJson::place),
+				Codec.INT.optionalFieldOf("count").forGetter(FurnitureEntryJson::count)
+		).apply(i, FurnitureEntryJson::new));
+	}
+
+	/** 家具の組（飾りの {@code furniture}、R116）。 */
+	private record FurnitureJson(Optional<List<FurnitureEntryJson>> small, Optional<List<FurnitureEntryJson>> minimal,
+			Optional<Map<String, List<FurnitureEntryJson>>> rooms) {
+		static final Codec<FurnitureJson> CODEC = RecordCodecBuilder.create(i -> i.group(
+				FurnitureEntryJson.CODEC.listOf().optionalFieldOf("small").forGetter(FurnitureJson::small),
+				FurnitureEntryJson.CODEC.listOf().optionalFieldOf("minimal").forGetter(FurnitureJson::minimal),
+				Codec.unboundedMap(Codec.STRING, FurnitureEntryJson.CODEC.listOf()).optionalFieldOf("rooms").forGetter(FurnitureJson::rooms)
+		).apply(i, FurnitureJson::new));
+	}
+
+	/**
+	 * 家具の組を読む。省いた項目は同梱の既定。知らない物・置き場所の行と、知らない部屋の役割は使わない（ログに出す）。
+	 * 形が読めなければ同梱の既定。
+	 */
+	static FurnitureSet furniture(Identifier id, JsonElement json, List<String> warnings) {
+		Optional<FurnitureJson> f = parse("decoration furniture", id, FurnitureJson.CODEC, json, warnings);
+		if (f.isEmpty()) return FurnitureSet.DEFAULT;
+		FurnitureSet d = FurnitureSet.DEFAULT;
+		Map<String, List<FurnitureSet.Entry>> rooms = new LinkedHashMap<>(d.rooms());
+		f.get().rooms().ifPresent(m -> m.forEach((role, list) -> {
+			if (!FurnitureSet.ROOM_ROLES.contains(role)) warnings.add("decoration " + id + ": unknown room " + role);
+			else rooms.put(role, entries(id, list, warnings));
+		}));
+		return new FurnitureSet(f.get().small().map(l -> entries(id, l, warnings)).orElse(d.small()),
+				f.get().minimal().map(l -> entries(id, l, warnings)).orElse(d.minimal()), rooms);
+	}
+
+	private static List<FurnitureSet.Entry> entries(Identifier id, List<FurnitureEntryJson> list, List<String> warnings) {
+		List<FurnitureSet.Entry> out = new ArrayList<>();
+		for (FurnitureEntryJson e : list) {
+			Optional<FurnitureSet.Item> item = FurnitureSet.Item.byKey(e.item());
+			Optional<FurnitureSet.Place> place = FurnitureSet.Place.byKey(e.place().orElse("wall"));
+			if (item.isEmpty() || place.isEmpty()) {
+				warnings.add("decoration " + id + ": unknown furniture " + e.item() + " / " + e.place().orElse("wall"));
+				continue;
+			}
+			out.add(new FurnitureSet.Entry(item.get(), place.get(), e.count().orElse(1)));
 		}
 		return out;
 	}

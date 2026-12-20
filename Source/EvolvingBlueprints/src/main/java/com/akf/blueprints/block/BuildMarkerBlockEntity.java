@@ -17,6 +17,9 @@ import com.akf.blueprints.world.BlueprintPlacement;
 import com.akf.blueprints.world.ModAdvancements;
 import com.akf.blueprints.world.BlueprintPlacer;
 import com.akf.blueprints.world.BuiltBlueprint;
+import com.akf.blueprints.core.layout.GroundFill;
+import com.mojang.serialization.Codec;
+import java.util.Arrays;
 import com.akf.blueprints.world.PaletteResolver;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -82,6 +85,8 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 	private int matched;
 	private int total;
 	private boolean completed;
+	/** 斜面に合わせて土台を伸ばす深さ（R118。回した後の格子の列ごと、添え字は z * 幅 + x。空なら伸ばさない）。 */
+	private int[] groundFill = new int[0];
 	/** 自動で建てている（R85）。 */
 	private boolean autoBuild;
 	/** 最後に自動で建てるのを進めたワールドの時刻。 */
@@ -134,6 +139,12 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 
 	/** 置いた時に、設計図と置き方を入れる。 */
 	public void setup(BlueprintComponent bp, BlueprintPlacement placement, @Nullable UUID ownerId) {
+		setup(bp, placement, ownerId, new int[0]);
+	}
+
+	/** 置いた時に、設計図と置き方と、土台を伸ばす深さ（R118）を入れる。 */
+	public void setup(BlueprintComponent bp, BlueprintPlacement placement, @Nullable UUID ownerId, int[] fill) {
+		this.groundFill = fill.clone();
 		this.blueprint = bp;
 		this.originOffset = placement.origin().subtract(worldPosition);
 		this.front = placement.front();
@@ -152,10 +163,23 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		return blueprint == null ? Optional.empty() : BuiltBlueprint.cached(blueprint, defs);
 	}
 
-	/** 置き方（敷地の場所と回した後の大きさ）。 */
+	/** 置き方（敷地の場所と回した後の大きさ）。土台を伸ばす時（R118）は、その深さの分だけ下から。 */
 	public BlueprintPlacement placement(BuiltBlueprint built) {
+		RoleGrid grid = grid(built);
+		return new BlueprintPlacement(origin().below(fillDepth(built)), front, grid.width(), grid.depth(), grid.height());
+	}
+
+	/** 回した後の格子。土台を伸ばす時（R118）は、下へ広げた格子。 */
+	public RoleGrid grid(BuiltBlueprint built) {
 		RoleGrid grid = built.rotated(BlueprintPlacer.rotationFor(front)).grid();
-		return new BlueprintPlacement(origin(), front, grid.width(), grid.depth(), grid.height());
+		if (groundFill.length != grid.width() * grid.depth()) return grid;
+		return GroundFill.extend(grid, groundFill, BlueprintPlacer.stilts(built));
+	}
+
+	/** 土台を伸ばす深さ（格子の大きさが合わない時は 0）。 */
+	private int fillDepth(BuiltBlueprint built) {
+		RoleGrid grid = built.rotated(BlueprintPlacer.rotationFor(front)).grid();
+		return groundFill.length == grid.width() * grid.depth() ? GroundFill.max(groundFill) : 0;
 	}
 
 	// ---- 数える（サーバー） ----
@@ -174,7 +198,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		if (b.isEmpty()) return;
 		BlueprintPlacement p = placement(b.get());
 		if (!server.hasChunksAt(p.origin(), p.far())) return;
-		Progress.Result r = BlueprintPlacer.progress(server, p.origin(), b.get(), p.rotation());
+		Progress.Result r = BlueprintPlacer.progress(server, p.origin(), grid(b.get()), b.get().resolver());
 		if (r.matched() != matched || r.total() != total) {
 			matched = r.matched();
 			total = r.total();
@@ -230,7 +254,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		}
 		BlueprintPlacement p = placement(b.get());
 		if (!server.hasChunksAt(p.origin(), p.far())) return;
-		BlueprintPlacer.place(server, p.origin(), b.get(), p.rotation());
+		BlueprintPlacer.place(server, p.origin(), grid(b.get()), b.get().resolver());
 		countAndCheck();
 		if (!isRemoved()) sendToViewers(null);
 	}
@@ -305,7 +329,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 			return;
 		}
 		int allowed = (int) Math.min(AUTO_MAX_STEPS, Math.floor(budget));
-		RoleGrid grid = built.rotated(p.rotation()).grid();
+		RoleGrid grid = grid(built);
 		PaletteResolver resolver = built.resolver();
 		BlockLookup world = BlueprintPlacer.lookup(server, p.origin());
 		List<AutoBuild.Step> steps = AutoBuild.steps(grid, resolver::itemId, resolver::blockId, world);
@@ -414,7 +438,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		Optional<BuiltBlueprint> b = built(Definitions.current());
 		if (b.isEmpty()) return new MarkerView(blueprint, 0, 0, List.of(), false, free, "screen.ak_blueprints.marker.notice.unknown_kind", MarkerView.Auto.NONE);
 		BlueprintPlacement p = placement(b.get());
-		RoleGrid grid = b.get().rotated(p.rotation()).grid();
+		RoleGrid grid = grid(b.get());
 		PaletteResolver resolver = b.get().resolver();
 		Map<String, Integer> required = MaterialCount.required(grid, resolver::itemId);
 		Map<String, Integer> remaining = level.hasChunksAt(p.origin(), p.far())
@@ -492,6 +516,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		output.store("blueprint", BlueprintComponent.CODEC, blueprint);
 		output.store("origin", BlockPos.CODEC, originOffset);
 		output.putString("front", front.getSerializedName());
+		if (GroundFill.max(groundFill) > 0) output.store("ground_fill", Codec.INT.listOf(), Arrays.stream(groundFill).boxed().toList());
 		if (owner != null) output.store("owner", UUIDUtil.CODEC, owner);
 		output.putInt("matched_count", matched);
 		output.putInt("total_count", total);
@@ -510,6 +535,7 @@ public class BuildMarkerBlockEntity extends BlockEntity implements ExtendedMenuP
 		originOffset = in.read("origin", BlockPos.CODEC).orElse(BlockPos.ZERO);
 		Direction d = Direction.byName(in.getStringOr("front", "south"));
 		front = d == null || d.getAxis().isVertical() ? Direction.SOUTH : d;
+		groundFill = in.read("ground_fill", Codec.INT.listOf()).map(l -> l.stream().mapToInt(Integer::intValue).toArray()).orElse(new int[0]);
 		owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
 		matched = in.getIntOr("matched_count", 0);
 		total = in.getIntOr("total_count", 0);

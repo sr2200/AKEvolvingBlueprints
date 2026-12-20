@@ -6,6 +6,7 @@ import com.akf.blueprints.client.render.GhostRenderer;
 import com.akf.blueprints.config.ModConfig;
 import com.akf.blueprints.core.build.Progress;
 import com.akf.blueprints.core.layout.BuildingRole;
+import com.akf.blueprints.core.layout.GroundFill;
 import com.akf.blueprints.core.shared.grid.Cell;
 import com.akf.blueprints.core.shared.grid.RoleGrid;
 import com.akf.blueprints.data.Definitions;
@@ -13,6 +14,7 @@ import com.akf.blueprints.item.BlueprintComponent;
 import com.akf.blueprints.item.BlueprintItem;
 import com.akf.blueprints.net.PlaceMarkerC2S;
 import com.akf.blueprints.world.BlueprintPlacement;
+import com.akf.blueprints.world.BlueprintPlacer;
 import com.akf.blueprints.world.BuiltBlueprint;
 import com.akf.blueprints.world.PaletteResolver;
 import java.util.ArrayList;
@@ -73,7 +75,7 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 	}
 
 	/** 持っている設計図の、今の置き方。 */
-	private record Held(BlueprintComponent blueprint, Definitions defs, BlueprintPlacement placement, BlockPos anchor, BlockMesh mesh,
+	private record Held(BlueprintComponent blueprint, Definitions defs, BlueprintPlacement placement, BlockPos anchor, int[] fill, BlockMesh mesh,
 			@Nullable BlockMesh red, List<BlockPos> collisions) {
 	}
 
@@ -153,19 +155,27 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 		}
 		BlockPos anchor = BlueprintPlacement.anchorOf(blockHit);
 		Direction front = front(player);
-		BlueprintPlacement placement = BlueprintPlacement.at(anchor, front, built.get());
+		BlueprintPlacement site = BlueprintPlacement.at(anchor, front, built.get());
 		Held old = held;
-		boolean sameShape = old != null && old.blueprint().equals(bp) && old.defs() == defs && old.placement().front() == front;
 		boolean moved = old == null || !old.anchor().equals(anchor);
-		// 形が変わった時は全部作る。動かない間は、ぶつかる所だけ時々見直す
-		BlockMesh mesh = sameShape ? old.mesh() : mesh(built.get(), placement, null, false);
-		if (sameShape && !moved && ticks % REFRESH_INTERVAL != 0) {
-			held = new Held(bp, defs, placement, anchor, mesh, old.red(), old.collisions());
+		boolean sameBlueprint = old != null && old.blueprint().equals(bp) && old.defs() == defs && old.placement().front() == front;
+		if (sameBlueprint && !moved && ticks % REFRESH_INTERVAL != 0) {
+			held = new Held(bp, defs, old.placement(), anchor, old.fill(), old.mesh(), old.red(), old.collisions());
 			return;
 		}
-		List<BlockPos> collisions = collisions(level, built.get(), placement);
-		BlockMesh red = sameShape && collisions.equals(old.collisions()) ? old.red() : redMesh(built.get(), placement, collisions);
-		held = new Held(bp, defs, placement, anchor, mesh, red, collisions);
+		// 斜面に合わせる（R118、Q85）：今の地形で土台を伸ばす深さを見て、伸ばした形を見せる
+		RoleGrid base = built.get().rotated(site.rotation()).grid();
+		int[] fill = BlueprintPlacer.groundFill(level, site.origin(), base, BlueprintPlacer.stilts(built.get()), ModConfig.get().groundFillDepth);
+		int depth = GroundFill.max(fill);
+		RoleGrid grid = depth == 0 ? base : GroundFill.extend(base, fill, BlueprintPlacer.stilts(built.get()));
+		BlueprintPlacement placement = new BlueprintPlacement(site.origin().below(depth), front, grid.width(), grid.depth(), grid.height());
+		boolean sameShape = sameBlueprint && Arrays.equals(old.fill(), fill);
+		// 形が変わった時は全部作る。動かない間は、ぶつかる所だけ時々見直す
+		PaletteResolver resolver = built.get().resolver();
+		BlockMesh mesh = sameShape ? old.mesh() : mesh(grid, resolver, null, false);
+		List<BlockPos> collisions = collisions(level, grid, resolver, placement, depth);
+		BlockMesh red = sameShape && collisions.equals(old.collisions()) ? old.red() : redMesh(grid, resolver, collisions);
+		held = new Held(bp, defs, placement, anchor, fill, mesh, red, collisions);
 	}
 
 	/** 正面の向き：見ている人の方を向け、{@link #turns} 回だけ時計回りにまわす。 */
@@ -183,14 +193,12 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 		return null;
 	}
 
-	/** ぶつかる所（敷地の中の位置）。地面の段（いちばん下）と残す所は見ない。 */
-	private static List<BlockPos> collisions(ClientLevel level, BuiltBlueprint built, BlueprintPlacement p) {
-		RoleGrid grid = built.rotated(p.rotation()).grid();
-		PaletteResolver resolver = built.resolver();
+	/** ぶつかる所（敷地の中の位置）。地面の段（伸ばした土台より上のいちばん下）とその下、残す所は見ない。 */
+	private static List<BlockPos> collisions(ClientLevel level, RoleGrid grid, PaletteResolver resolver, BlueprintPlacement p, int ground) {
 		List<BlockPos> out = new ArrayList<>();
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		grid.forEach((x, y, z, cell) -> {
-			if (y == 0 || cell.role() == BuildingRole.KEEP) return;
+			if (y <= ground || cell.role() == BuildingRole.KEEP) return;
 			BlockState now = level.getBlockState(pos.setWithOffset(p.origin(), x, y, z));
 			if (now.canBeReplaced()) return;
 			if (Progress.matches(cell, resolver::blockId, BuiltInRegistries.BLOCK.getKey(now.getBlock()).toString())) return;
@@ -213,7 +221,7 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 		}
 		BuiltBlueprint b = built.get();
 		BlueprintPlacement p = marker.placement(b);
-		RoleGrid grid = b.rotated(p.rotation()).grid();
+		RoleGrid grid = marker.grid(b);
 		PaletteResolver resolver = b.resolver();
 		List<Long> missing = new ArrayList<>();
 		List<Long> wrong = new ArrayList<>();
@@ -227,8 +235,8 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 			else wrong.add(key);
 		});
 		boolean shape = g.revision != marker.revision() || g.defs != defs;
-		if (shape || !missing.equals(g.missing)) g.missingMesh = missing.isEmpty() ? null : cellsMesh(b, p, missing, false);
-		if (shape || !wrong.equals(g.wrong)) g.wrongMesh = wrong.isEmpty() ? null : cellsMesh(b, p, wrong, true);
+		if (shape || !missing.equals(g.missing)) g.missingMesh = missing.isEmpty() ? null : cellsMesh(grid, resolver, missing, false);
+		if (shape || !wrong.equals(g.wrong)) g.wrongMesh = wrong.isEmpty() ? null : cellsMesh(grid, resolver, wrong, true);
 		g.missing = missing;
 		g.wrong = wrong;
 		g.revision = marker.revision();
@@ -240,24 +248,22 @@ public final class BuildGhosts implements BlueprintItem.ClientUse {
 	// ---- 立体を作る ----
 
 	/** 赤い所の立体。無ければ null。 */
-	private static @Nullable BlockMesh redMesh(BuiltBlueprint built, BlueprintPlacement p, List<BlockPos> cells) {
+	private static @Nullable BlockMesh redMesh(RoleGrid grid, PaletteResolver resolver, List<BlockPos> cells) {
 		if (cells.isEmpty()) return null;
-		return cellsMesh(built, p, cells.stream().map(BlockPos::asLong).toList(), true);
+		return cellsMesh(grid, resolver, cells.stream().map(BlockPos::asLong).toList(), true);
 	}
 
 	/** 決めたマスだけの立体。赤なら、空気のマスは赤い色付きガラスにする。 */
-	private static BlockMesh cellsMesh(BuiltBlueprint built, BlueprintPlacement p, List<Long> cells, boolean red) {
+	private static BlockMesh cellsMesh(RoleGrid grid, PaletteResolver resolver, List<Long> cells, boolean red) {
 		java.util.Set<Long> set = new java.util.HashSet<>(cells);
-		return mesh(built, p, set, red);
+		return mesh(grid, resolver, set, red);
 	}
 
 	/**
 	 * 回した組み立ての結果を、立体にする。{@code only} が null なら全部のマス、そうでなければそのマスだけ。
 	 * 残す所・空気は描かない（赤の時、空気のマスは赤い色付きガラス）。
 	 */
-	private static BlockMesh mesh(BuiltBlueprint built, BlueprintPlacement p, java.util.@Nullable Set<Long> only, boolean red) {
-		RoleGrid grid = built.rotated(p.rotation()).grid();
-		PaletteResolver resolver = built.resolver();
+	private static BlockMesh mesh(RoleGrid grid, PaletteResolver resolver, java.util.@Nullable Set<Long> only, boolean red) {
 		int w = grid.width(), h = grid.height(), d = grid.depth();
 		BlockState air = Blocks.AIR.defaultBlockState();
 		BlockState[] states = new BlockState[w * h * d];

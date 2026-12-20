@@ -54,6 +54,9 @@ public final class ModConfig {
 	public static final double DEFAULT_AUTO_BUILD_SPEED = 2.0;
 	public static final double MIN_AUTO_BUILD_SPEED = 0.0;
 	public static final double MAX_AUTO_BUILD_SPEED = 20.0;
+	public static final int DEFAULT_GROUND_FILL_DEPTH = 16;
+	public static final int MIN_GROUND_FILL_DEPTH = 0;
+	public static final int MAX_GROUND_FILL_DEPTH = 64;
 	/** 印を置く場所：正面の真ん中（R86）。 */
 	public static final String MARKER_FRONT_CENTER = "front_center";
 	/** 印を置く場所：正面の左の角（前の版の場所）。 */
@@ -104,6 +107,8 @@ public final class ModConfig {
 	public double autoBuildSpeed = DEFAULT_AUTO_BUILD_SPEED;
 	/** 建築の印を置く場所（{@link #MARKER_FRONT_CENTER}・{@link #MARKER_FRONT_LEFT}。R86）。 */
 	public String markerPosition = DEFAULT_MARKER_POSITION;
+	/** 斜面に合わせて土台を下へ伸ばす深さの上限（ブロック。0 で伸ばさない。R118）。 */
+	public int groundFillDepth = DEFAULT_GROUND_FILL_DEPTH;
 	/** お気に入りの数（R24、Q15）。 */
 	public int favoriteLimit = DEFAULT_FAVORITE_LIMIT;
 	/** 宝箱に見本の設計図が入る確率（0〜1。0 で切る。R23）。 */
@@ -183,6 +188,7 @@ public final class ModConfig {
 		completionRatio = Ranges.clamp(completionRatio, MIN_COMPLETION_RATIO, MAX_COMPLETION_RATIO, DEFAULT_COMPLETION_RATIO);
 		autoBuildSpeed = Ranges.clamp(autoBuildSpeed, MIN_AUTO_BUILD_SPEED, MAX_AUTO_BUILD_SPEED, DEFAULT_AUTO_BUILD_SPEED);
 		if (!MARKER_FRONT_CENTER.equals(markerPosition) && !MARKER_FRONT_LEFT.equals(markerPosition)) markerPosition = DEFAULT_MARKER_POSITION;
+		groundFillDepth = Ranges.clamp(groundFillDepth, MIN_GROUND_FILL_DEPTH, MAX_GROUND_FILL_DEPTH);
 		favoriteLimit = Ranges.clamp(favoriteLimit, MIN_FAVORITE_LIMIT, MAX_FAVORITE_LIMIT);
 		sampleLootChance = Ranges.clamp(sampleLootChance, 0.0, 1.0, DEFAULT_SAMPLE_LOOT_CHANCE);
 		ghostOpacity = Ranges.clamp(ghostOpacity, MIN_GHOST_OPACITY, MAX_GHOST_OPACITY, DEFAULT_GHOST_OPACITY);

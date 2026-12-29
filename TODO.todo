@@ -7,7 +7,7 @@ AK Evolving Blueprints:
 
   Minecraft の版:
     ✔ Minecraft 26.4.1 に上げた（main は 26.4.1、26.4 向けはブランチ mc-26.4）：コードの直しは無し。ビルドと単体テストが通った。Litematica・MaLiLib も 26.4.1 用の版にした（-Plitematica での起動はまだ） @done(26-12-30 07:48)
-    ☐ 26.4.1 でゲーム内の自動テスト（runGameTest・runClientGameTest・-Plitematica）を流す：ユーザーに言われた時。ゲームの窓が開くので、遊んでいない時に @test
+    ✔ 26.4.1 でゲーム内の自動テストを流した：runGameTest 29件・runClientGameTest・runClientGameTestMinimal・-Plitematica（Litematica 0.30.3・MaLiLib 0.31.2）が通った @done(26-12-30 08:04)
 
   遊んで確かめる（ゲームの中で）:
     ☐ 段階28（ブランチ feature/stage28-village）をゲームの中で確かめる（gradlew runClient）：改築の表示（足す所・赤の壊す所・「元に戻す」・印の消えた家の改築）、世界に生える家（地形へのなじみ・出る数・遊ぶ人の設計図が出るか）、村づくり（道の半透明の形・つなぐ／切る・画面の上から見た図・決めた後の道と街灯と建築の印・坂での見え方）、暗い床の明かり（家の中の見た目）。Q86〜Q93 を決める @テスト

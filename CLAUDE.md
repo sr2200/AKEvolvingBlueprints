@@ -14,7 +14,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 
 選んで育てる、建物の設計図の Mod
 
-- Minecraft Java Edition 26.4 / Fabric Loader 0.20.1 以上 / Fabric API 0.169.2+26.4 / Java 25
+- Minecraft Java Edition 26.4.1 / Fabric Loader 0.20.1 以上 / Fabric API 0.170.1+26.4.1 / Java 25
 - Gradle は JDK 25 で動かす。JDK の場所はリポジトリではなく、ユーザーの `~/.gradle/gradle.properties` の `org.gradle.java.home` に書く（PC ごとに違うため。2026-12-17 に `gradle.properties` から移した）
 - Mod ID：`ak_blueprints`、パッケージ：`com.akf.blueprints`、Maven グループ：`com.akf`
 - 作成日：2026-12-04（テンプレート `../_ModTemplate` の 26.3 版から作成）
@@ -41,7 +41,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 | コマンド | 内容 |
 | --- | --- |
 | `build.bat` | 普段のビルド。`gradlew build`（単体テスト＋jar）を実行する。版は上げない（開発中の版が自動で付く。下の「版の付け方」）。`build.bat gametest` ならサーバーのゲーム内自動テストも動かす |
-| `release.bat patch` / `minor` / `major` | 公開用。版を上げ（下の「版の付け方」）、`CHANGES.md` の「未リリース」を版と日付にし、jar と配布用の zip（`build/distributions/AKEvolvingBlueprints-<版>+26.4.zip`：jar・`src/dist/README.txt`（`@VERSION@` を版に置きかえる）・LICENSE）を作り、最後に `shots.bat` を動かす。`release.bat nobump` は版を上げずに作り直す。**ユーザーに確認してから実行する** |
+| `release.bat patch` / `minor` / `major` | 公開用。版を上げ（下の「版の付け方」）、`CHANGES.md` の「未リリース」を版と日付にし、jar と配布用の zip（`build/distributions/AKEvolvingBlueprints-<版>+26.4.1.zip`：jar・`src/dist/README.txt`（`@VERSION@` を版に置きかえる）・LICENSE）を作り、最後に `shots.bat` を動かす。`release.bat nobump` は版を上げずに作り直す。**ユーザーに確認してから実行する** |
 | `shots.bat` | 投稿ページのスクリーンショットを撮る（ゲームの窓が数分開く。操作しない）。`src/gametest` の `PostScreenshots` が撮り、`Docs/release/Screenshot/auto/` に置く |
 | `pwsh -File tools/thumbnail/thumbnail.ps1` | 投稿ページのサムネイル（`Docs/release/Screenshot/thumbnail.png`、1280×720）を、`shots.bat` が撮った絵から作る。版の数字は入れない（版ごとに作り直さなくてよい）。見本の家や机の画面が変わった時だけ作り直す |
 | `gradlew releaseZip` | 配布用の zip だけ作る（開発中の版。公開する時は `release.bat`） |
@@ -60,7 +60,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 
 ## 版の付け方
 
-版は `大.中.小+Minecraft の版`（例 `1.3.0+26.4`）。`+` から後ろは版の比べ方に使われない（Fabric の決まり）。
+版は `大.中.小+Minecraft の版`（例 `1.3.0+26.4.1`）。`+` から後ろは版の比べ方に使われない（Fabric の決まり）。
 
 | 上げる所 | 上げる時 | 例 | コマンド |
 | --- | --- | --- | --- |
@@ -74,11 +74,11 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
   3. 最後の公開から 2週間以上、遊ぶ人から大きな不具合（落ちる・ワールドが壊れる）の報告がない
   4. ゲーム内テスト（`runGameTest`・`runClientGameTest`・`runClientGameTestMinimal`）が全部通る
 - `gradle.properties` の `version` は **最後に公開した版**（まだなら `0.0.0`）。変えるのは `release.bat`（`tools/version/bump.ps1`）だけ。手で書きかえない
-- 開発中のビルドは、`build.gradle` が自動で `<次の小の版>-dev.<最後の公開からのコミット数>+26.4` にする（例：0.2.0 の後に 3回コミット → `0.2.1-dev.3+26.4`）。ファイルは変わらない。`-dev` の付いた版は、付かない版より古いと比べられる
+- 開発中のビルドは、`build.gradle` が自動で `<次の小の版>-dev.<最後の公開からのコミット数>+26.4.1` にする（例：0.2.0 の後に 3回コミット → `0.2.1-dev.3+26.4.1`）。ファイルは変わらない。`-dev` の付いた版は、付かない版より古いと比べられる
 - コミット数はタグ `v<版>` から数える。タグが無い時は、全部のコミット数になる（git が無い時は `dev.0`）。そのため：
   - GitHub を使わない Mod でも、公開したら `git tag v<版>` を付ける（push しなくてよい）
   - `release.bat` で版を上げてからタグを付けるまでの間のビルドは、全部のコミット数になる（例 `0.2.1-dev.57`）。動きに害はない。タグを付ければ元に戻る
-- 公開用のビルドは `-Prelease` を付ける（`release.bat` と GitHub の `release` が付ける）。付けると `version` のまま（`0.3.0+26.4`）
+- 公開用のビルドは `-Prelease` を付ける（`release.bat` と GitHub の `release` が付ける）。付けると `version` のまま（`0.3.0+26.4.1`）
 - 遊ぶ人に見える変更は、その時に `Docs/release/CHANGES.md` と `CHANGES-short.md` の「未リリース」に書きためる。公開の時、`release.bat` がこの見出しを版と日付にする。GitHub Releases の説明にはその版の所が使われる
 
 ## GitHub
@@ -105,6 +105,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 | Issue を直す | コミットか PR の本文に `Closes #<番号>` と書く（マージした時に Issue が閉じる） |
 | CI が ✖ | `gh run view --log-failed` で失敗したところを見る。テストの結果は Actions の `test-reports` に残る |
 
+- Minecraft の版ごとのブランチ（2026-12-30）：`main` は 26.4.1。26.4 向けの直しは `mc-26.4`（26.4.1 に上げる直前の `main`）で行い、両方に要る直しは `main` でコミットしてから `git cherry-pick` で `mc-26.4` に写す（`main` を `mc-26.4` にマージしない）。`mc-26.4` でビルドすると `my_mods` の jar が 26.4 用に入れ替わる（`-PnoCopyMyMods` で止められる）
 - 作業を始める時は今のブランチを確かめる（`git branch --show-current`）。続きの作業は、`TODO.todo` やブランチ名を見て、そのブランチで行う
 - ブランチの push・PR を作ること・PR のマージ・ブランチの削除・Issue を閉じることは、ユーザーに言われた時だけ行う
 - 公開（`release.bat`・タグ `v<版>`）は、PR をマージした後の `main` で行う
@@ -122,7 +123,7 @@ AK Evolving Blueprints（Mod ID: `ak_blueprints`）の開発ガイド。仕様�
 
 ## 環境
 
-- Loom は難読化なし版向け（プラグイン ID `net.fabricmc.fabric-loom`、1.19-SNAPSHOT）。依存は `implementation` / `compileOnly` / `localRuntime` で書き、`modImplementation` などの `mod*` 系は使わない
+- Loom は難読化なし版向け（プラグイン ID `net.fabricmc.fabric-loom`、1.20-SNAPSHOT）。依存は `implementation` / `compileOnly` / `localRuntime` で書き、`modImplementation` などの `mod*` 系は使わない
 - 識別子は `Identifier`（`ResourceLocation` ではない）。作るときは `AkBlueprints.id("名前")`
 - Minecraft 26.x は難読化されていない。**名前は Mojang 公式名を使う**（Yarn の名前は使わない）。Mixin の refmap は無い（`-proc:none`）
 - 任意の依存：Mod Menu・YACL v3（`compileOnly` と `localRuntime`。jar に同梱しない。`fabric.mod.json` の `suggests`）

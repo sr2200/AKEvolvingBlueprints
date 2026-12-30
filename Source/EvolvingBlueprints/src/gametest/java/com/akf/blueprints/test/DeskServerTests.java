@@ -14,11 +14,15 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
 
 /**
  * 段階5（設計図の机）のサーバーのゲーム内テスト。
@@ -159,6 +163,36 @@ public class DeskServerTests {
 		helper.destroyBlock(DESK);
 		helper.assertItemEntityPresent(ModItems.BLUEPRINT);
 		helper.succeed();
+	}
+
+	/** T13：まだ開いていない机も、使った机も、読み直した時に警告が出ない。使った机の記録は残り、記録が壊れていれば警告が出る。 */
+	@GameTest(structure = SITE, maxTicks = 100)
+	public void deskReload(GameTestHelper helper) {
+		helper.setBlock(DESK, ModBlocks.DRAFTING_DESK);
+		DraftingDeskBlockEntity desk = helper.getBlockEntity(DESK, DraftingDeskBlockEntity.class);
+		var registries = helper.getLevel().registryAccess();
+		helper.assertValueEqual(reload(helper, desk, desk.saveWithFullMetadata(registries)), "", "problems of an unused desk");
+		helper.assertFalse(desk.state().started(), "an unused desk was started by loading");
+
+		desk.ensureStarted();
+		CompoundTag used = desk.saveWithFullMetadata(registries);
+		helper.setBlock(DESK, Blocks.AIR);
+		helper.setBlock(DESK, ModBlocks.DRAFTING_DESK);
+		DraftingDeskBlockEntity again = helper.getBlockEntity(DESK, DraftingDeskBlockEntity.class);
+		helper.assertValueEqual(reload(helper, again, used), "", "problems of a used desk");
+		helper.assertValueEqual(again.state().current(), desk.state().current(), "generation after loading");
+
+		CompoundTag broken = used.copy();
+		broken.remove("site_limit");
+		helper.assertFalse(reload(helper, again, broken).isEmpty(), "a broken record is not reported");
+		helper.succeed();
+	}
+
+	/** 机に保存データを読ませ、その時の警告の文を返す（無ければ空）。 */
+	private static String reload(GameTestHelper helper, DraftingDeskBlockEntity desk, CompoundTag tag) {
+		ProblemReporter.Collector problems = new ProblemReporter.Collector();
+		desk.loadWithComponents(TagValueInput.create(problems, helper.getLevel().registryAccess(), tag));
+		return problems.getReport();
 	}
 
 	/** T24：設計図の写し（R17）。設計図 1 ＋ 紙 1 → 同じ設計図。元は作業台に残る。 */

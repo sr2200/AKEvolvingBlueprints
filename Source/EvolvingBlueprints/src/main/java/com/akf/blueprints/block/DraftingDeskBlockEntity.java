@@ -333,7 +333,8 @@ public class DraftingDeskBlockEntity extends BlockEntity implements ExtendedMenu
 	@Override
 	protected void loadAdditional(ValueInput in) {
 		super.loadAdditional(in);
-		in.read(DeskState.Saved.MAP_CODEC).ifPresent(state::load);
+		// まだ開いていない机は記録を保存していない。そのまま読むと、ワールドに入るたびに「No key current」の警告がログに出る
+		if (in.child("current").isPresent()) in.read(DeskState.Saved.MAP_CODEC).ifPresent(state::load);
 		input = in.read("input", ItemStack.CODEC).orElse(ItemStack.EMPTY);
 		members.clear();
 		in.read("members", ItemStack.CODEC.listOf()).ifPresent(l -> l.stream().limit(VillageLayout.MEMBER_SLOTS).forEach(members::add));
